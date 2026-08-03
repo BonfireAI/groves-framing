@@ -1,0 +1,12 @@
+{
+  "name": "groves-framing-brand",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Groves Residential Framing brand source tokens and the tests that pin the theme compiler's contract against them.",
+  "scripts": {
+    "test": "node --test --test-reporter=tap tests/*.test.mjs"
+  },
+  "dependencies": {},
+  "devDependencies": {}
+}

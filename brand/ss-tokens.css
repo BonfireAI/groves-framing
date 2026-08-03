@@ -1,0 +1,59 @@
+/*
+ * Groves Framing: the colour contract.
+ *
+ * These 13 roles are the entire colour contract a compiler reads. Swap
+ * this one block and the whole site is re-skinned, nothing else in the
+ * theme carries a hardcoded colour. Read that as a promise, not a slogan:
+ * the whole one-hex demo points at this file.
+ *
+ * The palette itself is chalk and pencil laid over a dark stud. --ss-bg
+ * is a warm near-black graphite, chosen so raw lumber photography glows
+ * against it instead of competing with a colder black. --ss-ink is chalk,
+ * the mark a carpenter leaves on wood.
+ *
+ * --ss-accent is oxblood, the surviving equity of Groves' existing
+ * identity, carried forward rather than replaced. --ss-accent-3 is
+ * blueprint blue, reserved for links and references, the colour a plan
+ * gets marked up in.
+ *
+ * The status trio (--ss-positive, --ss-warning, --ss-danger) reads as
+ * timber and lichen, never hazard-stripe: earned tones instead of
+ * caution-tape primaries, so status states still feel like they belong
+ * to a workshop rather than a warning label.
+ *
+ * .theme-midnight below is declared identical to :root on purpose. The
+ * brand supplies exactly one already-dark palette, so there is no
+ * separate light scope to diverge from; sameness here is a stated
+ * decision, not an oversight or an unfinished second theme.
+ */
+:root {
+  --ss-bg: #131110;
+  --ss-surface: #1B1817;
+  --ss-surface-2: #252120;
+  --ss-ink: #F4EFE6;
+  --ss-ink-soft: #C7BFB2;
+  --ss-accent: #7E2026;
+  --ss-accent-ink: #F4EFE6;
+  --ss-accent-2: #A92E33;
+  --ss-accent-3: #6C8EB4;
+  --ss-positive: #94A87B;
+  --ss-warning: #C79A5E;
+  --ss-danger: #C6512C;
+  --ss-border: #3A3430;
+}
+
+.theme-midnight {
+  --ss-bg: #131110;
+  --ss-surface: #1B1817;
+  --ss-surface-2: #252120;
+  --ss-ink: #F4EFE6;
+  --ss-ink-soft: #C7BFB2;
+  --ss-accent: #7E2026;
+  --ss-accent-ink: #F4EFE6;
+  --ss-accent-2: #A92E33;
+  --ss-accent-3: #6C8EB4;
+  --ss-positive: #94A87B;
+  --ss-warning: #C79A5E;
+  --ss-danger: #C6512C;
+  --ss-border: #3A3430;
+}

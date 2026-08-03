@@ -1,0 +1,86 @@
+{
+	"$schema": "https://schemas.wp.org/wp/6.8/theme.json",
+	"version": 3,
+	"title": "Midnight",
+	"slug": "midnight",
+	"description": "The Midnight dark scope of the CandyFactory colour contract.",
+	"settings": {
+		"color": {
+			"custom": false,
+			"defaultPalette": false,
+			"palette": [
+				{
+					"name": "Canvas",
+					"slug": "bg",
+					"color": "#131110"
+				},
+				{
+					"name": "Surface",
+					"slug": "surface",
+					"color": "#1b1817"
+				},
+				{
+					"name": "Raised Surface",
+					"slug": "surface-2",
+					"color": "#252120"
+				},
+				{
+					"name": "Ink",
+					"slug": "ink",
+					"color": "#f4efe6"
+				},
+				{
+					"name": "Ink Soft",
+					"slug": "ink-soft",
+					"color": "#c7bfb2"
+				},
+				{
+					"name": "Accent Pink",
+					"slug": "accent",
+					"color": "#7e2026"
+				},
+				{
+					"name": "Accent Ink",
+					"slug": "accent-ink",
+					"color": "#f4efe6"
+				},
+				{
+					"name": "Accent Sky",
+					"slug": "accent-2",
+					"color": "#a92e33"
+				},
+				{
+					"name": "Accent Grape",
+					"slug": "accent-3",
+					"color": "#6c8eb4"
+				},
+				{
+					"name": "Positive Mint",
+					"slug": "positive",
+					"color": "#94a87b"
+				},
+				{
+					"name": "Warning Butter",
+					"slug": "warning",
+					"color": "#c79a5e"
+				},
+				{
+					"name": "Danger Cherry",
+					"slug": "danger",
+					"color": "#c6512c"
+				},
+				{
+					"name": "Border",
+					"slug": "border",
+					"color": "#3a3430"
+				}
+			]
+		}
+	},
+	"styles": {
+		"color": {
+			"background": "var(--wp--preset--color--bg)",
+			"text": "var(--wp--preset--color--ink)"
+		}
+	}
+}
