@@ -1,0 +1,359 @@
+// Rod for RUNG 2 (RED): the structural half of a real WordPress block theme
+// under themes/groves/. Rung 1 is merged beneath this and its rod (30/30,
+// tests/brand-tokens.test.mjs + tests/theme-artifact.test.mjs) is not
+// duplicated here: this file never re-checks brand-token traceability. It
+// checks the THEME rung 1's compiled theme.json sits inside: the style.css
+// header, the five block templates and two template parts, block-grammar
+// well-formedness, that theme.json stays byte-identical (no hand edit while
+// building templates), a thin functions.php, the absence of any page
+// builder, and the one contrast pair rung 1's rod left unmeasured.
+//
+// No dependencies. node:test + node:assert/strict + node:fs/node:path only.
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.resolve(HERE, '..');
+const THEME_DIR = path.join(REPO_ROOT, 'themes/groves');
+const STYLE_CSS_PATH = path.join(THEME_DIR, 'style.css');
+const THEME_JSON_PATH = path.join(THEME_DIR, 'theme.json');
+const FUNCTIONS_PHP_PATH = path.join(THEME_DIR, 'functions.php');
+const SS_TOKENS_PATH = path.join(REPO_ROOT, 'brand/ss-tokens.css');
+
+// The WordPress template hierarchy, applied to the five pages the brief
+// names. This is a judgment call, argued: Home is the static front page
+// (front-page.html); "one service page" is an ordinary content page with
+// no page-specific override, so it uses the generic page.html fallback;
+// Contact is a *specific* page that needs its own template, so it takes
+// the more specific page-{slug}.html override; Projects is modelled as a
+// custom post type ("project"), so its index and single views follow
+// archive-{post_type}.html / single-{post_type}.html.
+const REQUIRED_TEMPLATES = [
+  'front-page.html', // Home
+  'page.html', // the one service page (generic page fallback)
+  'archive-project.html', // Projects index
+  'single-project.html', // one Project
+  'page-contact.html', // Contact (specific override)
+];
+const REQUIRED_PARTS = ['header.html', 'footer.html'];
+
+const PAGE_BUILDER_NAMES = ['elementor', 'divi', 'wpbakery', 'beaver', 'bricks'];
+
+function readTextOrNull(p) {
+  try {
+    return fs.readFileSync(p, 'utf8');
+  } catch {
+    return null;
+  }
+}
+
+function walkFiles(root) {
+  const out = [];
+  if (!fs.existsSync(root)) return out;
+  const stack = [root];
+  while (stack.length > 0) {
+    const dir = stack.pop();
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) stack.push(full);
+      else out.push(full);
+    }
+  }
+  return out;
+}
+
+// ===========================================================================
+// A1. style.css carries a valid, non-empty WordPress theme header
+// ===========================================================================
+
+const REQUIRED_HEADER_KEYS = [
+  'Theme Name', 'Version', 'Requires at least', 'Tested up to', 'Requires PHP', 'License', 'Text Domain',
+];
+
+function parseThemeHeader(cssText) {
+  const commentMatch = /\/\*([\s\S]*?)\*\//.exec(cssText);
+  if (!commentMatch) return null;
+  const body = commentMatch[1];
+  const fields = new Map();
+  for (const line of body.split('\n')) {
+    const m = /^\s*([A-Za-z][A-Za-z ]*?)\s*:\s*(.*)$/.exec(line);
+    if (m) fields.set(m[1].trim(), m[2].trim());
+  }
+  return fields;
+}
+
+test('style.css: opens with a WordPress theme header carrying all 7 required, non-empty keys', () => {
+  const cssText = readTextOrNull(STYLE_CSS_PATH);
+  assert.ok(cssText !== null, 'themes/groves/style.css does not exist');
+  const fields = parseThemeHeader(cssText);
+  assert.ok(fields, 'no leading block comment found in style.css to parse as a theme header');
+  const missing = [];
+  const empty = [];
+  for (const key of REQUIRED_HEADER_KEYS) {
+    if (!fields.has(key)) missing.push(key);
+    else if (fields.get(key).length === 0) empty.push(key);
+  }
+  assert.deepEqual(missing, [], `theme header missing required keys (checked ${REQUIRED_HEADER_KEYS.length}): ${missing.join(', ')}`);
+  assert.deepEqual(empty, [], `theme header keys present but empty: ${empty.join(', ')}`);
+});
+
+test('control rod: parseThemeHeader catches a missing key and an empty value, never silently', () => {
+  const fixture = [
+    '/*',
+    'Theme Name: Groves Residential Framing',
+    'Version: ',
+    'Requires at least: 6.5',
+    'Tested up to: 6.8',
+    'Requires PHP: 8.1',
+    'License: GPL-2.0-or-later',
+    '*/',
+  ].join('\n');
+  const fields = parseThemeHeader(fixture);
+  assert.ok(fields, 'sanity: the fixture must actually parse a header comment');
+  assert.ok(!fields.has('Text Domain'), 'sanity: fixture must be missing Text Domain');
+  assert.equal(fields.get('Version'), '', 'sanity: fixture must carry an empty Version value');
+});
+
+// ===========================================================================
+// A2. The five block templates and two template parts exist, named from
+// the WordPress template hierarchy
+// ===========================================================================
+
+test('themes/groves/templates: all 5 required block templates exist', () => {
+  const missing = REQUIRED_TEMPLATES.filter((name) => !fs.existsSync(path.join(THEME_DIR, 'templates', name)));
+  assert.deepEqual(missing, [], `missing templates (checked ${REQUIRED_TEMPLATES.length}): ${missing.join(', ')}`);
+});
+
+test('themes/groves/parts: both required template parts exist', () => {
+  const missing = REQUIRED_PARTS.filter((name) => !fs.existsSync(path.join(THEME_DIR, 'parts', name)));
+  assert.deepEqual(missing, [], `missing template parts (checked ${REQUIRED_PARTS.length}): ${missing.join(', ')}`);
+});
+
+// ===========================================================================
+// A3. Block grammar is well formed: balanced comments, valid nesting,
+// parseable JSON attribute objects. A template that parsed zero blocks
+// must fail, not pass quietly.
+// ===========================================================================
+
+const BLOCK_TOKEN_RE = /<!--\s*(\/?)wp:([a-zA-Z0-9\/_-]+)((?:\s+\{[\s\S]*?\})?)\s*(\/?)-->/g;
+
+function parseBlocks(text) {
+  const errors = [];
+  let count = 0;
+  const stack = [];
+  BLOCK_TOKEN_RE.lastIndex = 0;
+  let m;
+  while ((m = BLOCK_TOKEN_RE.exec(text)) !== null) {
+    const [, closingSlash, name, jsonRaw, selfClosingSlash] = m;
+    if (closingSlash === '/') {
+      const top = stack.pop();
+      if (top === undefined) errors.push(`stray closer <!-- /wp:${name} --> with no matching opener`);
+      else if (top !== name) errors.push(`mismatched closer: expected /wp:${top}, got /wp:${name}`);
+      continue;
+    }
+    count += 1;
+    const jsonText = jsonRaw.trim();
+    if (jsonText.length > 0) {
+      try {
+        JSON.parse(jsonText);
+      } catch (err) {
+        errors.push(`unparsable JSON attributes on wp:${name}: ${err.message}`);
+      }
+    }
+    if (selfClosingSlash !== '/') stack.push(name);
+  }
+  for (const unclosed of stack) errors.push(`unclosed block: wp:${unclosed} never met a closer`);
+  return { count, errors };
+}
+
+test('block grammar: every required template file parses with balanced, valid block grammar', () => {
+  let totalBlocks = 0;
+  const allErrors = [];
+  const missing = [];
+  for (const name of REQUIRED_TEMPLATES) {
+    const p = path.join(THEME_DIR, 'templates', name);
+    const text = readTextOrNull(p);
+    if (text === null) {
+      missing.push(name);
+      continue;
+    }
+    const { count, errors } = parseBlocks(text);
+    totalBlocks += count;
+    if (count === 0) allErrors.push(`${name}: parsed zero blocks`);
+    for (const e of errors) allErrors.push(`${name}: ${e}`);
+  }
+  assert.deepEqual(missing, [], `templates absent, cannot parse block grammar (checked ${REQUIRED_TEMPLATES.length}): ${missing.join(', ')}`);
+  assert.deepEqual(allErrors, [], `block grammar errors across ${REQUIRED_TEMPLATES.length} templates, ${totalBlocks} blocks parsed: ${allErrors.join('; ')}`);
+  assert.ok(totalBlocks > 0, `parsed zero blocks total across ${REQUIRED_TEMPLATES.length} templates - vacuous pass forbidden`);
+});
+
+test('control rod: parseBlocks catches an unclosed block, a mismatched closer, and malformed JSON', () => {
+  const balanced = '<!-- wp:group --><!-- wp:paragraph -->hi<!-- /wp:paragraph --><!-- /wp:group -->';
+  const balancedResult = parseBlocks(balanced);
+  assert.equal(balancedResult.count, 2, 'sanity: balanced fixture must count 2 blocks');
+  assert.deepEqual(balancedResult.errors, [], 'sanity: balanced fixture must report zero errors');
+
+  const selfClosing = '<!-- wp:separator /-->';
+  assert.deepEqual(parseBlocks(selfClosing), { count: 1, errors: [] }, 'sanity: self-closing block must count and report clean');
+
+  const unclosed = '<!-- wp:group --><!-- wp:paragraph -->hi<!-- /wp:paragraph -->';
+  const unclosedResult = parseBlocks(unclosed);
+  assert.ok(unclosedResult.errors.some((e) => e.includes('unclosed block: wp:group')), `expected an unclosed-block error, got: ${unclosedResult.errors.join('; ')}`);
+
+  const mismatched = '<!-- wp:group --><!-- /wp:paragraph -->';
+  const mismatchedResult = parseBlocks(mismatched);
+  assert.ok(mismatchedResult.errors.some((e) => e.includes('mismatched closer')), `expected a mismatched-closer error, got: ${mismatchedResult.errors.join('; ')}`);
+
+  const badJson = '<!-- wp:group {not json} -->x<!-- /wp:group -->';
+  const badJsonResult = parseBlocks(badJson);
+  assert.ok(badJsonResult.errors.some((e) => e.includes('unparsable JSON')), `expected an unparsable-JSON error, got: ${badJsonResult.errors.join('; ')}`);
+
+  const empty = parseBlocks('plain text, no blocks at all');
+  assert.equal(empty.count, 0, 'sanity: a blockless template must parse to zero, which the real test then fails on');
+});
+
+// ===========================================================================
+// A4. theme.json is untouched by this rung: still byte-exact re-serialised
+// JSON, so a hand edit made while building templates is caught here too
+// ===========================================================================
+
+test('theme.json: still byte-exact JSON.stringify(doc, null, tab) + trailing newline, untouched by this rung', () => {
+  const raw = readTextOrNull(THEME_JSON_PATH);
+  assert.ok(raw !== null, 'themes/groves/theme.json does not exist');
+  let doc;
+  try {
+    doc = JSON.parse(raw);
+  } catch (err) {
+    assert.fail(`themes/groves/theme.json is not valid JSON: ${err.message}`);
+  }
+  const reserialised = `${JSON.stringify(doc, null, '\t')}\n`;
+  assert.equal(reserialised, raw, 'theme.json bytes drifted from compiler formatting - a hand edit made while building this rung\'s templates would show up exactly here');
+});
+
+test('control rod: byte-exact re-serialisation catches a hand-formatted rewrite of theme.json', () => {
+  const doc = { z: 1, a: 2 };
+  const handEdited = `${JSON.stringify(doc, null, 2)}\n`;
+  const reserialised = `${JSON.stringify(doc, null, '\t')}\n`;
+  assert.notEqual(reserialised, handEdited, 'sanity: the fixture must actually disagree, or this control rod proves nothing');
+});
+
+// ===========================================================================
+// A5. functions.php stays thin: a defensible line ceiling, no HTML output,
+// no business rules
+// ===========================================================================
+
+const FUNCTIONS_PHP_LINE_CEILING = 60;
+const HTML_OUTPUT_MARKERS = ['<div', '<section', '<html', '<body', '<img', '<script', '<style'];
+const BUSINESS_RULE_MARKERS = ['$wpdb', 'INSERT INTO', 'UPDATE ', 'DELETE FROM', 'wp_mail('];
+
+test(`functions.php: exists, stays under a ${FUNCTIONS_PHP_LINE_CEILING}-line ceiling, contains no HTML output and no business rules`, () => {
+  const text = readTextOrNull(FUNCTIONS_PHP_PATH);
+  assert.ok(text !== null, 'themes/groves/functions.php does not exist');
+  const lines = text.split('\n');
+  assert.ok(
+    lines.length <= FUNCTIONS_PHP_LINE_CEILING,
+    `functions.php is ${lines.length} lines, ceiling is ${FUNCTIONS_PHP_LINE_CEILING}: behaviour belongs in a plugin`,
+  );
+  const lower = text.toLowerCase();
+  const htmlHits = HTML_OUTPUT_MARKERS.filter((m) => lower.includes(m));
+  assert.deepEqual(htmlHits, [], `functions.php must not emit HTML directly (checked ${HTML_OUTPUT_MARKERS.length} markers): found ${htmlHits.join(', ')}`);
+  const ruleHits = BUSINESS_RULE_MARKERS.filter((m) => text.includes(m));
+  assert.deepEqual(ruleHits, [], `functions.php must not carry business rules (checked ${BUSINESS_RULE_MARKERS.length} markers): found ${ruleHits.join(', ')}`);
+});
+
+// ===========================================================================
+// C14. No page builder, anywhere in the theme
+// ===========================================================================
+
+test('no page builder name (Elementor, Divi, WPBakery, Beaver, Bricks) appears anywhere in themes/groves', () => {
+  const files = walkFiles(THEME_DIR);
+  assert.ok(files.length > 0, 'scanned zero files under themes/groves - vacuous pass forbidden');
+  const hits = [];
+  for (const f of files) {
+    const text = readTextOrNull(f);
+    if (text === null) continue;
+    const lower = text.toLowerCase();
+    for (const name of PAGE_BUILDER_NAMES) {
+      if (lower.includes(name)) hits.push(`${path.relative(REPO_ROOT, f)}: "${name}"`);
+    }
+  }
+  assert.deepEqual(hits, [], `page builder reference(s) found (scanned ${files.length} files, ${PAGE_BUILDER_NAMES.length} names): ${hits.join('; ')}`);
+});
+
+test('control rod: the page-builder scan catches "Elementor" mentioned in a fixture file', () => {
+  const text = 'This theme was compatibility-tested against Elementor.';
+  const lower = text.toLowerCase();
+  const hits = PAGE_BUILDER_NAMES.filter((name) => lower.includes(name));
+  assert.deepEqual(hits, ['elementor'], 'sanity: the fixture must actually be caught, or this control rod proves nothing');
+});
+
+// ===========================================================================
+// C16. --ss-accent-ink on --ss-accent passes AA. Button text on button
+// background; rung 1's rod does not measure this pair. Computed here from
+// the committed brand tokens, never read off a comment.
+// ===========================================================================
+
+const HEX_RE = /^#[0-9a-fA-F]{3,8}$/;
+
+function findRuleDeclarations(cssText, wantedSelectors) {
+  const clean = cssText.replace(/\/\*[\s\S]*?\*\//g, '');
+  const re = /([^{}]+)\{([^{}]*)\}/g;
+  let m;
+  while ((m = re.exec(clean)) !== null) {
+    const list = m[1].trim().split(',').map((s) => s.trim()).filter(Boolean);
+    if (wantedSelectors.every((s) => list.includes(s))) {
+      const decls = new Map();
+      const dre = /(--[a-zA-Z0-9-]+)\s*:\s*([^;]+);/g;
+      let dm;
+      while ((dm = dre.exec(m[2])) !== null) decls.set(dm[1], dm[2].trim());
+      return decls;
+    }
+  }
+  return null;
+}
+
+function expandHex(hex) {
+  let h = hex.replace('#', '');
+  if (h.length === 3 || h.length === 4) h = h.split('').map((c) => c + c).join('');
+  return h.slice(0, 6);
+}
+
+function relLuminance(hex) {
+  const h = expandHex(hex);
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const lin = (c) => {
+    const cs = c / 255;
+    return cs <= 0.04045 ? cs / 12.92 : Math.pow((cs + 0.055) / 1.055, 2.4);
+  };
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+
+function contrastRatio(hexA, hexB) {
+  const la = relLuminance(hexA);
+  const lb = relLuminance(hexB);
+  const lighter = Math.max(la, lb);
+  const darker = Math.min(la, lb);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+test('contrast: --ss-accent-ink on --ss-accent passes AA (>= 4.5:1), computed from committed tokens', () => {
+  const ssText = readTextOrNull(SS_TOKENS_PATH);
+  assert.ok(ssText !== null, 'brand/ss-tokens.css does not exist');
+  const rootA = findRuleDeclarations(ssText, [':root']);
+  assert.ok(rootA, ':root rule not found in ss-tokens.css');
+  const accent = rootA.get('--ss-accent');
+  const accentInk = rootA.get('--ss-accent-ink');
+  assert.ok(accent && HEX_RE.test(accent), `--ss-accent must be a literal hex, got ${accent}`);
+  assert.ok(accentInk && HEX_RE.test(accentInk), `--ss-accent-ink must be a literal hex, got ${accentInk}`);
+  const ratio = contrastRatio(accentInk, accent);
+  assert.ok(ratio >= 4.5, `computed contrast accent-ink(${accentInk})/accent(${accent}) = ${ratio.toFixed(2)}:1, needs >= 4.5:1 (this is button text on button background)`);
+});
+
+test('control rod: contrastRatio agrees with a known WCAG pair (black/white = 21:1)', () => {
+  const ratio = contrastRatio('#000000', '#ffffff');
+  assert.ok(Math.abs(ratio - 21) < 0.01, `black/white should compute to 21:1, got ${ratio.toFixed(3)}`);
+});
