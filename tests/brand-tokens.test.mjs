@@ -42,7 +42,7 @@ assert.equal(TYPE_TOKEN_NAMES.length, 21, 'fixture error: expected 21 colors_and
 // -- plain CSS reader, mirroring the compiler's own semantics ---------------
 // The compiler (tools/build-theme-json.mjs) begins its ruleSets() with
 // `const clean = css.replace(/\/\*[\s\S]*?\*\//g, '')` before matching any
-// selector, and matches a scope via `selectors.some(matches)` — i.e. the
+// selector, and matches a scope via `selectors.some(matches)` - i.e. the
 // wanted selector need only appear ANYWHERE in a rule's comma-separated
 // selector list, not be the rule's entire, exclusive selector set. This
 // reader mirrors both: comments are stripped first, and a lookup matches
@@ -186,7 +186,7 @@ test('completeness: all 47 required declarations present across both scopes and 
 });
 
 // ===========================================================================
-// 2. CONTROL ROD — the completeness check must be SEEN to fail
+// 2. CONTROL ROD - the completeness check must be SEEN to fail
 // ===========================================================================
 
 test('control rod: coverage function reports a removed token missing, in memory only', () => {
@@ -222,7 +222,7 @@ test('control rod: coverage function reports a removed token missing, in memory 
 // 3. Literal hex, both scopes
 // ===========================================================================
 
-test('ss-tokens.css :root — every value is a literal hex colour', () => {
+test('ss-tokens.css :root - every value is a literal hex colour', () => {
   const ssText = readSourceOrNull(SS_TOKENS_PATH);
   if (ssText === null) return assert.fail('brand/ss-tokens.css does not exist');
   const rootA = findRuleDeclarations(ssText, [':root']);
@@ -234,7 +234,7 @@ test('ss-tokens.css :root — every value is a literal hex colour', () => {
   }
 });
 
-test('ss-tokens.css .theme-midnight — every value is a literal hex colour', () => {
+test('ss-tokens.css .theme-midnight - every value is a literal hex colour', () => {
   const ssText = readSourceOrNull(SS_TOKENS_PATH);
   if (ssText === null) return assert.fail('brand/ss-tokens.css does not exist');
   const scopeB = findRuleDeclarations(ssText, ['.theme-midnight']);
@@ -255,10 +255,10 @@ test('control rod: hex regex rejects var() references and named colours', () => 
 });
 
 // ===========================================================================
-// 4. colors_and_type.css :root — none of the 21 declarations is --ss-*
+// 4. colors_and_type.css :root - none of the 21 declarations is --ss-*
 // ===========================================================================
 
-test('colors_and_type.css :root — declares exactly the 21 non-ss- tokens, no --ss-* leakage', () => {
+test('colors_and_type.css :root - declares exactly the 21 non-ss- tokens, no --ss-* leakage', () => {
   const typeText = readSourceOrNull(COLORS_TYPE_PATH);
   if (typeText === null) return assert.fail('brand/colors_and_type.css does not exist');
   const rootType = findRuleDeclarations(typeText, [':root']);
@@ -333,7 +333,7 @@ test('control rod: px2rem rejects a non-numeric measure instead of producing NaN
 });
 
 // ===========================================================================
-// 8. Parser correction control rods — the reader must match the compiler's
+// 8. Parser correction control rods - the reader must match the compiler's
 // own semantics (comment-stripping, "selector appears anywhere in the
 // comma list" matching), proven against in-memory fixtures only, no disk.
 // ===========================================================================
@@ -376,7 +376,7 @@ test('control rod: a comment between declarations does not swallow the declarati
   assert.equal(decls.get('--ss-accent'), '#7e2026', 'the declaration following an inline comment must still be captured, not swallowed by the comment');
 });
 
-test('control rod: a selector absent from the source is still not found — the loosened match is not a free pass', () => {
+test('control rod: a selector absent from the source is still not found - the loosened match is not a free pass', () => {
   const src = [
     ':root {',
     '  --ss-bg: #111111;',
@@ -387,10 +387,10 @@ test('control rod: a selector absent from the source is still not found — the 
 });
 
 // ===========================================================================
-// 9. THE DRIVING ASSERTION — the brand sources must document themselves.
+// 9. THE DRIVING ASSERTION - the brand sources must document themselves.
 // Threshold: at least 200 characters and 25 words of comment prose per file
 // (stripped of the /* */ delimiters and collapsed whitespace). A single
-// empty `/**/` measures 0 chars / 0 words and fails this by construction —
+// empty `/**/` measures 0 chars / 0 words and fails this by construction -
 // presence of a comment marker alone is not documentation.
 // ===========================================================================
 
@@ -401,7 +401,7 @@ test('brand/ss-tokens.css documents its own tokens: >=200 chars / >=25 words of 
   const words = commentText.split(/\s+/).filter(Boolean);
   assert.ok(
     commentText.length >= 200 && words.length >= 25,
-    `brand/ss-tokens.css must carry explanatory comment prose (>=200 chars and >=25 words) so a reader opening the file learns what these tokens are and where they came from — a bare /**/ marker does not count; measured ${commentText.length} chars / ${words.length} words`,
+    `brand/ss-tokens.css must carry explanatory comment prose (>=200 chars and >=25 words) so a reader opening the file learns what these tokens are and where they came from - a bare /**/ marker does not count; measured ${commentText.length} chars / ${words.length} words`,
   );
 });
 
@@ -412,6 +412,6 @@ test('brand/colors_and_type.css documents its own tokens: >=200 chars / >=25 wor
   const words = commentText.split(/\s+/).filter(Boolean);
   assert.ok(
     commentText.length >= 200 && words.length >= 25,
-    `brand/colors_and_type.css must carry explanatory comment prose (>=200 chars and >=25 words), including the "sixteen on center" spacing rhythm reasoning, so it is not only in DERIVATION.md — a bare /**/ marker does not count; measured ${commentText.length} chars / ${words.length} words`,
+    `brand/colors_and_type.css must carry explanatory comment prose (>=200 chars and >=25 words), including the "sixteen on center" spacing rhythm reasoning, so it is not only in DERIVATION.md - a bare /**/ marker does not count; measured ${commentText.length} chars / ${words.length} words`,
   );
 });

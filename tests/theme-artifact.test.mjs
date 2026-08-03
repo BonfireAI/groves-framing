@@ -1,5 +1,5 @@
 // Rod for RUNG 1 (RED): themes/groves/theme.json and
-// themes/groves/styles/midnight.json — the COMPILED artifacts.
+// themes/groves/styles/midnight.json - the COMPILED artifacts.
 //
 // The compiler (tools/build-theme-json.mjs) lives in a sibling repository
 // and never travels here; only its output does. These tests never import,
@@ -125,7 +125,7 @@ const theme = readJsonOrNull(THEME_JSON_PATH);
 const midnight = readJsonOrNull(MIDNIGHT_JSON_PATH);
 
 // ===========================================================================
-// 4. TRACEABILITY — every artifact value traces to a declared source token
+// 4. TRACEABILITY - every artifact value traces to a declared source token
 // ===========================================================================
 
 test('theme.json exists and parses as JSON', () => {
@@ -139,8 +139,8 @@ test('midnight.json exists and parses as JSON', () => {
 });
 
 test('traceability: theme.json palette slugs equal --ss- prefix stripped, colors trace to :root', () => {
-  assert.ok(rootA, 'brand/ss-tokens.css :root missing — cannot trace against a source');
-  assert.ok(theme.doc, 'themes/groves/theme.json missing or unparsable — cannot check traceability');
+  assert.ok(rootA, 'brand/ss-tokens.css :root missing - cannot trace against a source');
+  assert.ok(theme.doc, 'themes/groves/theme.json missing or unparsable - cannot check traceability');
   const pal = paletteMap(theme.doc);
   assert.ok(pal, 'settings.color.palette missing or not an array in theme.json');
   let traced = 0;
@@ -158,13 +158,13 @@ test('traceability: theme.json palette slugs equal --ss- prefix stripped, colors
       untraced.push(`slug "${slug}": artifact=${artifactValue} source(--ss-${slug})=${sourceValue}`);
     }
   }
-  assert.ok(traced > 0, 'traceability check ran over zero palette entries — vacuous pass forbidden');
+  assert.ok(traced > 0, 'traceability check ran over zero palette entries - vacuous pass forbidden');
   assert.deepEqual(untraced, [], `untraced/mismatched palette entries (checked ${traced}/${SS_TOKEN_NAMES.length}): ${untraced.join('; ')}`);
 });
 
 test('traceability: midnight.json palette traces to .theme-midnight scope, case-insensitively', () => {
-  assert.ok(scopeB, 'brand/ss-tokens.css .theme-midnight scope missing — cannot trace against a source');
-  assert.ok(midnight.doc, 'themes/groves/styles/midnight.json missing or unparsable — cannot check traceability');
+  assert.ok(scopeB, 'brand/ss-tokens.css .theme-midnight scope missing - cannot trace against a source');
+  assert.ok(midnight.doc, 'themes/groves/styles/midnight.json missing or unparsable - cannot check traceability');
   const pal = paletteMap(midnight.doc);
   assert.ok(pal, 'settings.color.palette missing or not an array in midnight.json');
   let traced = 0;
@@ -182,7 +182,7 @@ test('traceability: midnight.json palette traces to .theme-midnight scope, case-
       untraced.push(`slug "${slug}": artifact=${artifactValue} source(.theme-midnight --ss-${slug})=${sourceValue}`);
     }
   }
-  assert.ok(traced > 0, 'traceability check ran over zero palette entries — vacuous pass forbidden');
+  assert.ok(traced > 0, 'traceability check ran over zero palette entries - vacuous pass forbidden');
   assert.deepEqual(untraced, [], `untraced/mismatched midnight palette entries (checked ${traced}/${SS_TOKEN_NAMES.length}): ${untraced.join('; ')}`);
 });
 
@@ -199,7 +199,7 @@ test('control rod: traceability logic catches a value that matches no source tok
 });
 
 test('traceability: theme.json font families trace to --display/--body/--mono', () => {
-  assert.ok(rootType, 'brand/colors_and_type.css :root missing — cannot trace against a source');
+  assert.ok(rootType, 'brand/colors_and_type.css :root missing - cannot trace against a source');
   assert.ok(theme.doc, 'themes/groves/theme.json missing or unparsable');
   const list = theme.doc?.settings?.typography?.fontFamilies;
   assert.ok(Array.isArray(list), 'settings.typography.fontFamilies missing or not an array');
@@ -218,12 +218,12 @@ test('traceability: theme.json font families trace to --display/--body/--mono', 
       untraced.push(`slug "${slug}": artifact=${artifactValue} source(${tokenName})=${sourceValue}`);
     }
   }
-  assert.ok(traced > 0, 'font traceability check ran over zero entries — vacuous pass forbidden');
+  assert.ok(traced > 0, 'font traceability check ran over zero entries - vacuous pass forbidden');
   assert.deepEqual(untraced, [], `untraced font families (checked ${traced}/3): ${untraced.join('; ')}`);
 });
 
 test('traceability: theme.json spacingSizes trace to --space-1..8 via px->rem, in order', () => {
-  assert.ok(rootType, 'brand/colors_and_type.css :root missing — cannot trace against a source');
+  assert.ok(rootType, 'brand/colors_and_type.css :root missing - cannot trace against a source');
   assert.ok(theme.doc, 'themes/groves/theme.json missing or unparsable');
   const list = theme.doc?.settings?.spacing?.spacingSizes;
   assert.ok(Array.isArray(list), 'settings.spacing.spacingSizes missing or not an array');
@@ -245,12 +245,12 @@ test('traceability: theme.json spacingSizes trace to --space-1..8 via px->rem, i
       untraced.push(`slug "${slug}" (${tokenName}=${sourcePx}): artifact=${artifactValue} expected=${expectedRem}`);
     }
   }
-  assert.ok(traced > 0, 'spacing traceability check ran over zero entries — vacuous pass forbidden');
+  assert.ok(traced > 0, 'spacing traceability check ran over zero entries - vacuous pass forbidden');
   assert.deepEqual(untraced, [], `untraced spacing sizes (checked ${traced}/8): ${untraced.join('; ')}`);
 });
 
 test('traceability: theme.json custom.radius and custom.stroke trace to source, verbatim', () => {
-  assert.ok(rootType, 'brand/colors_and_type.css :root missing — cannot trace against a source');
+  assert.ok(rootType, 'brand/colors_and_type.css :root missing - cannot trace against a source');
   assert.ok(theme.doc, 'themes/groves/theme.json missing or unparsable');
   const radius = theme.doc?.settings?.custom?.radius;
   const stroke = theme.doc?.settings?.custom?.stroke;
@@ -273,7 +273,7 @@ test('traceability: theme.json custom.radius and custom.stroke trace to source, 
     traced += 1;
     if (artifactValue !== sourceValue) untraced.push(`stroke.${slug}: artifact=${artifactValue} source(${tokenName})=${sourceValue}`);
   }
-  assert.ok(traced > 0, 'radius/stroke traceability check ran over zero entries — vacuous pass forbidden');
+  assert.ok(traced > 0, 'radius/stroke traceability check ran over zero entries - vacuous pass forbidden');
   assert.deepEqual(untraced, [], `untraced radius/stroke (checked ${traced}/7): ${untraced.join('; ')}`);
 });
 
@@ -281,7 +281,7 @@ test('theme.json: palette color values are lowercased hex, not carried through v
   assert.ok(theme.doc, 'themes/groves/theme.json missing or unparsable');
   const pal = paletteMap(theme.doc);
   assert.ok(pal, 'settings.color.palette missing or not an array');
-  assert.ok(pal.size > 0, 'palette has zero entries — nothing to check');
+  assert.ok(pal.size > 0, 'palette has zero entries - nothing to check');
   for (const [slug, color] of pal) {
     assert.match(color, HEX_RE, `palette slug "${slug}" color=${color} is not a hex literal`);
     assert.equal(color, color.toLowerCase(), `palette slug "${slug}" color=${color} must be lowercased`);
@@ -297,7 +297,7 @@ test('theme.json: styles.color.background/text reference the bg/ink presets', ()
 });
 
 // ===========================================================================
-// 5. Hand-edit detectability — byte-exact re-serialisation
+// 5. Hand-edit detectability - byte-exact re-serialisation
 // ===========================================================================
 
 test('theme.json bytes are exactly JSON.stringify(doc, null, tab) + one trailing newline', () => {
@@ -307,7 +307,7 @@ test('theme.json bytes are exactly JSON.stringify(doc, null, tab) + one trailing
   assert.equal(
     reserialised,
     theme.raw,
-    'committed bytes do not match the compiler formatting (tab indent, one trailing newline) — a hand edit would be invisible to (4) alone but must be caught here',
+    'committed bytes do not match the compiler formatting (tab indent, one trailing newline) - a hand edit would be invisible to (4) alone but must be caught here',
   );
 });
 
