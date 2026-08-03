@@ -1,0 +1,50 @@
+/*
+ * Groves Framing: families and rhythm.
+ *
+ * SIXTEEN ON CENTER. Studs land at 16 inches on center, and every measure
+ * in the spacing ladder below is a multiple of that module: 8, 16, 24,
+ * 32, 48, 64, 96, 128. This is not an arbitrary scale borrowed from a
+ * design system, it is the building's own rhythm, carried into layout so
+ * that every gap and margin is traceable back to how Groves actually
+ * frames a wall.
+ *
+ * Three families, three jobs. --display is a condensed grotesque with
+ * the weight of a lumber grade-stamp, built to be read big and fast.
+ * --body is a humanist sans chosen because it holds up small on a phone
+ * screen in daylight, on a job site, not just on a calibrated monitor.
+ * --mono is the measurement voice: the font dimensions like 50x40 and
+ * counts like 1000+ sq ft are set in, because numbers that describe the
+ * physical world read best in a face built for numbers.
+ *
+ * Radii, strokes and shadows have no source in the Groves brand itself.
+ * They are stated engine defaults: near-square geometry to match a
+ * structural, built-not-styled identity, and shadows tuned for a dark
+ * ground rather than the light one most shadow scales assume.
+ */
+:root {
+  --display: "Oswald", "Archivo Narrow", "Helvetica Neue Condensed", Impact, sans-serif;
+  --body: "Source Sans 3", "Source Sans Pro", -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --space-1: 8px;
+  --space-2: 16px;
+  --space-3: 24px;
+  --space-4: 32px;
+  --space-5: 48px;
+  --space-6: 64px;
+  --space-7: 96px;
+  --space-8: 128px;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 4px 8px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.5);
+
+  --r-sm: 2px;
+  --r-md: 4px;
+  --r-lg: 8px;
+  --r-pill: 999px;
+
+  --stroke-hair: 1px;
+  --stroke-soft: 1.5px;
+  --stroke: 2px;
+}
