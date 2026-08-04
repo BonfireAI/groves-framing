@@ -28,6 +28,40 @@ button:focus-visible {
 	font-family: var(--wp--preset--font-family--mono);
 }
 
+/* Photographs. Every frame on the record is square or near square, so none
+   of them is ever stretched across a desktop viewport: each one sits inside
+   the constrained content measure and is cropped to a set aspect by the
+   browser, not by a resample. The intrinsic width and height attributes in
+   the markup stay the real pixel size of the file so the space is reserved
+   before the bytes land, and object-fit does the cropping on top of that. */
+
+.photo-plate img {
+	display: block;
+	width: 100%;
+	height: auto;
+	aspect-ratio: 4 / 3;
+	object-fit: cover;
+	object-position: center;
+	border: var(--wp--custom--stroke--hair) solid var(--wp--preset--color--border);
+	border-radius: var(--wp--custom--radius--md);
+}
+
+/* A single plate running the full content measure reads better a little
+   wider than the paired plates, which are already narrow columns. */
+
+.photo-plate-wide img {
+	aspect-ratio: 3 / 2;
+}
+
+/* A slot with no photograph behind it yet. The placeholder is a drawing, not
+   a picture, so it is fitted whole rather than cropped: cropping it would
+   cut the very words that say the slot is unfilled. */
+
+.photo-plate-placeholder img {
+	aspect-ratio: 16 / 9;
+	object-fit: contain;
+}
+
 /* The mark is one inline svg, filled with currentColor, so it inherits the
    theme ink and needs no per surface variant. Only its size is set here,
    from the same spacing scale everything else measures against, and it never

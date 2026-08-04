@@ -18,9 +18,30 @@
 <p class="measure">Licence #1052930, issued by the CSLB.</p>
 <!-- /wp:paragraph -->
 
-<!-- wp:image {"sizeSlug":"large"} -->
-<figure class="wp-block-image size-large"><img src="/wp-content/themes/groves/assets/placeholder-hero.svg" alt="Placeholder: wide exterior shot of a framed home under a Sonoma County sky, client photo needed"/></figure>
+<!-- The bones on one side, a finished building on the other. The hero frame
+     loads eagerly and at high fetch priority because it sits above the fold.
+     The other image in this template loads lazily. -->
+<!-- wp:columns {"className":"photo-pair","style":{"spacing":{"blockGap":{"top":"var:preset|spacing|40","left":"var:preset|spacing|40"}}}} -->
+<div class="wp-block-columns photo-pair">
+
+<!-- wp:column -->
+<div class="wp-block-column">
+<!-- wp:image {"sizeSlug":"large","className":"photo-plate"} -->
+<figure class="wp-block-image size-large photo-plate"><img src="/wp-content/themes/groves/assets/images/frame-trusses-northwood-golf-course-1440w.jpg" srcset="/wp-content/themes/groves/assets/images/frame-trusses-northwood-golf-course-720w.jpg 720w, /wp-content/themes/groves/assets/images/frame-trusses-northwood-golf-course-1440w.jpg 1440w" sizes="(max-width: 781px) 100vw, 22rem" width="1440" height="1440" loading="eager" fetchpriority="high" decoding="async" alt="The inside of a house under frame, looking up through engineered roof trusses toward the evening sky."/></figure>
 <!-- /wp:image -->
+</div>
+<!-- /wp:column -->
+
+<!-- wp:column -->
+<div class="wp-block-column">
+<!-- wp:image {"sizeSlug":"large","className":"photo-plate"} -->
+<figure class="wp-block-image size-large photo-plate"><img src="/wp-content/themes/groves/assets/images/adu-occidental-1440w.jpg" srcset="/wp-content/themes/groves/assets/images/adu-occidental-720w.jpg 720w, /wp-content/themes/groves/assets/images/adu-occidental-1440w.jpg 1440w" sizes="(max-width: 781px) 100vw, 22rem" width="1440" height="1440" loading="lazy" decoding="async" alt="A finished accessory dwelling unit in Occidental, dark stained siding under a mono pitch roof with a deck running its length."/></figure>
+<!-- /wp:image -->
+</div>
+<!-- /wp:column -->
+
+</div>
+<!-- /wp:columns -->
 
 </div>
 <!-- /wp:group -->

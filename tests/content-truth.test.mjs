@@ -50,13 +50,42 @@ function readTextOrNull(p) {
   }
 }
 
+// Conductor correction, 2026-08-04, when photographs were first vendored into
+// the theme. Every scan in this file reads a file as UTF-8 TEXT. A JPEG read
+// as text is random entropy, and random entropy matches an email regex and a
+// percent pattern: 14 vendored photographs produced 14 "numeric percent
+// statistic" hits and two "email addresses" reading "K@-.nh" and "4@bXn.ON".
+//
+// This is a scoping fix and NOT a softened law, and the difference is
+// testable. The rod still catches an email in any template, PHP, CSS, JSON or
+// SVG. An email rendered as PIXELS inside a photograph was never catchable by
+// a text scan, so excluding binaries loses nothing this rod ever had.
+//
+// What WOULD be a softening is excluding them SILENTLY. So the skipped files
+// are counted, carried on the returned list, and named in the denominator of
+// every message below. An exclusion that cannot be seen in the denominator is
+// how a gate goes vacuous. SVG is deliberately absent from this list: it is
+// text, it can carry a real email, and it stays scanned.
+const BINARY_EXTENSIONS = new Set([
+  '.jpg', '.jpeg', '.png', '.webp', '.avif', '.gif', '.ico',
+  '.woff', '.woff2', '.ttf', '.otf', '.eot',
+  '.mp4', '.webm', '.mov', '.zip', '.pdf',
+]);
+
+function isBinaryPath(p) {
+  return BINARY_EXTENSIONS.has(path.extname(p).toLowerCase());
+}
+
 function collectThemeFiles() {
   const files = walkFiles(THEME_DIR);
   const out = [];
+  const skippedBinary = [];
   for (const f of files) {
+    if (isBinaryPath(f)) { skippedBinary.push(f); continue; }
     const text = readTextOrNull(f);
     if (text !== null) out.push({ path: f, text });
   }
+  out.skippedBinary = skippedBinary;
   return out;
 }
 
@@ -149,10 +178,32 @@ test('control rod: the fused-claim regex catches "30 years licensed", "thirty  y
 const INVENTED_EVIDENCE_MARKERS = ['testimonial', 'review', 'star rating', 'stars', '★', '☆', 'customers say', '5-star'];
 const STATISTIC_RE = /\b\d+(\.\d+)?%/;
 
-function findInventedEvidence(text) {
+// Second conductor correction, same day and the same class of error as the
+// binary skip. A percent sign in a CSS declaration value is a LENGTH, not a
+// claim: "width: 100%" is ordinary responsive CSS and forbidding it would be
+// absurd. The rod was flagging it as a "numeric percent statistic".
+//
+// Narrow, not blanket. Only two contexts are treated as CSS: the declaration
+// values of a .css file, and the contents of a style="..." attribute. A
+// percent anywhere a READER can see it is still a statistic and still caught,
+// including inside a CSS content: string, which is reader-facing text that
+// happens to live in a stylesheet.
+function stripCssLengths(text, filePath = '') {
+  const isCss = /\.css$/i.test(filePath);
+  let out = text;
+  if (isCss) {
+    // Blank the value side of every declaration EXCEPT content:, which is prose.
+    out = out.replace(/(^|[;{\s])(?!content\s*:)([-a-zA-Z]+)\s*:\s*[^;{}]*/g, '$1$2:');
+  }
+  // In any file, a style="..." attribute is CSS wherever it appears.
+  out = out.replace(/style\s*=\s*"[^"]*"/gi, 'style=""').replace(/style\s*=\s*'[^']*'/gi, "style=''");
+  return out;
+}
+
+function findInventedEvidence(text, filePath = '') {
   const lower = text.toLowerCase();
   const hits = INVENTED_EVIDENCE_MARKERS.filter((m) => lower.includes(m));
-  if (STATISTIC_RE.test(text)) hits.push('numeric percent statistic');
+  if (STATISTIC_RE.test(stripCssLengths(text, filePath))) hits.push('numeric percent statistic');
   return hits;
 }
 
@@ -161,16 +212,43 @@ test('no invented evidence: no testimonial, review, star rating, or statistic ap
   requireThemeContentReady(files);
   const offenders = [];
   for (const f of files) {
-    const hits = findInventedEvidence(f.text);
+    const hits = findInventedEvidence(f.text, f.path);
     if (hits.length > 0) offenders.push(`${path.relative(REPO_ROOT, f.path)}: ${hits.join(', ')}`);
   }
-  assert.deepEqual(offenders, [], `invented evidence found (scanned ${files.length} files): ${offenders.join('; ')}`);
+  assert.deepEqual(offenders, [], `invented evidence found (scanned ${files.length} text file(s), skipped ${files.skippedBinary.length} binary file(s) that a text scan cannot honestly read): ${offenders.join('; ')}`);
 });
 
-test('control rod: findInventedEvidence catches "5-star testimonial" and a "98%" statistic, but not plain prose', () => {
+test('control rod: findInventedEvidence catches "5-star testimonial" and a "98%" statistic, but not plain prose, and a CSS length is never mistaken for a claim while a reader-facing percent still is', () => {
   assert.ok(findInventedEvidence('Read our 5-star testimonial from a happy customer.').length > 0, 'must catch a testimonial/star mention');
   assert.ok(findInventedEvidence('98% of clients recommend us.').length > 0, 'must catch a numeric percent statistic');
   assert.deepEqual(findInventedEvidence('Framing, rough carpentry, and siding for Sonoma County.'), [], 'sanity: plain service prose must not be flagged');
+
+  // The conductor's CSS-length carve-out, asserted rather than trusted. A
+  // carve-out added to silence a false positive is how a gate goes vacuous,
+  // so both halves are pinned: what it must stop flagging, and what it must
+  // still flag.
+  assert.deepEqual(
+    findInventedEvidence('.photo-plate img { width: 100%; height: auto; }', 'themes/groves/style.css'),
+    [],
+    'a CSS length is a unit, not a claim: "width: 100%" must never read as a statistic',
+  );
+  assert.ok(
+    findInventedEvidence('.badge::after { content: "98% of clients recommend us"; }', 'themes/groves/style.css').length > 0,
+    'a CSS content: string is READER FACING prose and a statistic inside it must still be caught',
+  );
+  assert.ok(
+    findInventedEvidence('<p>98% of clients recommend us.</p>', 'themes/groves/templates/front-page.html').length > 0,
+    'the carve-out is for CSS only: a statistic in template prose must still be caught',
+  );
+  assert.deepEqual(
+    findInventedEvidence('<div style="width: 100%"><p>Framing in Sonoma County.</p></div>', 'themes/groves/templates/front-page.html'),
+    [],
+    'a style attribute is CSS wherever it appears, so a length inside one is not a claim',
+  );
+  assert.ok(
+    findInventedEvidence('<div style="width: 100%"><p>98% of clients recommend us.</p></div>', 'themes/groves/templates/front-page.html').length > 0,
+    'and blanking a style attribute must not blind the scan to a real statistic beside it',
+  );
 });
 
 // ===========================================================================
@@ -187,11 +265,51 @@ test('no email address appears anywhere in the theme (none are published on the 
     const m = EMAIL_RE.exec(f.text);
     if (m) offenders.push(`${path.relative(REPO_ROOT, f.path)}: "${m[0]}"`);
   }
-  assert.deepEqual(offenders, [], `email address(es) found (scanned ${files.length} files): ${offenders.join('; ')}`);
+  assert.deepEqual(offenders, [], `email address(es) found (scanned ${files.length} text file(s), skipped ${files.skippedBinary.length} binary file(s) that a text scan cannot honestly read): ${offenders.join('; ')}`);
 });
 
 test('control rod: EMAIL_RE catches "info@grovesframing.com"', () => {
   assert.ok(EMAIL_RE.test('Contact us at info@grovesframing.com anytime.'), 'sanity: the fixture email must actually be caught');
+});
+
+// Control rod for the conductor's binary-skip correction. An exclusion added
+// to silence a false positive is exactly how a gate goes vacuous, so the
+// exclusion itself is asserted here rather than trusted: it must be happening,
+// it must be COUNTED, the count must be non-zero now that photographs ship,
+// and it must not have blunted the thing the scan exists to catch.
+test('control rod: the binary skip is real, is counted, is visible in the denominator, and still catches a real email in a text file', () => {
+  const files = collectThemeFiles();
+  requireThemeContentReady(files);
+
+  // 1. It is happening, and it is counted rather than silent.
+  assert.ok(Array.isArray(files.skippedBinary), 'collectThemeFiles must report WHICH files it skipped, not merely drop them');
+  assert.ok(
+    files.skippedBinary.length > 0,
+    `the theme ships vendored photographs, so the binary skip count must be non-zero; got ${files.skippedBinary.length}. A zero here means either the images vanished or the skip stopped working, and both must be loud`,
+  );
+
+  // 2. Nothing it skipped is text. If a template ever lands in this list the
+  //    scan has stopped reading the very files it exists to read.
+  const wronglySkipped = files.skippedBinary.filter((p) => /\.(html|php|css|json|js|mjs|txt|md|svg|xml)$/i.test(p));
+  assert.deepEqual(wronglySkipped, [], `the skip list must contain no text file (examined ${files.skippedBinary.length}): ${wronglySkipped.join(', ')}`);
+
+  // 3. Nothing it KEPT is binary, so the scan never reads entropy as prose again.
+  const binaryKept = files.filter((f) => isBinaryPath(f.path)).map((f) => path.relative(REPO_ROOT, f.path));
+  assert.deepEqual(binaryKept, [], `no binary file may remain in the text scan (examined ${files.length}): ${binaryKept.join(', ')}`);
+
+  // 4. THE POINT. The scan must still catch a real email in a real text file.
+  //    Without this, the exclusion above could be widened until it caught
+  //    nothing at all and every message would still read green.
+  const textFiles = files.filter((f) => /\.(html|php|css)$/i.test(f.path));
+  assert.ok(textFiles.length > 0, `the scan must still be reading the theme's own templates; found ${textFiles.length}`);
+  const poisoned = `${textFiles[0].text}\nContact us at info@grovesframing.com anytime.`;
+  assert.ok(EMAIL_RE.test(poisoned), 'a real email planted in a real theme template must still be caught after the binary skip');
+
+  // 5. And the skip must not be able to hide one: a .jpg is skipped, but a
+  //    .svg is text, can carry a real email, and stays scanned.
+  assert.ok(isBinaryPath('/x/photo.jpg'), 'a jpg must be treated as binary');
+  assert.ok(!isBinaryPath('/x/mark.svg'), 'an svg is TEXT and must stay in the scan: it can carry a real email address');
+  assert.ok(!isBinaryPath('/x/front-page.html'), 'a template must stay in the scan');
 });
 
 // ===========================================================================
