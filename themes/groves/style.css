@@ -27,3 +27,23 @@ button:focus-visible {
 .contact-phones a {
 	font-family: var(--wp--preset--font-family--mono);
 }
+
+/* The mark is one inline svg, filled with currentColor, so it inherits the
+   theme ink and needs no per surface variant. Only its size is set here,
+   from the same spacing scale everything else measures against, and it never
+   shrinks against the title it locks up with. */
+
+.groves-mark {
+	display: block;
+	flex-shrink: 0;
+}
+
+.groves-mark-header svg {
+	height: var(--wp--preset--spacing--40);
+	width: var(--wp--preset--spacing--40);
+}
+
+.groves-mark-footer svg {
+	height: var(--wp--preset--spacing--50);
+	width: var(--wp--preset--spacing--50);
+}

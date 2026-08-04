@@ -5,7 +5,8 @@
   "type": "module",
   "description": "Groves Residential Framing brand source tokens and the tests that pin the theme compiler's contract against them.",
   "scripts": {
-    "test": "node --test --test-reporter=tap tests/*.test.mjs"
+    "test": "node --test --test-reporter=tap tests/*.test.mjs",
+    "test:live": "node --test --test-reporter=tap tests-live/*.test.mjs"
   },
   "dependencies": {},
   "devDependencies": {}

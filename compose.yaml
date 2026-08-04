@@ -1,9 +1,57 @@
 # Local dev stack for the Groves theme and the groves-details plugin: MySQL,
 # WordPress (serving on localhost:8080, its core shared into the wp_core
 # named volume), and a WP-CLI runner that waits for that core to appear and
-# for the database to accept connections, then installs WordPress if needed
-# and activates the theme and plugin unconditionally. No PHP, Composer, or
+# for the database to accept connections, then installs WordPress if needed,
+# activates the theme and plugin, and provisions the database half of the
+# site: the mapped pages, a primary menu assigned to a theme location, a
+# pretty permalink structure, and a media directory. No PHP, Composer, or
 # database runs on the host; everything needed is inside these containers.
+#
+# Four judgment calls in the runner command, each deliberate:
+#   1. Every provisioning step is guarded and reports its own failure, so an
+#      early error can never silently skip the steps after it. Every wp call
+#      also names its own --path before any nested command substitution, so
+#      the path read first is the one the outer command actually runs against.
+#   2. Every creation is guarded by a check on the thing itself, never by a
+#      proxy for it: pages by page name, the menu by its slug, and each menu
+#      item by whether that item is already in the menu. A boot killed part
+#      way through therefore heals on the next one, because no step is ever
+#      skipped on the strength of some earlier step having got there first.
+#      Every page lookup asks for --post_status=any, the same status set the
+#      existence guard uses, so a page and the menu item pointing at it can
+#      never disagree about whether that page is there. Menu items carry an
+#      explicit position too, so a healed menu comes back in the mapped order
+#      rather than in the order its gaps happened to be filled.
+#   3. The stored wp_navigation post is cleared only when the menu actually
+#      changed. wp:navigation snapshots the menu into that post the first
+#      time it renders, so a stale snapshot has to go whenever an item is
+#      added, and a menu nobody touched has to keep its snapshot.
+#   4. WP-CLI cannot detect Apache from inside the CLI container, so its own
+#      .htaccess writing is inert there and "wp rewrite structure --hard"
+#      would report a rewrite that never reached disk. The rewrite rules are
+#      therefore written explicitly, every boot, from the same fixed text.
+#   5. No "wp ... list" here uses the SINGULAR --field. Measured against
+#      WP-CLI 2.11.0 in this container: "wp menu list" and "wp menu item
+#      list" reject it outright ("unknown --field parameter"), so an
+#      invocation shaped that way errors to stderr, prints nothing on
+#      stdout, and the guard reading it matches nothing and fails open. The
+#      runner re-executes on every "docker compose up", so three menu guards
+#      built on that flag appended the whole menu a second time: 13 items
+#      after one pass, 26 after two, and a served nav listing every entry
+#      twice. "wp post list" happens to accept the singular, which is why
+#      the page guard survived and the menu guards did not, and "it works on
+#      the subcommand I tried" is exactly the rule that shipped the defect.
+#      So the rule is uniform: name the column with --fields plus
+#      --format=csv where a guard greps for one value, and use --format=ids
+#      at the two "$(...)" capture sites feeding "wp post delete", where
+#      bare space separated ids with no header row are what the caller
+#      wants. The csv forms do emit a header row, and that is harmless here
+#      by inspection: no page slug is "post_name", no menu slug is "slug",
+#      no menu item is titled "title", and no post id is "object_id", so no
+#      "grep -qx" can ever match the header instead of a value. The two
+#      forms are NOT interchangeable: "wp menu item list --format=ids"
+#      returns menu item db_ids, not object_ids, so the page-in-menu guard
+#      genuinely needs --fields=object_id and cannot be shortened to ids.
 services:
   db:
     image: mysql:8.0
@@ -34,17 +82,28 @@ services:
     depends_on:
       - db
       - wordpress
+    # The runner writes two things into the shared core volume, .htaccess
+    # and the uploads directory, and both must end up owned by the user
+    # Apache serves as. The two images disagree on that user's id: it is 33
+    # in the Debian WordPress image and 82 in the Alpine CLI image, so the
+    # name www-data would resolve to the wrong account here. Pinning the
+    # runner to 33 numerically means everything it creates is already owned
+    # by the web server and no chown is needed. HOME is set because uid 33
+    # has no passwd entry in the CLI image, so WP-CLI would otherwise look
+    # for its cache in an unwritable root directory.
+    user: "33:33"
     environment:
       WORDPRESS_DB_HOST: db
       WORDPRESS_DB_NAME: groves
       WORDPRESS_DB_USER: groves
       WORDPRESS_DB_PASSWORD: groves
+      HOME: /tmp
     volumes:
       - wp_core:/var/www/html
       - ./themes/groves:/var/www/html/wp-content/themes/groves
       - ./plugins/groves-details:/var/www/html/wp-content/plugins/groves-details
     entrypoint: ["sh", "-c"]
-    command: ["i=0; max=30; until [ -f /var/www/html/wp-load.php ]; do i=$((i+1)); if [ $$i -ge $$max ]; then echo giving up waiting for wordpress core to appear after $$max attempts >&2; exit 1; fi; echo waiting for wordpress core to appear in the shared volume, attempt $$i of $$max; sleep 2; done; i=0; max=30; until wp core is-installed --path=/var/www/html || wp core install --path=/var/www/html --url=http://localhost:8080 --title=Groves --admin_user=admin --admin_password=admin --admin_email=admin@example.com --skip-email; do i=$((i+1)); if [ $$i -ge $$max ]; then echo giving up waiting for the database after $$max attempts >&2; exit 1; fi; echo waiting for the database, attempt $$i of $$max; sleep 2; done; wp theme activate groves --path=/var/www/html; echo theme activation exit code $?; wp plugin activate groves-details --path=/var/www/html; echo plugin activation exit code $?; echo groves stack ready, staying alive for docker compose exec; tail -f /dev/null"]
+    command: ["i=0; max=30; until [ -f /var/www/html/wp-load.php ]; do i=$((i+1)); if [ $$i -ge $$max ]; then echo giving up waiting for wordpress core to appear after $$max attempts >&2; exit 1; fi; echo waiting for wordpress core to appear in the shared volume, attempt $$i of $$max; sleep 2; done; i=0; max=30; until wp core is-installed --path=/var/www/html || wp core install --path=/var/www/html --url=http://localhost:8080 --title='Groves Residential Framing' --admin_user=admin --admin_password=admin --admin_email=admin@example.com --skip-email; do i=$((i+1)); if [ $$i -ge $$max ]; then echo giving up waiting for the database after $$max attempts >&2; exit 1; fi; echo waiting for the database, attempt $$i of $$max; sleep 2; done; wp theme activate groves --path=/var/www/html; echo theme activation exit code $?; wp plugin activate groves-details --path=/var/www/html; echo plugin activation exit code $?; wp option update blogname 'Groves Residential Framing' --path=/var/www/html || echo could not set the site title, the served page title will be wrong; wp option update blogdescription '' --path=/var/www/html || echo could not clear the wordpress default tagline; wp rewrite structure '/%postname%/' --path=/var/www/html || echo could not set the permalink structure, every url will resolve to the homepage; echo '# BEGIN WordPress' > /var/www/html/.htaccess || echo could not write .htaccess, apache will not route any url to wordpress; echo '<IfModule mod_rewrite.c>' >> /var/www/html/.htaccess; echo 'RewriteEngine On' >> /var/www/html/.htaccess; echo 'RewriteBase /' >> /var/www/html/.htaccess; echo 'RewriteRule ^index.php$$ - [L]' >> /var/www/html/.htaccess; echo 'RewriteCond %{REQUEST_FILENAME} !-f' >> /var/www/html/.htaccess; echo 'RewriteCond %{REQUEST_FILENAME} !-d' >> /var/www/html/.htaccess; echo 'RewriteRule . /index.php [L]' >> /var/www/html/.htaccess; echo '</IfModule>' >> /var/www/html/.htaccess; echo '# END WordPress' >> /var/www/html/.htaccess; mkdir -p /var/www/html/wp-content/uploads || echo could not create the uploads directory, media has nowhere to land; wp post delete --force --path=/var/www/html $$(wp post list --post_type=page --post_status=any --name=sample-page --format=ids --path=/var/www/html) || echo there was no wordpress sample page left to remove; have() { wp post list --post_type=page --post_status=any --fields=post_name --format=csv --path=/var/www/html | grep -qx $$1; }; have framing || wp post create --post_type=page --post_title='Framing' --post_name=framing --post_status=publish --path=/var/www/html || echo could not create the framing page; have rough-carpentry || wp post create --post_type=page --post_title='Rough Carpentry' --post_name=rough-carpentry --post_status=publish --path=/var/www/html || echo could not create the rough-carpentry page; have remodelling || wp post create --post_type=page --post_title='Remodelling' --post_name=remodelling --post_status=publish --path=/var/www/html || echo could not create the remodelling page; have foundations || wp post create --post_type=page --post_title='Foundations' --post_name=foundations --post_status=publish --path=/var/www/html || echo could not create the foundations page; have grading || wp post create --post_type=page --post_title='Grading' --post_name=grading --post_status=publish --path=/var/www/html || echo could not create the grading page; have siding || wp post create --post_type=page --post_title='Siding' --post_name=siding --post_status=publish --path=/var/www/html || echo could not create the siding page; have projects || wp post create --post_type=page --post_title='Projects' --post_name=projects --post_status=publish --path=/var/www/html || echo could not create the projects page; have merch || wp post create --post_type=page --post_title='Merch' --post_name=merch --post_status=publish --path=/var/www/html || echo could not create the merch page; have the-crew || wp post create --post_type=page --post_title='The Crew' --post_name=the-crew --post_status=publish --path=/var/www/html || echo could not create the the-crew page; have work-with-us || wp post create --post_type=page --post_title='Work With Us' --post_name=work-with-us --post_status=publish --path=/var/www/html || echo could not create the work-with-us page; have contact || wp post create --post_type=page --post_title='Contact' --post_name=contact --post_status=publish --path=/var/www/html || echo could not create the contact page; have licence-and-terms || wp post create --post_type=page --post_title='Licence and Terms' --post_name=licence-and-terms --post_status=publish --path=/var/www/html || echo could not create the licence-and-terms page; changed=0; if wp menu list --fields=slug --format=csv --path=/var/www/html | grep -qx primary; then echo the primary menu already exists, every item it should hold is checked below; else if wp menu create Primary --path=/var/www/html; then changed=1; else echo could not create the primary menu; fi; fi; if wp menu item list primary --fields=title --format=csv --path=/var/www/html | grep -qx Home; then echo the home link is already in the primary menu; else if wp menu item add-custom primary Home / --position=1 --path=/var/www/html; then changed=1; else echo could not add the home link to the primary menu; fi; fi; p=1; for s in framing rough-carpentry remodelling foundations grading siding projects merch the-crew work-with-us contact licence-and-terms; do p=$$((p+1)); id=$$(wp post list --post_type=page --post_status=any --name=$$s --format=ids --path=/var/www/html); case $$id in '') echo no page id found for $$s, so it cannot be added to the primary menu; continue;; esac; if wp menu item list primary --fields=object_id --format=csv --path=/var/www/html | grep -qx $$id; then echo $$s is already in the primary menu; continue; fi; if wp menu item add-post primary $$id --position=$$p --path=/var/www/html; then changed=1; else echo could not add $$s to the primary menu; fi; done; if [ $$changed -eq 1 ]; then wp post delete --force --path=/var/www/html $$(wp post list --post_type=wp_navigation --format=ids --path=/var/www/html) || echo there was no stored navigation to clear, the block will build one from the primary menu; else echo the primary menu needed no change, so any stored navigation is left as it is; fi; wp menu location assign primary primary --path=/var/www/html || echo could not assign the primary menu to the primary theme location; echo groves stack ready, staying alive for docker compose exec; tail -f /dev/null"]
 
 volumes:
   db_data:
