@@ -1,3 +1,9 @@
+# Local dev stack for the Groves theme and the groves-details plugin: MySQL,
+# WordPress (serving on localhost:8080, its core shared into the wp_core
+# named volume), and a WP-CLI runner that waits for that core to appear and
+# for the database to accept connections, then installs WordPress if needed
+# and activates the theme and plugin unconditionally. No PHP, Composer, or
+# database runs on the host; everything needed is inside these containers.
 services:
   db:
     image: mysql:8.0
@@ -37,7 +43,8 @@ services:
       - wp_core:/var/www/html
       - ./themes/groves:/var/www/html/wp-content/themes/groves
       - ./plugins/groves-details:/var/www/html/wp-content/plugins/groves-details
-    command: "wp core install --path=/var/www/html --url=http://localhost:8080 --title=Groves --admin_user=admin --admin_password=admin --admin_email=admin@example.com --skip-email && wp theme activate groves --path=/var/www/html && wp plugin activate groves-details --path=/var/www/html"
+    entrypoint: ["sh", "-c"]
+    command: ["i=0; max=30; until [ -f /var/www/html/wp-load.php ]; do i=$((i+1)); if [ $$i -ge $$max ]; then echo giving up waiting for wordpress core to appear after $$max attempts >&2; exit 1; fi; echo waiting for wordpress core to appear in the shared volume, attempt $$i of $$max; sleep 2; done; i=0; max=30; until wp core is-installed --path=/var/www/html || wp core install --path=/var/www/html --url=http://localhost:8080 --title=Groves --admin_user=admin --admin_password=admin --admin_email=admin@example.com --skip-email; do i=$((i+1)); if [ $$i -ge $$max ]; then echo giving up waiting for the database after $$max attempts >&2; exit 1; fi; echo waiting for the database, attempt $$i of $$max; sleep 2; done; wp theme activate groves --path=/var/www/html; echo theme activation exit code $?; wp plugin activate groves-details --path=/var/www/html; echo plugin activation exit code $?; echo groves stack ready, staying alive for docker compose exec; tail -f /dev/null"]
 
 volumes:
   db_data:
