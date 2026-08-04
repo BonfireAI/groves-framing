@@ -1,11 +1,12 @@
-# Groves Residential Framing brand
+# Groves Residential Framing
 
-This repository holds the brand source tokens for Groves Residential
-Framing and the tests that pin them against a theme compiler's contract.
+This repository holds the Groves Residential Framing brand source tokens,
+the compiled WordPress block theme, the `groves-details` plugin, and the
+tests that pin all three against their contracts.
 
 ## What is here
 
-- `brand/ss-tokens.css`: the thirteen colour roles required by the
+- `brand/ss-tokens.css`: the thirteen colour roles required by the theme
   compiler, declared as literal hex values in a `:root` scope and a
   `.theme-midnight` scope. Every value in this file is `--ss-*`.
 - `brand/colors_and_type.css`: type families, spacing, shadow, radius and
@@ -15,25 +16,21 @@ Framing and the tests that pin them against a theme compiler's contract.
   Groves brand token, derived from named tokens by a stated rule, or is an
   engine default with a stated reason. No value in the two CSS files above
   exists without a traceable entry here.
-- `tests/`: the rod. Reads the two CSS files above as plain text (no build
-  step, no compiler) and checks completeness, literal-hex discipline,
-  scope separation, computed contrast, and clean px-to-rem spacing.
-
-## What is not here, and why
-
-This repository does not contain `themes/groves/theme.json` or
-`themes/groves/styles/midnight.json`. Those are compiled artifacts,
-produced by a theme compiler that lives in a separate repository and reads
-`brand/ss-tokens.css` and `brand/colors_and_type.css` as its only input.
-
-That boundary is a property of this product, not a gap in this repository.
-The whole point of the two-file brand contract is that every value a theme
-consumer sees traces back to one of these declarations or to a rule
-recorded in `DERIVATION.md`. A hand-typed copy of a compiled artifact,
-however accurate at the moment it was typed, breaks that guarantee the
-next time either source file changes. Keeping the compiler and its output
-out of this repository is what keeps the brand source the single place
-anyone needs to check.
+- `themes/groves/`: the compiled WordPress block theme (`theme.json`,
+  `styles/midnight.json`, templates, parts, and patterns), produced from
+  the two brand CSS files above. Every value a template uses traces back
+  to a `theme.json` preset, never a literal.
+- `plugins/groves-details/`: the plugin that owns the compliance surface
+  (contractor licence number, service counties, both phone numbers) as a
+  single source of truth in the options table, plus the server-rendered
+  `groves-details/licence-details` block that reads it back.
+- `compose.yaml`: a Docker Compose stack (database, WordPress, WP-CLI)
+  that stands the theme and plugin up with no host PHP, Composer, or
+  database install required.
+- `tests/`: the rod. Reads the brand CSS, the compiled theme, the plugin
+  PHP, and the compose file as plain text/JSON/YAML (no build step, no
+  PHP runtime) and checks completeness, security posture, and the
+  runner's ability to actually stand the stack up.
 
 ## Running the tests
 
@@ -44,6 +41,22 @@ npm test
 ```
 
 That runs every file under `tests/` with Node's built in test runner and a
-TAP reporter. The tests read the committed CSS text directly; nothing in
-this repository shells out to, imports, or otherwise depends on the
-compiler.
+TAP reporter.
+
+## Running the site locally
+
+No PHP, Composer, or database install is required on the host. Docker and
+Docker Compose are the only prerequisites.
+
+```
+docker compose up -d
+docker compose exec wpcli wp plugin list --path=/var/www/html
+```
+
+The first command starts the database, the WordPress service, and a
+WP-CLI service that installs WordPress core, activates the `groves`
+theme, and activates the `groves-details` plugin against a named volume
+shared with the WordPress service. The second command is the
+verification step: it lists the active plugins inside the running
+container and should show `groves-details` as active. The site itself is
+then reachable at `http://localhost:8080`.

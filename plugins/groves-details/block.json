@@ -1,0 +1,13 @@
+{
+	"apiVersion": 3,
+	"name": "groves-details/licence-details",
+	"title": "Licence Details",
+	"category": "widgets",
+	"icon": "shield",
+	"description": "Displays the contractor licence number, service counties, and phone numbers read from the plugin's own settings.",
+	"textdomain": "groves-details",
+	"render": "file:./render.php",
+	"supports": {
+		"html": false
+	}
+}

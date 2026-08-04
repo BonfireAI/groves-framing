@@ -1,0 +1,360 @@
+// Rod for RUNG 3 · LAYOUT (RED): the theme's measure system is inert.
+//
+// The site was stood up and opened in a real browser. Body text ran edge to
+// edge, starting at x=0 in a 1568px viewport, giving a line length of
+// roughly 200 characters. Measured in the rendered page:
+//
+//   --wp--style--root--padding-left:  var(--wp--preset--spacing--40)   <- IS emitted
+//   padding-right: var(--wp--style--root--padding-right)               <- IS emitted
+//   class="wp-site-blocks"                                             <- present
+//   has-global-padding                                                 <- on 6 elements
+//
+// So the compiled theme.json is doing its job. The templates are not using
+// it. Root cause: every group in every template is written as
+// <!-- wp:group {"tagName":"main"} --> with no `layout` attribute. A group
+// with no layout renders as a flow layout group, which receives neither the
+// global padding nor the contentSize measure. theme.json declares
+// layout.contentSize: 46rem and layout.wideSize: 72rem, and nothing in the
+// theme ever opts into them, so the entire measure system is inert.
+//
+// WHY THE EXISTING ROD MISSED IT: rung 2's rod (tests/theme-structure.test.mjs)
+// parses every template, checks that each <!-- wp:x --> is balanced and
+// closed, that attribute JSON parses, and reports a block denominator. A
+// group with no `layout` attribute is perfectly valid block grammar. That
+// rod checked that the markup is well formed. It never checked that the
+// markup opts in to the design system the compiled artifact provides. This
+// is the third defect in this repository of exactly that shape: valid,
+// parseable, green, and wrong.
+//
+// Do NOT fix the templates here. A later cell does. If the templates are
+// fixed in this file there is no red left to observe.
+//
+// No dependencies. node:test + node:assert/strict + node:fs/node:path only.
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const THIS_FILE = fileURLToPath(import.meta.url);
+const HERE = path.dirname(THIS_FILE);
+const REPO_ROOT = path.resolve(HERE, '..');
+const THEME_DIR = path.join(REPO_ROOT, 'themes/groves');
+const TEMPLATES_DIR = path.join(THEME_DIR, 'templates');
+const PARTS_DIR = path.join(THEME_DIR, 'parts');
+const THEME_JSON_PATH = path.join(THEME_DIR, 'theme.json');
+
+function readTextOrNull(p) {
+  try {
+    return fs.readFileSync(p, 'utf8');
+  } catch {
+    return null;
+  }
+}
+
+// ===========================================================================
+// Shared block-grammar tokenizer, duplicated deliberately (each test file in
+// this repo stands alone with no imports outside node:*, per
+// tests/theme-structure.test.mjs's own convention).
+// ===========================================================================
+
+const BLOCK_TOKEN_RE = /<!--\s*(\/?)wp:([a-zA-Z0-9\/_-]+)((?:\s+\{[\s\S]*?\})?)\s*(\/?)-->/g;
+
+// A block with no `layout` attribute renders as WordPress's default flow
+// layout: no contentSize/wideSize constraint, no global padding class. Only
+// layout.type === "constrained" pulls in theme.json's measures. This is the
+// exact mechanism the browser measurement above observed failing.
+function isConstrainedLayout(attrs) {
+  return !!(attrs && attrs.layout && attrs.layout.type === 'constrained');
+}
+
+// The "primary content container" of a template or template part is
+// identified the way WordPress itself identifies it: it is the block that
+// renders the page's semantic landmark element (<main>, <header>, <footer>),
+// carried by the group block's own `tagName` attribute. This is a rule
+// derived from what a group block IS, not from a list of filenames, and it
+// generalises across templates and parts without a per-file lookup table.
+// A full-width band sibling with no landmark tagName is never a candidate,
+// so legitimate full-width design is never flagged.
+const LANDMARK_TAGNAMES = ['main', 'header', 'footer'];
+
+// Returns only the DIRECT children of the document root (depth 0), not the
+// full block tree. A nested group (a hero band inside <main>, a full-width
+// band inside <main>) is deliberately invisible to this scan: only the
+// template's own top-level containers are candidates for the primary
+// content group.
+function findTopLevelBlocks(text) {
+  const blocks = [];
+  const stack = [];
+  BLOCK_TOKEN_RE.lastIndex = 0;
+  let m;
+  while ((m = BLOCK_TOKEN_RE.exec(text)) !== null) {
+    const [, closingSlash, name, jsonRaw, selfClosingSlash] = m;
+    if (closingSlash === '/') {
+      stack.pop();
+      continue;
+    }
+    if (stack.length === 0) {
+      let attrs = null;
+      const jsonText = jsonRaw.trim();
+      if (jsonText.length > 0) {
+        try {
+          attrs = JSON.parse(jsonText);
+        } catch {
+          attrs = null;
+        }
+      }
+      blocks.push({ name, attrs });
+    }
+    if (selfClosingSlash !== '/') stack.push(name);
+  }
+  return blocks;
+}
+
+function findPrimaryContentGroup(topLevelBlocks) {
+  return (
+    topLevelBlocks.find((b) => b.name === 'group' && b.attrs && LANDMARK_TAGNAMES.includes(b.attrs.tagName)) || null
+  );
+}
+
+// Checks every file in filesMap for a primary content group and whether it
+// declares a constrained layout. Reports its own denominator on both axes:
+// filesExamined (how many files were actually readable) and groupsChecked
+// (how many of those files actually had an identifiable primary group, so a
+// file this rule cannot even locate a landmark in is visible in the count,
+// not silently skipped).
+function checkPrimaryGroupsConstrained(filesMap) {
+  const issues = [];
+  let filesExamined = 0;
+  let groupsChecked = 0;
+  for (const [name, text] of filesMap) {
+    if (text === null || text === undefined) continue;
+    filesExamined += 1;
+    const topLevel = findTopLevelBlocks(text);
+    const primary = findPrimaryContentGroup(topLevel);
+    if (!primary) {
+      issues.push(
+        `${name}: no top-level group carrying a landmark tagName (main/header/footer) was found - cannot identify the primary content container`,
+      );
+      continue;
+    }
+    groupsChecked += 1;
+    if (!isConstrainedLayout(primary.attrs)) {
+      issues.push(
+        `${name}: primary content group (tagName="${primary.attrs.tagName}") has no layout.type === "constrained" - it renders as a flow layout group, edge to edge, ignoring theme.json's contentSize/wideSize`,
+      );
+    }
+  }
+  return { filesExamined, groupsChecked, issues };
+}
+
+// Counts how many files across the set actually opt into a constrained
+// layout at all, so a future edit that adds ONE constrained group and
+// leaves the rest broken cannot quietly reset the measure system to inert.
+function countConstrainedOptIns(filesMap) {
+  let count = 0;
+  for (const [, text] of filesMap) {
+    if (!text) continue;
+    const primary = findPrimaryContentGroup(findTopLevelBlocks(text));
+    if (primary && isConstrainedLayout(primary.attrs)) count += 1;
+  }
+  return count;
+}
+
+function scanDirHtml(dir) {
+  const map = new Map();
+  if (!fs.existsSync(dir)) return map;
+  for (const name of fs.readdirSync(dir).filter((n) => n.endsWith('.html'))) {
+    map.set(name, readTextOrNull(path.join(dir, name)));
+  }
+  return map;
+}
+
+const REAL_TEMPLATES = scanDirHtml(TEMPLATES_DIR);
+const REAL_PARTS = scanDirHtml(PARTS_DIR);
+
+// ===========================================================================
+// 1. drives-new-behavior - every template's primary content group must be
+//    constrained, or theme.json's measures never apply to it
+// ===========================================================================
+
+test('layout: the top-level content group of every template declares a constrained layout (theme.json contentSize/wideSize only apply to layout.type "constrained")', () => {
+  const { filesExamined, groupsChecked, issues } = checkPrimaryGroupsConstrained(REAL_TEMPLATES);
+  assert.ok(filesExamined > 0, 'examined zero template files under themes/groves/templates - vacuous pass forbidden');
+  assert.ok(
+    groupsChecked > 0,
+    `identified zero primary content groups across ${filesExamined} templates (a primary group is a top-level wp:group carrying tagName "main") - vacuous pass forbidden`,
+  );
+  assert.deepEqual(
+    issues,
+    [],
+    `constrained-layout gaps (examined ${filesExamined} templates, ${groupsChecked} primary content groups checked, each identified as the top-level wp:group carrying tagName "main", the block that renders the semantic <main> landmark): ${issues.join('; ')}`,
+  );
+});
+
+// ===========================================================================
+// 2. drives-new-behavior - the header and footer parts have the same shape
+//    and the same defect
+// ===========================================================================
+
+test('layout: the top-level content group of both template parts (header, footer) declares a constrained layout', () => {
+  const { filesExamined, groupsChecked, issues } = checkPrimaryGroupsConstrained(REAL_PARTS);
+  assert.ok(filesExamined > 0, 'examined zero template part files under themes/groves/parts - vacuous pass forbidden');
+  assert.ok(
+    groupsChecked > 0,
+    `identified zero primary content groups across ${filesExamined} parts (identified by tagName "header" or "footer") - vacuous pass forbidden`,
+  );
+  assert.deepEqual(
+    issues,
+    [],
+    `constrained-layout gaps (examined ${filesExamined} template parts, ${groupsChecked} primary content groups checked): ${issues.join('; ')}`,
+  );
+});
+
+// ===========================================================================
+// 3. pins-existing-behavior - the measures theme.json declares, already
+//    present and correct; this rung never touches theme.json
+// ===========================================================================
+
+test('theme.json: declares settings.layout.contentSize and settings.layout.wideSize, non-empty (the measure system the templates are supposed to opt into)', () => {
+  const raw = readTextOrNull(THEME_JSON_PATH);
+  assert.ok(raw !== null, 'themes/groves/theme.json does not exist');
+  let doc;
+  try {
+    doc = JSON.parse(raw);
+  } catch (err) {
+    assert.fail(`themes/groves/theme.json is not valid JSON: ${err.message}`);
+  }
+  const layout = doc && doc.settings && doc.settings.layout;
+  assert.ok(layout, 'theme.json settings.layout is missing');
+  assert.equal(typeof layout.contentSize, 'string', 'settings.layout.contentSize must be a string');
+  assert.ok(layout.contentSize.length > 0, 'settings.layout.contentSize must be non-empty');
+  assert.equal(typeof layout.wideSize, 'string', 'settings.layout.wideSize must be a string');
+  assert.ok(layout.wideSize.length > 0, 'settings.layout.wideSize must be non-empty');
+});
+
+// ===========================================================================
+// 4. drives-new-behavior - the measures must not be inert: at least one
+//    file must actually opt into them, today none do
+// ===========================================================================
+
+test('layout: at least one template or template part actually opts into a constrained layout, so theme.json\'s measures are not inert', () => {
+  const combined = new Map([...REAL_TEMPLATES, ...REAL_PARTS]);
+  const filesChecked = combined.size;
+  assert.ok(filesChecked > 0, 'examined zero templates or parts - vacuous pass forbidden');
+  const optIns = countConstrainedOptIns(combined);
+  assert.ok(
+    optIns > 0,
+    `zero of ${filesChecked} templates/parts declare layout.type "constrained" - theme.json's contentSize (46rem) and wideSize (72rem) are declared but nothing in the theme opts into them, so the compiled measure system is inert`,
+  );
+});
+
+// ===========================================================================
+// 5. pins-existing-behavior - the honesty limit. These are static checks
+//    over block markup; only a real render can prove the page looks right.
+// ===========================================================================
+
+const STATIC_CHECK_LIMIT =
+  'These are static, in-process checks over committed block markup. They can prove ' +
+  'that a template\'s primary content group declares layout.type "constrained" in its ' +
+  'JSON attributes. They CANNOT prove the page actually looks right in a browser - ' +
+  'line length, edge-to-edge text, and the padding a reader sees are rendering facts, ' +
+  'not parsing facts. The defect this file exists to catch was found by a human looking ' +
+  'at a rendered screenshot, not by any assertion here. The only real proof is ' +
+  '`docker compose up` and opening the site.';
+
+test('honesty: this file discloses that its checks are static block-markup parsing and cannot prove the page renders correctly', () => {
+  assert.match(STATIC_CHECK_LIMIT, /CANNOT prove the page actually looks right/, 'the limit statement must explicitly say what it cannot prove');
+  assert.match(STATIC_CHECK_LIMIT, /docker compose up/, 'the limit statement must name the actual proof: docker compose up');
+  const selfText = readTextOrNull(THIS_FILE);
+  assert.ok(selfText !== null, 'sanity: could not read this test file back off disk');
+  assert.match(selfText, /CANNOT prove the page actually looks right/, 'this file\'s own source must carry the disclosure verbatim, not just in a variable a future edit could delete unnoticed');
+  assert.match(selfText, /docker compose up/, 'this file\'s own source must name the real proof command, docker compose up, so a future edit cannot quietly drop it');
+});
+
+// ===========================================================================
+// 6. Control rods, mandatory - drive every check above over in-memory
+//    fixtures, never over disk state
+// ===========================================================================
+
+test('control rod: a template whose primary group has no layout attribute is CAUGHT (today\'s real shape)', () => {
+  const fixture = new Map([
+    [
+      'fixture-no-layout.html',
+      '<!-- wp:template-part {"slug":"header","tagName":"header"} /-->' +
+        '<!-- wp:group {"tagName":"main"} --><main class="wp-block-group">' +
+        '<!-- wp:paragraph -->hi<!-- /wp:paragraph --></main><!-- /wp:group -->' +
+        '<!-- wp:template-part {"slug":"footer","tagName":"footer"} /-->',
+    ],
+  ]);
+  const { filesExamined, groupsChecked, issues } = checkPrimaryGroupsConstrained(fixture);
+  assert.equal(filesExamined, 1, 'sanity: fixture must supply exactly one file');
+  assert.equal(groupsChecked, 1, 'sanity: fixture must identify exactly one primary group');
+  assert.equal(issues.length, 1, `expected exactly one caught issue, got: ${issues.join('; ')}`);
+  assert.match(issues[0], /no layout\.type === "constrained"/, `expected the caught issue to name the missing constrained layout, got: ${issues[0]}`);
+});
+
+test('control rod: a template whose primary group declares layout.type "constrained" PASSES', () => {
+  const fixture = new Map([
+    [
+      'fixture-constrained.html',
+      '<!-- wp:group {"tagName":"main","layout":{"type":"constrained"}} --><main class="wp-block-group">' +
+        '<!-- wp:paragraph -->hi<!-- /wp:paragraph --></main><!-- /wp:group -->',
+    ],
+  ]);
+  const { filesExamined, groupsChecked, issues } = checkPrimaryGroupsConstrained(fixture);
+  assert.equal(filesExamined, 1, 'sanity: fixture must supply exactly one file');
+  assert.equal(groupsChecked, 1, 'sanity: fixture must identify exactly one primary group');
+  assert.deepEqual(issues, [], `a genuinely constrained primary group must pass clean, got: ${issues.join('; ')}`);
+});
+
+test('control rod: a full-width band sibling alongside a constrained primary content group PASSES (the rod does not forbid legitimate full-width design)', () => {
+  const fixture = new Map([
+    [
+      'fixture-full-width-band.html',
+      '<!-- wp:group {"tagName":"main","layout":{"type":"constrained"}} --><main class="wp-block-group">' +
+        '<!-- wp:paragraph -->hi<!-- /wp:paragraph --></main><!-- /wp:group -->' +
+        '<!-- wp:group {"align":"full","className":"cta-band"} --><div class="wp-block-group alignfull cta-band">' +
+        '<!-- wp:paragraph -->wide band<!-- /wp:paragraph --></div><!-- /wp:group -->',
+    ],
+  ]);
+  const { filesExamined, groupsChecked, issues } = checkPrimaryGroupsConstrained(fixture);
+  assert.equal(filesExamined, 1, 'sanity: fixture must supply exactly one file');
+  assert.equal(
+    groupsChecked,
+    1,
+    'the full-width band must not itself be counted as a second primary group - it carries no landmark tagName',
+  );
+  assert.deepEqual(
+    issues,
+    [],
+    `a deliberate full-width sibling band must not be flagged; only the tagName="main" primary group is checked, got: ${issues.join('; ')}`,
+  );
+});
+
+test('control rod: a check that examined zero files, and one that identified zero primary groups, both must FAIL rather than pass quietly', () => {
+  const emptyResult = checkPrimaryGroupsConstrained(new Map());
+  assert.equal(emptyResult.filesExamined, 0, 'sanity: fixture must supply zero files');
+  assert.deepEqual(
+    emptyResult.issues,
+    [],
+    'sanity: zero files also means zero issues - precisely why a bare deepEqual(issues, []) would pass quietly on an empty scan',
+  );
+  assert.throws(
+    () => assert.ok(emptyResult.filesExamined > 0, 'examined zero templates - vacuous pass forbidden'),
+    /vacuous pass forbidden/,
+    'the non-vacuous guard on filesExamined must itself throw when the denominator is zero',
+  );
+
+  const noLandmarkResult = checkPrimaryGroupsConstrained(
+    new Map([['fixture-no-main.html', '<!-- wp:paragraph -->hi<!-- /wp:paragraph -->']]),
+  );
+  assert.equal(noLandmarkResult.filesExamined, 1, 'sanity: fixture must supply exactly one file');
+  assert.equal(noLandmarkResult.groupsChecked, 0, 'sanity: a file with no landmark group must identify zero primary groups');
+  assert.throws(
+    () => assert.ok(noLandmarkResult.groupsChecked > 0, 'identified zero primary content groups - vacuous pass forbidden'),
+    /vacuous pass forbidden/,
+    'the non-vacuous guard on groupsChecked must itself throw when zero primary groups were identified',
+  );
+});
