@@ -1,0 +1,203 @@
+<?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Plugin Name: Groves Details
+ * Description: Registers the project post type and the settings-driven licence, county, and phone details consumed by this plugin's own block.
+ * Version: 1.0.0
+ * Requires at least: 6.5
+ * Requires PHP: 8.1
+ * License: GPL-2.0-or-later
+ * Text Domain: groves-details
+ */
+
+/**
+ * The compliance surface (licence number, service counties, phone numbers)
+ * lives in the options table behind this settings screen, never as a
+ * literal in the block, the renderer, or this file. render.php reads it
+ * back with get_option( ); nothing here is a stand-in shortcode or an ACF
+ * field group.
+ */
+
+// ---------------------------------------------------------------------------
+// Block registration.
+// ---------------------------------------------------------------------------
+
+function groves_details_register_block() {
+	register_block_type( __DIR__ . '/block.json' );
+}
+add_action( 'init', 'groves_details_register_block' );
+
+// ---------------------------------------------------------------------------
+// "project" custom post type.
+// ---------------------------------------------------------------------------
+
+function groves_details_register_project_post_type() {
+	register_post_type(
+		'project',
+		array(
+			'labels'       => array(
+				'name'          => __( 'Projects', 'groves-details' ),
+				'singular_name' => __( 'Project', 'groves-details' ),
+			),
+			'public'       => true,
+			'show_in_rest' => true,
+			'has_archive'  => true,
+			'supports'     => array( 'title', 'editor', 'thumbnail' ),
+			'rewrite'      => array( 'slug' => 'projects' ),
+		)
+	);
+}
+add_action( 'init', 'groves_details_register_project_post_type' );
+
+// ---------------------------------------------------------------------------
+// Settings: licence number, both phone numbers, service counties. Each
+// registration carries its own sanitize_callback; nothing here trusts raw
+// input past this boundary.
+// ---------------------------------------------------------------------------
+
+function groves_details_sanitize_counties( $value ) {
+	$parts = is_array( $value ) ? $value : explode( ',', (string) $value );
+	$clean = array_map( 'sanitize_text_field', array_map( 'trim', $parts ) );
+	return array_values( array_filter( $clean ) );
+}
+
+function groves_details_register_settings() {
+	register_setting(
+		'groves_details',
+		'groves_details_licence',
+		array(
+			'type'              => 'string',
+			'sanitize_callback' => 'sanitize_text_field',
+			'default'           => '',
+		)
+	);
+	register_setting(
+		'groves_details',
+		'groves_details_phone_primary',
+		array(
+			'type'              => 'string',
+			'sanitize_callback' => 'sanitize_text_field',
+			'default'           => '',
+		)
+	);
+	register_setting(
+		'groves_details',
+		'groves_details_phone_secondary',
+		array(
+			'type'              => 'string',
+			'sanitize_callback' => 'sanitize_text_field',
+			'default'           => '',
+		)
+	);
+	register_setting(
+		'groves_details',
+		'groves_details_counties',
+		array(
+			'type'              => 'array',
+			'sanitize_callback' => 'groves_details_sanitize_counties',
+			'default'           => array(),
+		)
+	);
+}
+// Registered on 'init', not 'admin_init': register_setting() installs the
+// default_option_{option} filter that supplies each setting's default value,
+// and 'admin_init' fires only on wp-admin requests. On a fresh install,
+// before any administrator has ever opened wp-admin, a front end
+// get_option( 'groves_details_licence' ) would return nothing and the block
+// would render empty - a compliance failure, since California requires the
+// licence number in contractor advertising. 'init' fires on every request
+// type (front end, admin, REST, WP-CLI), so do not "fix" this back to
+// admin_init.
+add_action( 'init', 'groves_details_register_settings' );
+
+// ---------------------------------------------------------------------------
+// Settings screen: registered only if it also checks current_user_can( ) in
+// this same file. The form posts to admin-post.php, verified by nonce in
+// the handler below, not by the Settings API's own options.php target.
+// ---------------------------------------------------------------------------
+
+function groves_details_register_settings_page() {
+	add_options_page(
+		__( 'Groves Details', 'groves-details' ),
+		__( 'Groves Details', 'groves-details' ),
+		'manage_options',
+		'groves-details',
+		'groves_details_render_settings_page'
+	);
+}
+add_action( 'admin_menu', 'groves_details_register_settings_page' );
+
+function groves_details_render_settings_page() {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		return;
+	}
+
+	$licence         = get_option( 'groves_details_licence', '' );
+	$phone_primary   = get_option( 'groves_details_phone_primary', '' );
+	$phone_secondary = get_option( 'groves_details_phone_secondary', '' );
+	$counties        = get_option( 'groves_details_counties', array() );
+	if ( ! is_array( $counties ) ) {
+		$counties = array();
+	}
+	$counties_value = implode( ', ', array_map( 'sanitize_text_field', $counties ) );
+	?>
+	<div class="wrap">
+		<h1><?php echo esc_html( __( 'Groves Details', 'groves-details' ) ); ?></h1>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+			<?php wp_nonce_field( 'groves_details_save_settings' ); ?>
+			<input type="hidden" name="action" value="groves_details_save" />
+			<table class="form-table">
+				<tr>
+					<th><label for="groves_details_licence"><?php echo esc_html( __( 'Licence number', 'groves-details' ) ); ?></label></th>
+					<td><input type="text" id="groves_details_licence" name="groves_details_licence" value="<?php echo esc_attr( $licence ); ?>" class="regular-text" /></td>
+				</tr>
+				<tr>
+					<th><label for="groves_details_phone_primary"><?php echo esc_html( __( 'Primary phone', 'groves-details' ) ); ?></label></th>
+					<td><input type="text" id="groves_details_phone_primary" name="groves_details_phone_primary" value="<?php echo esc_attr( $phone_primary ); ?>" class="regular-text" /></td>
+				</tr>
+				<tr>
+					<th><label for="groves_details_phone_secondary"><?php echo esc_html( __( 'Secondary phone', 'groves-details' ) ); ?></label></th>
+					<td><input type="text" id="groves_details_phone_secondary" name="groves_details_phone_secondary" value="<?php echo esc_attr( $phone_secondary ); ?>" class="regular-text" /></td>
+				</tr>
+				<tr>
+					<th><label for="groves_details_counties"><?php echo esc_html( __( 'Service counties (comma separated)', 'groves-details' ) ); ?></label></th>
+					<td><input type="text" id="groves_details_counties" name="groves_details_counties" value="<?php echo esc_attr( $counties_value ); ?>" class="regular-text" /></td>
+				</tr>
+			</table>
+			<?php submit_button( __( 'Save settings', 'groves-details' ) ); ?>
+		</form>
+	</div>
+	<?php
+}
+
+// ---------------------------------------------------------------------------
+// Save handler: the one state-changing entry point in this plugin. Reads
+// $_POST only after a capability check and a verified nonce.
+// ---------------------------------------------------------------------------
+
+function groves_details_handle_save() {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		wp_die( esc_html( __( 'You are not allowed to do that.', 'groves-details' ) ) );
+	}
+	check_admin_referer( 'groves_details_save_settings' );
+
+	if ( isset( $_POST['groves_details_licence'] ) ) {
+		update_option( 'groves_details_licence', sanitize_text_field( wp_unslash( $_POST['groves_details_licence'] ) ) );
+	}
+	if ( isset( $_POST['groves_details_phone_primary'] ) ) {
+		update_option( 'groves_details_phone_primary', sanitize_text_field( wp_unslash( $_POST['groves_details_phone_primary'] ) ) );
+	}
+	if ( isset( $_POST['groves_details_phone_secondary'] ) ) {
+		update_option( 'groves_details_phone_secondary', sanitize_text_field( wp_unslash( $_POST['groves_details_phone_secondary'] ) ) );
+	}
+	if ( isset( $_POST['groves_details_counties'] ) ) {
+		update_option( 'groves_details_counties', groves_details_sanitize_counties( wp_unslash( $_POST['groves_details_counties'] ) ) );
+	}
+
+	wp_safe_redirect( admin_url( 'options-general.php?page=groves-details' ) );
+	exit;
+}
+add_action( 'admin_post_groves_details_save', 'groves_details_handle_save' );
