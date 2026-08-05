@@ -1,19 +1,38 @@
-<!-- wp:group {"tagName":"header","layout":{"type":"constrained"}} -->
-<header class="wp-block-group">
+<!-- One bar, two rows, and a hard height budget: a lockup and a phone on the
+     first row, the whole menu on the second. The vertical padding comes off
+     the tightest rung of the spacing scale on purpose, because a header that
+     eats half the first screen is a header that never lets the reader see
+     the work. The mark is not drawn here: it comes from the groves/mark
+     pattern, which is the only file in the theme that carries the drawing,
+     so replacing it with a different mark is a one file change with no build
+     step. It is referenced rather than copied precisely so this bar and the
+     colophon can never end up showing two different marks. -->
+<!-- wp:group {"tagName":"header","className":"site-header","style":{"spacing":{"blockGap":"var:preset|spacing|10","padding":{"top":"var:preset|spacing|10","bottom":"var:preset|spacing|10"}}},"layout":{"type":"constrained","contentSize":"76rem"}} -->
+<header class="wp-block-group site-header">
 
-<!-- wp:group {"style":{"spacing":{"blockGap":"var:preset|spacing|20"}},"layout":{"type":"flex","flexWrap":"nowrap","verticalAlignment":"center"}} -->
-<div class="wp-block-group">
+<!-- wp:group {"className":"site-header__bar","style":{"spacing":{"blockGap":{"top":"var:preset|spacing|10","left":"var:preset|spacing|40"}}},"layout":{"type":"flex","flexWrap":"wrap","justifyContent":"space-between","verticalAlignment":"center"}} -->
+<div class="wp-block-group site-header__bar">
 
-<!-- wp:html -->
-<span class="groves-mark groves-mark-header"><svg viewBox="0 0 48 48" role="img" aria-label="Groves Residential Framing" style="display:block;fill:currentColor"><rect x="3" y="6" width="4.5" height="35"></rect><rect x="10.5" y="2" width="4.5" height="39"></rect><rect x="18" y="10" width="4.5" height="31"></rect><rect x="25.5" y="4" width="4.5" height="37"></rect><rect x="33" y="12" width="4.5" height="29"></rect><rect x="40.5" y="8" width="4.5" height="33"></rect><rect x="3" y="27.5" width="42" height="3.5"></rect><rect x="0" y="13" width="48" height="4.5"></rect><rect x="0" y="41" width="48" height="5"></rect></svg></span>
-<!-- /wp:html -->
+<!-- wp:group {"className":"site-lockup","style":{"spacing":{"blockGap":"var:preset|spacing|20"}},"layout":{"type":"flex","flexWrap":"nowrap","verticalAlignment":"center"}} -->
+<div class="wp-block-group site-lockup">
 
-<!-- wp:site-title {"level":2} /-->
+<!-- wp:pattern {"slug":"groves/mark"} /-->
+
+<!-- wp:site-title {"level":2,"fontSize":"large"} /-->
 
 </div>
 <!-- /wp:group -->
 
-<!-- wp:navigation /-->
+<!-- The conversion on a framing job is the telephone, so both numbers on the
+     record sit above the fold on every page. Neither is marked primary. -->
+<!-- wp:paragraph {"className":"header-phones","fontSize":"small"} -->
+<p class="header-phones has-small-font-size"><a href="tel:+17072950069">(707) 295-0069</a> <a href="tel:+17076965582">(707) 696-5582</a></p>
+<!-- /wp:paragraph -->
+
+</div>
+<!-- /wp:group -->
+
+<!-- wp:navigation {"className":"site-nav","fontSize":"small","style":{"spacing":{"blockGap":"var:preset|spacing|20"}}} /-->
 
 </header>
 <!-- /wp:group -->

@@ -26,6 +26,14 @@
 // is the third defect in this repository of exactly that shape: valid,
 // parseable, green, and wrong.
 //
+// PINNED MEASURES, kept current: theme.json now declares
+// layout.contentSize: 38rem and layout.wideSize: 76rem. The 46rem/72rem
+// pair named above is the state this rod was authored against; the design
+// rung that followed brought the reading column down to a 60 to 75
+// character measure and widened the band the full bleed sections use. The
+// assertions below only require both measures to be non-empty strings, so
+// they are unaffected by the values themselves.
+//
 // Do NOT fix the templates here. A later cell does. If the templates are
 // fixed in this file there is no red left to observe.
 //
@@ -239,6 +247,78 @@ test('theme.json: declares settings.layout.contentSize and settings.layout.wideS
 //    file must actually opt into them, today none do
 // ===========================================================================
 
+// The measures are quoted out of theme.json at failure time rather than typed
+// into the message as literals. A hardcoded pair goes stale the moment a
+// design rung retunes contentSize or wideSize, and a failure message naming
+// values the theme no longer declares sends the next reader to the wrong file.
+//
+// The quoting itself is a PURE function of the theme.json source text it is
+// handed. That separation is what lets the control rods below drive it over
+// fixtures whose measures the TEST chooses: an assertion that the quote names
+// values supplied from outside the function is a contract, where an assertion
+// that it names the values it just interpolated would only restate its own
+// body. A helper that returned a fixed string, ignored its argument, or read
+// some other file fails those rods.
+function describeMeasuresFrom(raw) {
+  if (raw === null || raw === undefined) {
+    return 'contentSize and wideSize (themes/groves/theme.json could not be read)';
+  }
+  let layout = null;
+  try {
+    const doc = JSON.parse(raw);
+    layout = doc && doc.settings && doc.settings.layout;
+  } catch (err) {
+    return `contentSize and wideSize (themes/groves/theme.json is not valid JSON: ${err.message})`;
+  }
+  if (!layout) return 'contentSize and wideSize (themes/groves/theme.json declares no settings.layout)';
+  return `contentSize (${layout.contentSize}) and wideSize (${layout.wideSize})`;
+}
+
+// The production path: the same quoting applied to the bytes on disk.
+function describeDeclaredMeasures() {
+  return describeMeasuresFrom(readTextOrNull(THEME_JSON_PATH));
+}
+
+// A measure named in the parenthesised form a quote emits, for example the
+// shape describeMeasuresFrom produces. The set of literals a scan checks is
+// DERIVED from the scanned text by this pattern, never authored by hand: a
+// hand-listed pair of the values history happened to use only ever guards
+// those two, so the next retune walks straight past it. Any key/value pair in
+// this shape, for any unit, is picked up.
+const QUOTED_MEASURE_RE = /\b(contentSize|wideSize)\s*\((\d[\d.]*[a-z%]+)\)/g;
+
+function findQuotedMeasures(text) {
+  const found = [];
+  QUOTED_MEASURE_RE.lastIndex = 0;
+  let m;
+  while ((m = QUOTED_MEASURE_RE.exec(text)) !== null) {
+    found.push({ key: m[1], value: m[2] });
+  }
+  return found;
+}
+
+// Reports its own denominator: how many quoted measures were scanned, and
+// which of them name a value the given layout no longer declares.
+function findStaleQuotedMeasures(text, layout) {
+  const scanned = findQuotedMeasures(text);
+  const stale = scanned.filter((q) => layout[q.key] !== q.value);
+  return { scanned: scanned.length, stale };
+}
+
+function formatQuoted(list) {
+  return list.map((q) => `${q.key}=${q.value}`).join(', ');
+}
+
+// Fixture builders. Both take the measures from the caller, so nothing a rod
+// asserts about their output can come from the code under test.
+function themeJsonFixture(contentSize, wideSize) {
+  return JSON.stringify({ settings: { layout: { contentSize, wideSize } } });
+}
+
+function quotedMeasureProse(contentSize, wideSize) {
+  return `theme.json declares contentSize (${contentSize}) and wideSize (${wideSize}) for the reading column`;
+}
+
 test('layout: at least one template or template part actually opts into a constrained layout, so theme.json\'s measures are not inert', () => {
   const combined = new Map([...REAL_TEMPLATES, ...REAL_PARTS]);
   const filesChecked = combined.size;
@@ -246,7 +326,122 @@ test('layout: at least one template or template part actually opts into a constr
   const optIns = countConstrainedOptIns(combined);
   assert.ok(
     optIns > 0,
-    `zero of ${filesChecked} templates/parts declare layout.type "constrained" - theme.json's contentSize (46rem) and wideSize (72rem) are declared but nothing in the theme opts into them, so the compiled measure system is inert`,
+    `zero of ${filesChecked} templates/parts declare layout.type "constrained" - theme.json's ${describeDeclaredMeasures()} are declared but nothing in the theme opts into them, so the compiled measure system is inert`,
+  );
+});
+
+test('control rod: the measure quote is derived from the theme.json source it is handed, so it tracks whatever the theme declares', () => {
+  // Measures chosen by this rod, deliberately unlike anything the theme has
+  // ever declared, so a helper carrying baked-in literals cannot satisfy them.
+  const cases = [
+    { contentSize: '11rem', wideSize: '99rem' },
+    { contentSize: '12.5rem', wideSize: '80rem' },
+    { contentSize: '640px', wideSize: '1200px' },
+  ];
+  const quotes = cases.map((c) => describeMeasuresFrom(themeJsonFixture(c.contentSize, c.wideSize)));
+  cases.forEach((c, i) => {
+    // Parsed back out of the produced text with the shared quote pattern
+    // rather than compared against a re-typed copy of the helper's own
+    // template, so this checks what the message SAYS, not how it is built.
+    assert.deepEqual(
+      findQuotedMeasures(quotes[i]),
+      [
+        { key: 'contentSize', value: c.contentSize },
+        { key: 'wideSize', value: c.wideSize },
+      ],
+      `fixture ${i + 1} of ${cases.length} declares contentSize ${c.contentSize} and wideSize ${c.wideSize}; the quote must name exactly those two, got: ${quotes[i]}`,
+    );
+  });
+  assert.equal(
+    new Set(quotes).size,
+    cases.length,
+    `${cases.length} fixtures declaring distinct measures must yield ${cases.length} distinct quotes; got ${new Set(quotes).size}: ${quotes.join(' | ')}`,
+  );
+});
+
+test('control rod: the measure quote degrades honestly - an unreadable, unparseable or layout-less theme.json makes it name no measure at all rather than a stale one', () => {
+  const cases = [
+    { label: 'unreadable file', raw: null },
+    { label: 'not valid JSON', raw: '{ this is not json' },
+    { label: 'no settings.layout', raw: JSON.stringify({ settings: {} }) },
+  ];
+  for (const c of cases) {
+    const quote = describeMeasuresFrom(c.raw);
+    assert.equal(
+      findQuotedMeasures(quote).length,
+      0,
+      `degraded source "${c.label}" must produce a quote naming zero measures, got: ${quote}`,
+    );
+    assert.match(
+      quote,
+      /themes\/groves\/theme\.json/,
+      `degraded source "${c.label}" must still send the reader to the file that failed, got: ${quote}`,
+    );
+  }
+  assert.equal(cases.length, 3, `sanity: examined ${cases.length} degraded sources, expected 3`);
+});
+
+test('control rod: the production quote is the quote of the bytes at themes/groves/theme.json, not a constant', () => {
+  const raw = readTextOrNull(THEME_JSON_PATH);
+  assert.ok(raw !== null, 'sanity: themes/groves/theme.json must be readable for this rod to mean anything');
+  const layout = JSON.parse(raw).settings.layout;
+  assert.equal(
+    describeDeclaredMeasures(),
+    describeMeasuresFrom(raw),
+    'the production quote must equal the pure quote of the theme.json this rod read itself; a mismatch means it is reading some other file or a cached copy',
+  );
+  const decoy = describeMeasuresFrom(themeJsonFixture(`decoy-${layout.contentSize}`, `decoy-${layout.wideSize}`));
+  assert.notEqual(
+    describeDeclaredMeasures(),
+    decoy,
+    `the production quote must not equal the quote of a decoy source (examined 1 theme.json against 1 decoy); got: ${decoy}`,
+  );
+});
+
+test('control rod: the stale-measure scan catches a superseded literal after ANY retune, not one hand-listed historical pair', () => {
+  // A layout that matches no state this theme has ever been in. The scan has
+  // no list of "the old values" to consult: it compares what the text names
+  // against what the layout declares, so any future retune is covered.
+  const layout = { contentSize: '40rem', wideSize: '80rem' };
+  const cases = [
+    { label: 'both measures current', text: quotedMeasureProse('40rem', '80rem'), expectedStale: 0 },
+    { label: 'contentSize superseded by a later retune', text: quotedMeasureProse('38rem', '80rem'), expectedStale: 1 },
+    { label: 'wideSize superseded by a later retune', text: quotedMeasureProse('40rem', '76rem'), expectedStale: 1 },
+    { label: 'both superseded', text: quotedMeasureProse('46rem', '72rem'), expectedStale: 2 },
+    { label: 'a unit the theme has never used', text: quotedMeasureProse('640px', '1200px'), expectedStale: 2 },
+  ];
+  for (const c of cases) {
+    const { scanned, stale } = findStaleQuotedMeasures(c.text, layout);
+    assert.equal(scanned, 2, `sanity: fixture "${c.label}" must present 2 quoted measures to scan, scanned ${scanned}`);
+    assert.equal(
+      stale.length,
+      c.expectedStale,
+      `fixture "${c.label}": expected ${c.expectedStale} stale of 2 scanned, got ${stale.length} (${formatQuoted(stale)})`,
+    );
+  }
+  assert.equal(cases.length, 5, `sanity: drove ${cases.length} fixtures through the scan, expected 5`);
+});
+
+test('control rod: this file quotes no measure theme.json has stopped declaring', () => {
+  const selfText = readTextOrNull(THIS_FILE);
+  assert.ok(selfText !== null, 'sanity: could not read this test file back off disk');
+  const raw = readTextOrNull(THEME_JSON_PATH);
+  assert.ok(raw !== null, 'sanity: themes/groves/theme.json must be readable for this rod to mean anything');
+  const layout = JSON.parse(raw).settings.layout;
+  const { scanned, stale } = findStaleQuotedMeasures(selfText, layout);
+  // Denominator and boundary, stated plainly. This scans the quoted form a
+  // message emits. A scan of zero is the intended state here and is not a
+  // vacuous pass being hidden: it means every measure this file names in that
+  // form is interpolated from theme.json at runtime rather than typed in, and
+  // the rod above proves on fixtures that a typed-in stale value would be
+  // caught. The header note names the superseded pair this rod was authored
+  // against as labelled history, in prose rather than in the quoted form, and
+  // is deliberately out of scope: it records a past state, it does not claim a
+  // present one.
+  assert.equal(
+    formatQuoted(stale),
+    '',
+    `scanned ${scanned} hardcoded measure quote(s) in this file against the 2 measures the theme declares today and found ${stale.length} naming a value it no longer declares: ${formatQuoted(stale)}`,
   );
 });
 

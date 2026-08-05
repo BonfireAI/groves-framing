@@ -1,41 +1,41 @@
 <!-- wp:template-part {"slug":"header","tagName":"header"} /-->
 
-<!-- wp:group {"tagName":"main","layout":{"type":"constrained"}} -->
+<!-- The page reads as two widths on one grid: a full bleed band for the
+     photographs, and one narrow reading column for everything that is read.
+     There used to be a third, a wide band under the service index, and it
+     put that section's heading on a different left margin from the three
+     headings around it. Three sibling headings on two margins read as a
+     mistake rather than as a decision, so the index came back onto the
+     common measure and the page now stands on one edge. The block gap on
+     <main> is the section rhythm; each band sets its own tighter gap so a
+     heading stays with the thing it names instead of floating between two
+     sections. -->
+<!-- wp:group {"tagName":"main","style":{"spacing":{"blockGap":"var:preset|spacing|70"}},"layout":{"type":"constrained"}} -->
 <main class="wp-block-group">
 
-<!-- wp:group {"className":"hero"} -->
-<div class="wp-block-group hero">
+<!-- On a trade site the photograph is the argument, so the work is the first
+     thing on the page and it runs the whole width of the screen: the bones
+     on the wide plate, a finished building beside it. The hero frame loads
+     eagerly and at high fetch priority because it sits above the fold. Every
+     other image in this template loads lazily. -->
+<!-- wp:group {"align":"full","className":"hero-band","layout":{"type":"default"}} -->
+<div class="wp-block-group alignfull hero-band">
 
-<!-- wp:heading {"level":1} -->
-<h1 class="wp-block-heading">Groves Residential Framing</h1>
-<!-- /wp:heading -->
-
-<!-- wp:paragraph -->
-<p>Thirty years in the trade, framing homes and barns across the North Bay.</p>
-<!-- /wp:paragraph -->
-
-<!-- wp:paragraph -->
-<p class="measure">Licence #1052930, issued by the CSLB.</p>
-<!-- /wp:paragraph -->
-
-<!-- The bones on one side, a finished building on the other. The hero frame
-     loads eagerly and at high fetch priority because it sits above the fold.
-     The other image in this template loads lazily. -->
-<!-- wp:columns {"className":"photo-pair","style":{"spacing":{"blockGap":{"top":"var:preset|spacing|40","left":"var:preset|spacing|40"}}}} -->
-<div class="wp-block-columns photo-pair">
+<!-- wp:columns {"className":"hero-frames","style":{"spacing":{"blockGap":{"top":"var:preset|spacing|10","left":"var:preset|spacing|10"}}}} -->
+<div class="wp-block-columns hero-frames">
 
 <!-- wp:column -->
 <div class="wp-block-column">
-<!-- wp:image {"sizeSlug":"large","className":"photo-plate"} -->
-<figure class="wp-block-image size-large photo-plate"><img src="/wp-content/themes/groves/assets/images/frame-trusses-northwood-golf-course-1440w.jpg" srcset="/wp-content/themes/groves/assets/images/frame-trusses-northwood-golf-course-720w.jpg 720w, /wp-content/themes/groves/assets/images/frame-trusses-northwood-golf-course-1440w.jpg 1440w" sizes="(max-width: 781px) 100vw, 22rem" width="1440" height="1440" loading="eager" fetchpriority="high" decoding="async" alt="The inside of a house under frame, looking up through engineered roof trusses toward the evening sky."/></figure>
+<!-- wp:image {"sizeSlug":"large","className":"photo-plate photo-plate-hero"} -->
+<figure class="wp-block-image size-large photo-plate photo-plate-hero"><img src="/wp-content/themes/groves/assets/images/frame-trusses-northwood-golf-course-1440w.jpg" srcset="/wp-content/themes/groves/assets/images/frame-trusses-northwood-golf-course-720w.jpg 720w, /wp-content/themes/groves/assets/images/frame-trusses-northwood-golf-course-1440w.jpg 1440w" sizes="(max-width: 781px) 100vw, 66vw" width="1440" height="1440" loading="eager" fetchpriority="high" decoding="async" alt="The inside of a house under frame, looking up through engineered roof trusses toward the evening sky."/></figure>
 <!-- /wp:image -->
 </div>
 <!-- /wp:column -->
 
 <!-- wp:column -->
 <div class="wp-block-column">
-<!-- wp:image {"sizeSlug":"large","className":"photo-plate"} -->
-<figure class="wp-block-image size-large photo-plate"><img src="/wp-content/themes/groves/assets/images/adu-occidental-1440w.jpg" srcset="/wp-content/themes/groves/assets/images/adu-occidental-720w.jpg 720w, /wp-content/themes/groves/assets/images/adu-occidental-1440w.jpg 1440w" sizes="(max-width: 781px) 100vw, 22rem" width="1440" height="1440" loading="lazy" decoding="async" alt="A finished accessory dwelling unit in Occidental, dark stained siding under a mono pitch roof with a deck running its length."/></figure>
+<!-- wp:image {"sizeSlug":"large","className":"photo-plate photo-plate-hero"} -->
+<figure class="wp-block-image size-large photo-plate photo-plate-hero"><img src="/wp-content/themes/groves/assets/images/adu-occidental-1440w.jpg" srcset="/wp-content/themes/groves/assets/images/adu-occidental-720w.jpg 720w, /wp-content/themes/groves/assets/images/adu-occidental-1440w.jpg 1440w" sizes="(max-width: 781px) 100vw, 33vw" width="1440" height="1440" loading="lazy" decoding="async" alt="A finished accessory dwelling unit in Occidental, dark stained siding under a mono pitch roof with a deck running its length."/></figure>
 <!-- /wp:image -->
 </div>
 <!-- /wp:column -->
@@ -46,45 +46,84 @@
 </div>
 <!-- /wp:group -->
 
+<!-- wp:group {"className":"intro","style":{"spacing":{"blockGap":"var:preset|spacing|20"}},"layout":{"type":"default"}} -->
+<div class="wp-block-group intro">
+
+<!-- wp:heading {"level":1} -->
+<h1 class="wp-block-heading">Groves Residential Framing</h1>
+<!-- /wp:heading -->
+
+<!-- wp:paragraph -->
+<p>Thirty years in the trade, framing homes and barns across the North Bay.</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:paragraph {"className":"measure","fontSize":"small"} -->
+<p class="measure has-small-font-size">Licence #1052930, issued by the CSLB.</p>
+<!-- /wp:paragraph -->
+
+</div>
+<!-- /wp:group -->
+
+<!-- Six services, six pages. A bullet list that named the trades and linked
+     none of them was the loudest unstyled-document tell on the page, and it
+     left six routed pages with nothing on the homepage pointing at them.
+     The cards sit on the reading measure with every other section rather
+     than in a wide band of their own, so they run two across and three down
+     instead of three across. Six targets either way; one left edge now. -->
+<!-- wp:group {"className":"services","style":{"spacing":{"blockGap":"var:preset|spacing|30"}},"layout":{"type":"default"}} -->
+<div class="wp-block-group services">
+
 <!-- wp:heading {"level":2} -->
 <h2 class="wp-block-heading">Services</h2>
 <!-- /wp:heading -->
 
-<!-- wp:list -->
-<ul class="wp-block-list">
+<!-- wp:list {"className":"service-index"} -->
+<ul class="wp-block-list service-index">
 <!-- wp:list-item -->
-<li>Framing</li>
+<li><a href="/framing/">Framing</a></li>
 <!-- /wp:list-item -->
 
 <!-- wp:list-item -->
-<li>Rough Carpentry</li>
+<li><a href="/rough-carpentry/">Rough Carpentry</a></li>
 <!-- /wp:list-item -->
 
 <!-- wp:list-item -->
-<li>Remodelling</li>
+<li><a href="/remodelling/">Remodelling</a></li>
 <!-- /wp:list-item -->
 
 <!-- wp:list-item -->
-<li>Foundations</li>
+<li><a href="/foundations/">Foundations</a></li>
 <!-- /wp:list-item -->
 
 <!-- wp:list-item -->
-<li>Grading</li>
+<li><a href="/grading/">Grading</a></li>
 <!-- /wp:list-item -->
 
 <!-- wp:list-item -->
-<li>Siding</li>
+<li><a href="/siding/">Siding</a></li>
 <!-- /wp:list-item -->
 </ul>
 <!-- /wp:list -->
+
+</div>
+<!-- /wp:group -->
+
+<!-- wp:group {"className":"service-area","style":{"spacing":{"blockGap":"var:preset|spacing|20"}},"layout":{"type":"default"}} -->
+<div class="wp-block-group service-area">
 
 <!-- wp:heading {"level":2} -->
 <h2 class="wp-block-heading">Service area</h2>
 <!-- /wp:heading -->
 
-<!-- wp:paragraph -->
-<p>Sonoma County, Marin County, and Napa County.</p>
+<!-- wp:paragraph {"fontSize":"small"} -->
+<p class="has-small-font-size">Sonoma County, Marin County, and Napa County.</p>
 <!-- /wp:paragraph -->
+
+</div>
+<!-- /wp:group -->
+
+<!-- wp:group {"className":"recent-work","style":{"spacing":{"blockGap":"var:preset|spacing|20"}},"layout":{"type":"default"}} -->
+<div class="wp-block-group recent-work">
 
 <!-- wp:heading {"level":2} -->
 <h2 class="wp-block-heading">Recent work</h2>
@@ -93,6 +132,9 @@
 <!-- wp:paragraph -->
 <p>A sample of projects on the record: an Airbnb retrofit of a chicken coop in Healdsburg, a truss day in Windsor, and a custom 50x40 barn with dry rot repair in Occidental. See the <a href="/projects/">projects page</a> for more.</p>
 <!-- /wp:paragraph -->
+
+</div>
+<!-- /wp:group -->
 
 <!-- wp:pattern {"slug":"groves/project-highlight"} /-->
 
