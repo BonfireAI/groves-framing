@@ -43,6 +43,35 @@ const REQUIRED_PARTS = ['header.html', 'footer.html'];
 
 const PAGE_BUILDER_NAMES = ['elementor', 'divi', 'wpbakery', 'beaver', 'bricks'];
 
+// A page builder leaves its name behind as a WORD: a class prefix
+// "elementor-widget", a comment "Built with Divi", a file "divi-child.php", a
+// handle "divi_module". It does not leave the four letters of "divi" inside
+// "individual", which is exactly what a bare substring scan reported once the
+// OFL licence files for the three fonts this theme ships landed under
+// themes/groves/assets/fonts. Those files are the legal notice for shipped
+// fonts and they stay; the instrument is what was wrong.
+//
+// So this is a CORRECTION to the instrument, not a softening of the check,
+// and it is control-rodded in BOTH directions below: the scan still catches
+// Divi, divi, "Built with Divi", elementor-widget, wpbakery, a name at the
+// very first and the very last byte of a file, and a name touching
+// punctuation, a hyphen or an underscore; and it no longer flags individual,
+// individually, dividing, division, or the real sentence out of the OFL text
+// that broke it.
+//
+// The boundary is "not a letter and not a digit" rather than the regex \b,
+// because \b counts an underscore as a word character, and "divi_module" is a
+// genuine reference this rod must still catch.
+const BUILDER_BOUNDARY = '[^a-z0-9]';
+
+function builderNameRe(name) {
+  return new RegExp(`(^|${BUILDER_BOUNDARY})${name}(${BUILDER_BOUNDARY}|$)`, 'i');
+}
+
+function builderHits(text) {
+  return PAGE_BUILDER_NAMES.filter((name) => builderNameRe(name).test(text));
+}
+
 function readTextOrNull(p) {
   try {
     return fs.readFileSync(p, 'utf8');
@@ -273,22 +302,85 @@ test('no page builder name (Elementor, Divi, WPBakery, Beaver, Bricks) appears a
   const files = walkFiles(THEME_DIR);
   assert.ok(files.length > 0, 'scanned zero files under themes/groves - vacuous pass forbidden');
   const hits = [];
+  let readable = 0;
   for (const f of files) {
     const text = readTextOrNull(f);
     if (text === null) continue;
-    const lower = text.toLowerCase();
+    readable += 1;
     for (const name of PAGE_BUILDER_NAMES) {
-      if (lower.includes(name)) hits.push(`${path.relative(REPO_ROOT, f)}: "${name}"`);
+      if (builderNameRe(name).test(text)) hits.push(`${path.relative(REPO_ROOT, f)}: "${name}"`);
     }
   }
-  assert.deepEqual(hits, [], `page builder reference(s) found (scanned ${files.length} files, ${PAGE_BUILDER_NAMES.length} names): ${hits.join('; ')}`);
+  assert.ok(readable > 0, `walked ${files.length} file(s) under themes/groves and could read 0 of them, so this scan examined nothing - vacuous pass forbidden`);
+  assert.deepEqual(hits, [], `page builder reference(s) found (scanned ${readable} of ${files.length} files, ${PAGE_BUILDER_NAMES.length} names, each matched as a whole word): ${hits.join('; ')}`);
 });
 
 test('control rod: the page-builder scan catches "Elementor" mentioned in a fixture file', () => {
   const text = 'This theme was compatibility-tested against Elementor.';
-  const lower = text.toLowerCase();
-  const hits = PAGE_BUILDER_NAMES.filter((name) => lower.includes(name));
+  const hits = builderHits(text);
   assert.deepEqual(hits, ['elementor'], 'sanity: the fixture must actually be caught, or this control rod proves nothing');
+});
+
+// The both-direction rod for the word-boundary correction. Said plainly, so
+// nobody reads it as a check being softened: matching on word boundaries
+// REMOVES a false positive and REMOVES NOTHING ELSE. Every real reference
+// shape below is still caught, and each innocent word below is prose that a
+// substring scan flagged and a word scan does not.
+test('control rod: the page-builder scan matches whole words, so it still catches every real reference shape and no longer flags prose that merely contains the letters', () => {
+  const mustCatch = [
+    ['a bare name', 'Divi', ['divi']],
+    ['a lower case bare name', 'divi', ['divi']],
+    ['a name inside a sentence', 'Built with Divi', ['divi']],
+    ['a class prefix behind a hyphen', 'class="elementor-widget elementor-widget-heading"', ['elementor']],
+    ['a name behind an underscore', 'add_action("divi_module_loaded", "x");', ['divi']],
+    ['a name at the very first byte of a file', 'wpbakery page builder shortcodes follow', ['wpbakery']],
+    ['a name at the very last byte of a file', 'this template was exported from Bricks', ['bricks']],
+    ['a name against punctuation', 'Compatible with: Beaver, and nothing else.', ['beaver']],
+    ['a name on its own line', '\nDivi\n', ['divi']],
+    ['a name inside a file path', 'wp-content/themes/divi-child/style.css', ['divi']],
+  ];
+  for (const [why, text, expected] of mustCatch) {
+    assert.deepEqual(builderHits(text), expected, `${why}: "${text}" is a genuine page builder reference and must still be caught (checked ${PAGE_BUILDER_NAMES.length} names)`);
+  }
+
+  const mustNotCatch = [
+    ['the word that broke the substring scan', 'Neither the Font Software nor any of its individual components,'],
+    ['the plural', 'individuals working on the crew'],
+    ['the adverb', 'each board was individually cut'],
+    ['a different word sharing the letters', 'dividing the span into four bays'],
+    ['another one', 'division of labour on the framing crew'],
+    ['the letters glued to a longer word', 'subdivision plans for the parcel'],
+    ['a longer word ending in the letters', 'the beavers built a dam'],
+  ];
+  for (const [why, text] of mustNotCatch) {
+    assert.deepEqual(builderHits(text), [], `${why}: "${text}" names no page builder and must not be flagged (checked ${PAGE_BUILDER_NAMES.length} names)`);
+  }
+
+  assert.equal(mustCatch.length + mustNotCatch.length, 17, `this control rod must drive both directions over a stated denominator: ${mustCatch.length} reference shape(s) that must be caught and ${mustNotCatch.length} innocent phrase(s) that must not`);
+});
+
+// And the world, not only fixtures: the three OFL licence files really are in
+// the theme, they really do carry the word that broke the substring scan, and
+// the corrected scan really does leave them alone. A licence notice for a font
+// we ship is not a page builder.
+test('the OFL font licence files ship under themes/groves/assets/fonts, carry the word "individual", and the page-builder scan leaves all of them alone', () => {
+  const fontsDir = path.join(THEME_DIR, 'assets/fonts');
+  const licences = walkFiles(fontsDir).filter((f) => path.basename(f).startsWith('OFL-'));
+  assert.ok(licences.length > 0, `walked ${walkFiles(fontsDir).length} file(s) under themes/groves/assets/fonts and found 0 OFL licence file(s); shipping font bytes with no licence beside them is its own defect, and a check over zero files proves nothing`);
+  const withoutWord = [];
+  const flagged = [];
+  for (const f of licences) {
+    const text = readTextOrNull(f);
+    const rel = path.relative(REPO_ROOT, f);
+    if (text === null || !/individual/i.test(text)) {
+      withoutWord.push(rel);
+      continue;
+    }
+    const hits = builderHits(text);
+    if (hits.length > 0) flagged.push(`${rel}: ${hits.join(', ')}`);
+  }
+  assert.deepEqual(withoutWord, [], `read ${licences.length} OFL licence file(s) and ${withoutWord.length} of them do not carry the word "individual", so those files cannot demonstrate the false positive this correction removes: ${withoutWord.join(', ')}`);
+  assert.deepEqual(flagged, [], `scanned ${licences.length} OFL licence file(s) against ${PAGE_BUILDER_NAMES.length} page builder name(s); ${licences.length - flagged.length} of ${licences.length} are clean; still flagged: ${flagged.join('; ')}`);
 });
 
 // ===========================================================================

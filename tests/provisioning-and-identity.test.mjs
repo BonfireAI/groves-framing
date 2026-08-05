@@ -38,7 +38,6 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '..');
-const THEME_PARTS = path.join(REPO_ROOT, 'themes/groves/parts');
 
 // The client's real, full name. The install title must be this, not the
 // one word "Groves" that compose.yaml passes today.
@@ -657,16 +656,230 @@ function evaluateInlineMark(html, where, businessWord) {
   if (good.length === 0) return { ok: false, message: `examined ${where}: ${svgs.length} inline <svg> element(s), 0 carry both fill:currentColor and an accessible name naming the business - ${problems.join(' | ')}` };
   return { ok: true, message: `examined ${where}: ${svgs.length} inline <svg> element(s), ${good.length} carry fill:currentColor and an accessible name (${good.map((n) => `"${n}"`).join(', ')})` };
 }
-test('mark: parts/header.html ships an inline svg mark that follows the theme ink with fill:currentColor and carries an accessible name naming the business', () => {
-  const p = path.join(THEME_PARTS, 'header.html');
-  const verdict = evaluateInlineMark(readTextOrNull(p), 'themes/groves/parts/header.html', 'Groves');
-  assert.ok(verdict.ok, withCaveat(verdict.message));
+// --- the mark, corrected: one source file, two bars that reference it ---
+//
+// WHAT CHANGED HERE AND WHY, stated plainly because making a failing assertion
+// pass is the exact shape of gaming a rod.
+//
+// Until this rung the drawing lived verbatim in BOTH parts/header.html and
+// parts/footer.html, and the two assertions that used to sit here read those
+// two files directly. An adversarial panel flagged the duplication twice under
+// two lenses, for a concrete reason: the client has their own mark, the one
+// shipped here is invented and unresolved, and the single instruction on record
+// about the logo is that a swap must stay a ONE file change. With the artwork
+// in two files that instruction was simply false. So the mark was single
+// sourced into a registered block pattern, and both bars now pull it in with a
+// wp:pattern reference.
+//
+// The refactor invalidated the two CALL SITES, not the helper. evaluateInlineMark
+// above and its control rod below are untouched, byte for byte: they still catch
+// a markless file, an svg with a hardcoded fill instead of currentColor, one
+// hidden by aria-hidden, a name that does not name the business, and an
+// unreadable file. Only WHICH FILE the helper is pointed at changed.
+//
+// And the rod is strictly stronger than it was, because single sourcing opened
+// two holes the old two-file shape could not have:
+//   - a single sourced mark that NO bar references would satisfy the first limb
+//     and ship a site with no logo on it at all. Limb two closes that.
+//   - nothing anywhere enforced the single sourcing itself, so a future edit
+//     could paste the drawing back into a bar and no gate would notice. That is
+//     the very defect the panel raised, and limb three closes it.
+//
+// Every limb reports its own denominator, and each one fails loudly rather than
+// passing quietly when it examined nothing.
+
+const THEME_DIR_REL = 'themes/groves';
+const THEME_DIR = path.join(REPO_ROOT, THEME_DIR_REL);
+
+// HOW THE SOURCE FILE IS IDENTIFIED, and deliberately not by a path this file
+// assumes. The bars name the mark by pattern slug, and WordPress resolves that
+// slug by reading the "Slug:" line in a pattern file's header comment, wherever
+// in the theme that file happens to sit. This rod identifies the source the same
+// way WordPress does, by the declared slug, so moving or renaming the file is
+// followed automatically instead of silently making this check vacuous. If no
+// file declares the slug, or more than one does, that fails loudly with its
+// denominator rather than reading as clean.
+const MARK_SLUG = 'groves/mark';
+
+// The two bars that must actually show the mark, named relative to the theme
+// directory because that is the key shape of the file map every check below
+// takes. A bar that is missing from that map is reported as unreadable rather
+// than skipped, so a deleted bar cannot shrink the denominator into a pass.
+const MARK_BARS = ['parts/header.html', 'parts/footer.html'];
+
+function escapeForRegExp(s) {
+  return String(s).replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+}
+
+// Binary assets cannot carry markup, so they are skipped by extension rather
+// than decoded as text. The skipped count travels in every message, so the
+// denominator a reader sees is the number of files actually searched and never
+// a silent subset of the theme.
+const BINARY_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.avif', '.svgz', '.woff', '.woff2', '.ttf', '.otf', '.eot', '.ico', '.pdf', '.mp4', '.zip'];
+
+// Reads the theme into a { relative path -> text } map. Every check below takes
+// that map rather than touching disk itself, which is what lets the control rod
+// drive all of them over in-memory fixtures, matching the convention used
+// throughout this file.
+function readThemeFiles(dir) {
+  const files = {};
+  const skippedBinary = [];
+  const unreadable = [];
+  const walk = (abs) => {
+    let entries;
+    try {
+      entries = fs.readdirSync(abs, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const child = path.join(abs, entry.name);
+      const rel = path.relative(dir, child).split(path.sep).join('/');
+      if (entry.isDirectory()) { walk(child); continue; }
+      if (!entry.isFile()) continue;
+      if (BINARY_EXTENSIONS.includes(path.extname(entry.name).toLowerCase())) { skippedBinary.push(rel); continue; }
+      const text = readTextOrNull(child);
+      if (text === null) { unreadable.push(rel); continue; }
+      files[rel] = text;
+    }
+  };
+  walk(dir);
+  return { files, skippedBinary, unreadable };
+}
+
+function declaresPatternSlug(text, slug) {
+  return new RegExp(`^\\s*(?:\\*|//|#)?\\s*Slug:\\s*${escapeForRegExp(slug)}\\s*$`, 'mi').test(String(text || ''));
+}
+
+// Limb one, part a: find the one file that registers the mark pattern.
+function findMarkSource(files, slug) {
+  const rels = Object.keys(files || {});
+  if (rels.length === 0) {
+    return { ok: false, message: `scanned 0 file(s) under ${THEME_DIR_REL} - a scan that examined nothing cannot have located the mark, and examining nothing is not a pass` };
+  }
+  // Sorted so the message a reader gets is the same whatever order the files
+  // were walked in, and so an assertion over that message is measuring the
+  // finding rather than the traversal.
+  const declaring = rels.filter((rel) => declaresPatternSlug(files[rel], slug)).sort();
+  if (declaring.length === 0) {
+    return { ok: false, message: `scanned ${rels.length} file(s) under ${THEME_DIR_REL}, 0 declare "Slug: ${slug}" in a pattern header - the bars reference a pattern no file registers, so the mark renders as nothing at all` };
+  }
+  if (declaring.length > 1) {
+    return { ok: false, message: `scanned ${rels.length} file(s) under ${THEME_DIR_REL}, ${declaring.length} declare "Slug: ${slug}": ${declaring.join(', ')} - which one WordPress registers is not something this rod, or a reader, can tell, and a swap would no longer be a one file change` };
+  }
+  return { ok: true, rel: declaring[0], text: files[declaring[0]], message: `scanned ${rels.length} file(s) under ${THEME_DIR_REL}, exactly 1 declares "Slug: ${slug}": ${declaring[0]}` };
+}
+
+// Limb two: a mark drawn in one file and pulled in by nobody is a site with no
+// logo. Both bars must carry the reference, and the count is reported whether
+// they do or not.
+function referencesPattern(text, slug) {
+  return new RegExp(`<!--\\s*wp:pattern\\s+\\{[^}]*"slug"\\s*:\\s*"${escapeForRegExp(slug)}"[^}]*\\}\\s*/-->`, 'i').test(String(text || ''));
+}
+
+function evaluateBarsReferenceMark(files, bars, slug) {
+  if (!Array.isArray(bars) || bars.length === 0) {
+    return { ok: false, message: `examined 0 bar(s) for a "${slug}" reference - there is nothing to check, which is not a pass` };
+  }
+  const referencing = [];
+  const missing = [];
+  const absent = [];
+  for (const rel of bars) {
+    const text = (files || {})[rel];
+    if (text === undefined || text === null) { absent.push(rel); continue; }
+    if (referencesPattern(text, slug)) referencing.push(`${rel} (${text.length} bytes)`);
+    else missing.push(`${rel} (${text.length} bytes)`);
+  }
+  if (absent.length > 0) {
+    return { ok: false, message: `examined ${bars.length} bar(s) for a "${slug}" reference, ${referencing.length} carry one, and ${absent.length} could not be read at all: ${absent.join(', ')} - a bar that is not there cannot show the mark` };
+  }
+  if (missing.length > 0) {
+    return { ok: false, message: `examined ${bars.length} bar(s) for a "${slug}" reference, ${referencing.length} of ${bars.length} carry one; ${missing.join(', ')} do not - the mark is drawn in one file and that bar pulls it in from nowhere, so it ships with no logo on it` };
+  }
+  return { ok: true, message: `examined ${bars.length} bar(s), all ${bars.length} pull the mark in with a wp:pattern reference to "${slug}": ${referencing.join(', ')}` };
+}
+
+// Limb three: the artwork must exist in exactly ONE file under the theme.
+//
+// The artwork is identified by its DRAWING, not by the file it sits in: the
+// inner markup of the mark source's <svg>, with every whitespace character
+// removed. Candidate files are normalised the same way, so a copy that was
+// re-indented, or that changed the wrapper svg's attributes, or that wrapped the
+// same drawing in different markup, still matches. themes/groves/assets contains
+// an unrelated svg and it does not match, which is the point of comparing the
+// geometry rather than merely counting <svg> elements.
+//
+// Honest limit, stated rather than hidden: this catches a copy, which is the
+// defect that actually occurred and the one a future edit is most likely to
+// repeat. It cannot catch a hand redrawn mark that renders the same shape from
+// different markup. No text read can.
+const MIN_ARTWORK_SIGNATURE = 40;
+
+function stripAllWhitespace(s) {
+  return String(s || '').replace(/\s+/g, '');
+}
+function svgInnerMarkup(svg) {
+  const m = /<svg\b[^>]*>([\s\S]*)<\/svg>/i.exec(String(svg || ''));
+  return m ? m[1] : '';
+}
+
+function evaluateSingleSourcedArtwork(files, markRel) {
+  const rels = Object.keys(files || {});
+  if (rels.length === 0) {
+    return { ok: false, message: `scanned 0 file(s) under ${THEME_DIR_REL} for the mark artwork - examining nothing is not a pass` };
+  }
+  const source = (files || {})[markRel];
+  if (source === undefined || source === null) {
+    return { ok: false, message: `scanned ${rels.length} file(s) under ${THEME_DIR_REL}, but the named mark source "${markRel}" is not among them - there is no drawing to take a signature from` };
+  }
+  const svgs = svgElements(source);
+  if (svgs.length !== 1) {
+    return { ok: false, message: `${markRel} declares ${svgs.length} inline <svg> element(s), not exactly 1 - which drawing IS the mark cannot be identified, so no copy of it can be counted` };
+  }
+  const signature = stripAllWhitespace(svgInnerMarkup(svgs[0]));
+  if (signature.length < MIN_ARTWORK_SIGNATURE) {
+    return { ok: false, message: `the mark drawing in ${markRel} normalises to ${signature.length} character(s), under the ${MIN_ARTWORK_SIGNATURE} needed to identify a copy by - a signature that short would match half the theme and the count it produced would mean nothing` };
+  }
+  // Sorted for the same reason findMarkSource sorts: the report must not depend
+  // on walk order.
+  const carriers = rels.filter((rel) => stripAllWhitespace(files[rel]).includes(signature)).sort();
+  if (carriers.length === 0) {
+    return { ok: false, message: `scanned ${rels.length} file(s) under ${THEME_DIR_REL}, 0 carry the mark artwork taken from ${markRel} (${signature.length} character signature) - a scan that found the drawing in none of the files it read, including the file it came from, measured nothing` };
+  }
+  if (carriers.length > 1) {
+    return { ok: false, message: `scanned ${rels.length} file(s) under ${THEME_DIR_REL}, ${carriers.length} carry the mark artwork: ${carriers.join(', ')} - the drawing must live in exactly 1 file, because the one instruction on record about the logo is that swapping the client's own mark in stays a ONE file change, and with the artwork in ${carriers.length} files that is false` };
+  }
+  return { ok: true, message: `scanned ${rels.length} file(s) under ${THEME_DIR_REL}, exactly 1 carries the mark artwork (${carriers[0]}, ${signature.length} character signature), so swapping the mark is a one file change` };
+}
+
+function themeScanDenominator(scan) {
+  return `read ${Object.keys(scan.files).length} text file(s) under ${THEME_DIR_REL}, skipped ${scan.skippedBinary.length} binary asset(s) by extension and ${scan.unreadable.length} unreadable file(s)`;
+}
+
+test('mark: the theme single sources its mark, and that one file ships an inline svg that follows the theme ink with fill:currentColor and carries an accessible name naming the business', () => {
+  const scan = readThemeFiles(THEME_DIR);
+  const located = findMarkSource(scan.files, MARK_SLUG);
+  assert.ok(located.ok, withCaveat(`${themeScanDenominator(scan)}; ${located.message}`));
+  const verdict = evaluateInlineMark(located.text, `${THEME_DIR_REL}/${located.rel}`, 'Groves');
+  assert.ok(verdict.ok, withCaveat(`${located.message}; ${verdict.message}`));
 });
-test('mark: parts/footer.html ships an inline svg mark that follows the theme ink with fill:currentColor and carries an accessible name naming the business', () => {
-  const p = path.join(THEME_PARTS, 'footer.html');
-  const verdict = evaluateInlineMark(readTextOrNull(p), 'themes/groves/parts/footer.html', 'Groves');
-  assert.ok(verdict.ok, withCaveat(verdict.message));
+
+test('mark: both bars pull the mark in by reference, because a mark drawn in one file that no bar references ships a site with no logo on it', () => {
+  const scan = readThemeFiles(THEME_DIR);
+  const verdict = evaluateBarsReferenceMark(scan.files, MARK_BARS, MARK_SLUG);
+  assert.ok(verdict.ok, withCaveat(`${themeScanDenominator(scan)}; ${verdict.message}`));
 });
+
+test('mark: the artwork appears in exactly one file under the theme, so replacing the invented mark with the clients own stays a one file change', () => {
+  const scan = readThemeFiles(THEME_DIR);
+  const located = findMarkSource(scan.files, MARK_SLUG);
+  assert.ok(located.ok, withCaveat(`${themeScanDenominator(scan)}; ${located.message}`));
+  const verdict = evaluateSingleSourcedArtwork(scan.files, located.rel);
+  assert.ok(verdict.ok, withCaveat(`${themeScanDenominator(scan)}; ${verdict.message}`));
+});
+
+// Untouched by this rung, deliberately: the helper it exercises did not change,
+// only the file that helper is pointed at did.
 test('control rod: evaluateInlineMark catches todays real markless header, catches an svg with no currentColor fill, catches one hidden by aria-hidden, catches a name that does not name the business, passes a complete mark by <title> or by aria-label, and fails on an unreadable file', () => {
   const todaysHeader = '<!-- wp:group {"tagName":"header"} -->\n<header class="wp-block-group">\n<!-- wp:site-title {"level":2} /-->\n<!-- wp:navigation /-->\n</header>\n<!-- /wp:group -->';
   const r1 = evaluateInlineMark(todaysHeader, 'fixture header', 'Groves');
@@ -696,6 +909,203 @@ test('control rod: evaluateInlineMark catches todays real markless header, catch
   const unreadable = evaluateInlineMark(null, 'a file that does not exist', 'Groves');
   assert.equal(unreadable.ok, false, 'a file that could not be read must fail rather than pass quietly on zero bytes');
   assert.match(unreadable.message, /examined 0 bytes/, 'the unreadable-file failure must report its own denominator');
+});
+
+// The control rod for the corrected shape. It runs the three limbs over
+// in-memory theme fixtures, never over disk state, and it proves BOTH
+// directions on every one of them. Two assertions here started life as
+// failures that this rung's own refactor turned green, which is exactly the
+// shape of a rod being gamed, so the burden is on this rod to show that the
+// corrected checks still catch everything the old ones caught and two things
+// they never could.
+const FIXTURE_ARTWORK = '<rect x="3" y="6" width="4.5" height="35"></rect><rect x="10.5" y="2" width="4.5" height="39"></rect><rect x="0" y="13" width="48" height="4.5"></rect>';
+const FIXTURE_GOOD_ATTRS = 'role="img" aria-label="Groves Residential Framing" style="display:block;fill:currentColor"';
+const fixtureSvg = (attrs, inner) => `<svg viewBox="0 0 48 48" ${attrs}>${inner === undefined ? FIXTURE_ARTWORK : inner}</svg>`;
+const fixturePatternFile = (body, slug) => `<?php\nif ( ! defined( 'ABSPATH' ) ) { exit; }\n/**\n * Title: The mark\n * Slug: ${slug === undefined ? MARK_SLUG : slug}\n * Categories: featured\n */\n?>\n<!-- wp:html -->\n<span class="groves-mark">${body}</span>\n<!-- /wp:html -->\n`;
+const FIXTURE_REFERENCE = `<!-- wp:pattern {"slug":"${MARK_SLUG}"} /-->`;
+const fixtureBar = (tag, body) => `<!-- wp:group {"tagName":"${tag}"} -->\n<${tag} class="wp-block-group">\n${body}\n</${tag}>\n<!-- /wp:group -->\n`;
+
+// The real current shape: one pattern file carrying the drawing, two bars that
+// reference it and draw nothing, plus the unrelated decorative svg the theme
+// also ships, which must NOT be mistaken for a copy of the mark.
+function fixtureTheme(overrides) {
+  const base = {
+    'style.css': '/*\nTheme Name: Groves\n*/\n.site-header .groves-mark svg { width: 2.5rem; }\n.site-footer .groves-mark svg { width: 1.75rem; }\n',
+    'theme.json': '{ "version": 3 }\n',
+    'patterns/mark.php': fixturePatternFile(fixtureSvg(FIXTURE_GOOD_ATTRS)),
+    'patterns/cta-contact.php': "<?php\n/**\n * Slug: groves/cta-contact\n */\n?>\n<!-- wp:paragraph --><p>Call the crew.</p><!-- /wp:paragraph -->\n",
+    'parts/header.html': fixtureBar('header', `${FIXTURE_REFERENCE}\n<!-- wp:site-title /-->`),
+    'parts/footer.html': fixtureBar('footer', `${FIXTURE_REFERENCE}\n<!-- wp:paragraph --><p>California licence #1052930 (CSLB).</p><!-- /wp:paragraph -->`),
+    'assets/placeholder-hero.svg': '<svg viewBox="0 0 16 9" xmlns="http://www.w3.org/2000/svg"><rect width="16" height="9" fill="#d8d2c8"></rect><path d="M0 9 6 3 10 6 16 1v8z" fill="#b9b1a4"></path></svg>\n',
+  };
+  const out = { ...base, ...(overrides || {}) };
+  for (const key of Object.keys(out)) if (out[key] === null) delete out[key];
+  return out;
+}
+
+test('control rod: the corrected mark checks pass the real one-source-two-references shape, and still catch a markless theme, a hardcoded fill, a hidden mark, a name that does not name the business, a slug no file declares or two files declare, a bar that does not reference the mark, and the artwork duplicated across two files - all over in-memory fixtures, never disk', () => {
+  // --- the real current shape must pass all three limbs ---
+  // The expected denominator is counted off the fixture rather than written in
+  // as a literal, so adding a file to the fixture cannot quietly stop these
+  // assertions from checking the denominator at all.
+  const scanned = (theme) => new RegExp(`scanned ${Object.keys(theme).length} file\\(s\\)`);
+  // Every list these limbs report is sorted, so the message does not depend on
+  // the order the files were walked in. The expected order is derived here with
+  // that same sort rather than hand written, for the same reason the denominator
+  // above is counted rather than written in: a hand written guess at
+  // lexicographic order ("parts/" sorts BEFORE "patterns/", because "r" is
+  // before "t") is how this rod first failed on a correct implementation.
+  const sortedList = (...rels) => rels.sort().map(escapeForRegExp).join(', ');
+
+  const real = fixtureTheme();
+  const realLocated = findMarkSource(real, MARK_SLUG);
+  assert.equal(realLocated.ok, true, `sanity: exactly one file declares the mark slug and it must be located, got: ${realLocated.message}`);
+  assert.equal(realLocated.rel, 'patterns/mark.php', 'the located source must be the file that declares the slug, found by that declaration and not by an assumed path');
+  assert.match(realLocated.message, scanned(real), 'locating the source must report its own denominator: how many files were scanned');
+  assert.equal(evaluateInlineMark(realLocated.text, realLocated.rel, 'Groves').ok, true, 'sanity: the single source ships a complete mark and must pass');
+  const realBars = evaluateBarsReferenceMark(real, MARK_BARS, MARK_SLUG);
+  assert.equal(realBars.ok, true, `sanity: both bars reference the mark and must pass, got: ${realBars.message}`);
+  assert.match(realBars.message, /examined 2 bar\(s\), all 2 pull the mark in/, 'the passing bars message must report its own denominator');
+  const realSingle = evaluateSingleSourcedArtwork(real, realLocated.rel);
+  assert.equal(realSingle.ok, true, `sanity: the artwork lives in exactly one file and must pass, got: ${realSingle.message}`);
+  assert.match(realSingle.message, scanned(real), 'the passing single-source message must report the files it scanned');
+  assert.match(realSingle.message, /exactly 1 carries the mark artwork \(patterns\/mark\.php/, 'the passing single-source message must report the second number too, and name the one file carrying the artwork');
+  // The theme also ships an unrelated svg. A limb that counted <svg> elements
+  // rather than comparing the drawing would have called that a second copy.
+  assert.ok(Object.keys(real).includes('assets/placeholder-hero.svg'), 'the fixture must actually contain the unrelated svg, or the no-false-positive claim above measures nothing');
+
+  // --- limb one still catches everything it caught before the refactor ---
+  const markless = fixtureTheme({ 'patterns/mark.php': fixturePatternFile('<span class="groves-mark"></span>') });
+  const marklessLocated = findMarkSource(markless, MARK_SLUG);
+  assert.equal(marklessLocated.ok, true, 'sanity: a markless pattern file still declares the slug and must still be located, or the next assertion measures nothing');
+  const marklessVerdict = evaluateInlineMark(marklessLocated.text, marklessLocated.rel, 'Groves');
+  assert.equal(marklessVerdict.ok, false, 'a theme whose single source draws no svg at all must still be caught: single sourcing must not become an excuse for shipping no mark');
+  assert.match(marklessVerdict.message, /0 inline <svg> element\(s\)/, 'the failure must report the svg count it actually found');
+
+  const hardcodedFill = fixtureTheme({ 'patterns/mark.php': fixturePatternFile(fixtureSvg('role="img" aria-label="Groves Residential Framing" fill="#0b0b0b"')) });
+  const hardcodedVerdict = evaluateInlineMark(findMarkSource(hardcodedFill, MARK_SLUG).text, 'fixture source', 'Groves');
+  assert.equal(hardcodedVerdict.ok, false, 'a mark whose fill is hardcoded rather than currentColor must still be caught: the same drawing has to sit in the headers full ink and the footers softer ink');
+  assert.match(hardcodedVerdict.message, /fill:currentColor/, 'the failure must name the missing fill specifically');
+
+  const hiddenMark = fixtureTheme({ 'patterns/mark.php': fixturePatternFile(fixtureSvg('aria-hidden="true" style="fill:currentColor"', `<title>Groves Residential Framing</title>${FIXTURE_ARTWORK}`)) });
+  const hiddenVerdict = evaluateInlineMark(findMarkSource(hiddenMark, MARK_SLUG).text, 'fixture source', 'Groves');
+  assert.equal(hiddenVerdict.ok, false, 'a mark hidden from assistive technology must still be caught, however it is titled');
+  assert.match(hiddenVerdict.message, /accessible name/, 'the failure must name the missing accessible name specifically');
+
+  const wrongName = fixtureTheme({ 'patterns/mark.php': fixturePatternFile(fixtureSvg('role="img" aria-label="logo" style="fill:currentColor"')) });
+  const wrongNameVerdict = evaluateInlineMark(findMarkSource(wrongName, MARK_SLUG).text, 'fixture source', 'Groves');
+  assert.equal(wrongNameVerdict.ok, false, 'an accessible name that does not name the business must still be caught');
+  assert.match(wrongNameVerdict.message, /does not name the business/, 'the failure must say why the name was rejected');
+
+  // --- locating the source: the ways that can go vacuous, both caught ---
+  const noSlug = fixtureTheme({ 'patterns/mark.php': fixturePatternFile(fixtureSvg(FIXTURE_GOOD_ATTRS), 'groves/emblem') });
+  const noSlugVerdict = findMarkSource(noSlug, MARK_SLUG);
+  assert.equal(noSlugVerdict.ok, false, 'if no file declares the slug the bars reference, the mark renders as nothing, and pointing the first limb at a file that does not exist must fail loudly rather than silently examining nothing');
+  assert.match(noSlugVerdict.message, scanned(noSlug), 'the failure must report how many files were scanned');
+  assert.match(noSlugVerdict.message, /0 declare "Slug: groves\/mark"/, 'the failure must report how many of them declared the slug');
+
+  const twoSources = fixtureTheme({ 'patterns/mark-old.php': fixturePatternFile(fixtureSvg(FIXTURE_GOOD_ATTRS)) });
+  const twoSourcesVerdict = findMarkSource(twoSources, MARK_SLUG);
+  assert.equal(twoSourcesVerdict.ok, false, 'two files declaring the same slug means a reader cannot tell which drawing ships, and a swap is no longer a one file change');
+  assert.match(twoSourcesVerdict.message, new RegExp(`2 declare "Slug: ${escapeForRegExp(MARK_SLUG)}": ${sortedList('patterns/mark-old.php', 'patterns/mark.php')}`), 'the failure must name every file that declared the slug');
+
+  // --- limb two, new: a bar that does not pull the mark in ---
+  const footerDropped = fixtureTheme({ 'parts/footer.html': fixtureBar('footer', '<!-- wp:paragraph --><p>California licence #1052930 (CSLB).</p><!-- /wp:paragraph -->') });
+  const droppedBars = evaluateBarsReferenceMark(footerDropped, MARK_BARS, MARK_SLUG);
+  assert.equal(droppedBars.ok, false, 'a single sourced mark that a bar never references ships that bar with no logo on it, and must be caught');
+  assert.match(droppedBars.message, /examined 2 bar\(s\) for a "groves\/mark" reference, 1 of 2 carry one; parts\/footer\.html/, 'the failure must report its own denominator and name the bar that is missing the reference');
+  // Proof that limb two is not redundant: the other two limbs are perfectly
+  // happy with a site that shows the mark in one bar only.
+  const droppedLocated = findMarkSource(footerDropped, MARK_SLUG);
+  assert.equal(evaluateInlineMark(droppedLocated.text, droppedLocated.rel, 'Groves').ok, true, 'limb one passes a theme whose footer shows no mark, which is exactly why limb two had to be added');
+  assert.equal(evaluateSingleSourcedArtwork(footerDropped, droppedLocated.rel).ok, true, 'limb three passes it too: single sourcing says nothing about whether anything references the source');
+
+  const missingBar = fixtureTheme({ 'parts/footer.html': null });
+  const missingBarVerdict = evaluateBarsReferenceMark(missingBar, MARK_BARS, MARK_SLUG);
+  assert.equal(missingBarVerdict.ok, false, 'a bar that is not in the theme at all cannot show the mark, and must be reported rather than quietly shrinking the denominator');
+  assert.match(missingBarVerdict.message, /could not be read at all: parts\/footer\.html/, 'the failure must name the bar it could not read');
+
+  const noBars = evaluateBarsReferenceMark(fixtureTheme(), [], MARK_SLUG);
+  assert.equal(noBars.ok, false, 'checking zero bars measured nothing, and nothing measured must not read as a pass');
+  assert.match(noBars.message, /examined 0 bar\(s\)/, 'the nothing-to-check failure must report its own denominator');
+
+  // --- limb three, new: the duplication that prompted the refactor ---
+  const duplicated = fixtureTheme({
+    'parts/header.html': fixtureBar('header', `${FIXTURE_REFERENCE}\n<!-- wp:html --><span class="groves-mark">${fixtureSvg(FIXTURE_GOOD_ATTRS)}</span><!-- /wp:html -->\n<!-- wp:site-title /-->`),
+  });
+  const duplicatedLocated = findMarkSource(duplicated, MARK_SLUG);
+  const duplicatedVerdict = evaluateSingleSourcedArtwork(duplicated, duplicatedLocated.rel);
+  assert.equal(duplicatedVerdict.ok, false, 'the artwork pasted back into a bar is the exact defect the panel raised twice, and it must be caught');
+  assert.match(duplicatedVerdict.message, scanned(duplicated), 'the failure must report how many files were scanned');
+  assert.match(duplicatedVerdict.message, new RegExp(`2 carry the mark artwork: ${sortedList('patterns/mark.php', 'parts/header.html')}`), 'the failure must report how many carry the artwork and name every one of them');
+  assert.match(duplicatedVerdict.message, /ONE file change/, 'the failure must say why duplication matters, because "duplicated" alone does not tell a reader that the one instruction on record about the logo becomes false');
+  // The sorted order is a contract, not an accident of the walk. Handing the
+  // same theme over with its keys in the opposite order must produce the
+  // identical message, or every carrier list asserted above is measuring the
+  // traversal rather than the finding.
+  const reversedKeyOrder = {};
+  for (const rel of Object.keys(duplicated).reverse()) reversedKeyOrder[rel] = duplicated[rel];
+  assert.notDeepStrictEqual(Object.keys(reversedKeyOrder), Object.keys(duplicated), 'sanity: the re-keyed fixture must really be in a different order, or the walk-order claim below measures nothing');
+  assert.equal(evaluateSingleSourcedArtwork(reversedKeyOrder, duplicatedLocated.rel).message, duplicatedVerdict.message, 'the same files walked in a different order must produce the identical carrier list, because a report that changes with the traversal cannot be asserted over at all');
+  // Proof that limb three is not redundant: with the drawing in two files the
+  // other two limbs are still green, which is precisely how the duplication
+  // survived until a human panel read the diff.
+  assert.equal(evaluateInlineMark(duplicatedLocated.text, duplicatedLocated.rel, 'Groves').ok, true, 'limb one passes a theme with the artwork in two files: it only ever reads one of them');
+  assert.equal(evaluateBarsReferenceMark(duplicated, MARK_BARS, MARK_SLUG).ok, true, 'limb two passes it too: the bar carries a reference AND a copy');
+
+  // A copy that was re-indented and given different wrapper attributes is still
+  // the same drawing, and the signature is taken from the geometry precisely so
+  // that reformatting cannot launder a duplicate past this limb.
+  const reformattedCopy = fixtureTheme({
+    'parts/footer.html': fixtureBar('footer', `${FIXTURE_REFERENCE}\n<!-- wp:html -->\n<span class="groves-mark">\n  <svg\n    class="mark"\n    viewBox="0 0 48 48"\n    style="fill:currentColor"\n  >\n    <rect x="3" y="6" width="4.5" height="35"></rect>\n    <rect x="10.5" y="2" width="4.5" height="39"></rect>\n    <rect x="0" y="13" width="48" height="4.5"></rect>\n  </svg>\n</span>\n<!-- /wp:html -->`),
+  });
+  const reformattedVerdict = evaluateSingleSourcedArtwork(reformattedCopy, findMarkSource(reformattedCopy, MARK_SLUG).rel);
+  assert.equal(reformattedVerdict.ok, false, 'a re-indented copy under a different wrapper is the same drawing in a second file and must be caught: whitespace is not a defence');
+  assert.match(reformattedVerdict.message, /2 carry the mark artwork/, 'the reformatted-copy failure must report the same denominator as a verbatim one');
+
+  const twoDrawingsInSource = fixtureTheme({ 'patterns/mark.php': fixturePatternFile(`${fixtureSvg(FIXTURE_GOOD_ATTRS)}${fixtureSvg(FIXTURE_GOOD_ATTRS, '<rect x="0" y="0" width="48" height="48"></rect>')}`) });
+  const ambiguous = evaluateSingleSourcedArtwork(twoDrawingsInSource, findMarkSource(twoDrawingsInSource, MARK_SLUG).rel);
+  assert.equal(ambiguous.ok, false, 'a source declaring two drawings makes "the artwork" undefined, and a signature taken from an arbitrary one of them would measure the wrong thing');
+  assert.match(ambiguous.message, /declares 2 inline <svg> element\(s\), not exactly 1/, 'the ambiguity failure must report how many drawings it found');
+
+  const tinyDrawing = fixtureTheme({ 'patterns/mark.php': fixturePatternFile(fixtureSvg(FIXTURE_GOOD_ATTRS, '<rect/>')) });
+  const tiny = evaluateSingleSourcedArtwork(tinyDrawing, findMarkSource(tinyDrawing, MARK_SLUG).rel);
+  assert.equal(tiny.ok, false, 'a drawing too small to identify a copy by must fail rather than produce a count that means nothing');
+  assert.match(tiny.message, /under the 40 needed to identify a copy by/, 'the too-short-signature failure must report the length it measured and the threshold');
+
+  const wrongSourceName = evaluateSingleSourcedArtwork(fixtureTheme(), 'patterns/does-not-exist.php');
+  assert.equal(wrongSourceName.ok, false, 'a named source that is not in the scanned map gives nothing to take a signature from, and must fail rather than counting zero copies as single sourced');
+  assert.match(wrongSourceName.message, /is not among them/, 'the failure must say the named source was not found');
+
+  // --- zero examined fails everywhere, in all three limbs ---
+  const zeroLocated = findMarkSource({}, MARK_SLUG);
+  assert.equal(zeroLocated.ok, false, 'scanning zero files must fail, not pass quietly');
+  assert.match(zeroLocated.message, /scanned 0 file\(s\)/, 'the zero-scanned failure must report its own denominator');
+  const zeroBars = evaluateBarsReferenceMark({}, MARK_BARS, MARK_SLUG);
+  assert.equal(zeroBars.ok, false, 'an empty theme has no bars to reference the mark and must fail');
+  assert.match(zeroBars.message, /could not be read at all/, 'the empty-theme bars failure must name what it could not read');
+  const zeroArtwork = evaluateSingleSourcedArtwork({}, 'patterns/mark.php');
+  assert.equal(zeroArtwork.ok, false, 'scanning zero files for the artwork must fail, not report a clean single source');
+  assert.match(zeroArtwork.message, /scanned 0 file\(s\)/, 'the zero-scanned failure must report its own denominator');
+});
+
+// The theme reader itself is measured, because every limb above is only as
+// honest as the file map it is handed: a walker that silently returned nothing
+// would turn all three limbs into loud failures rather than quiet passes, which
+// is the right direction, but a walker that missed a subdirectory would hide a
+// duplicate there. So the count is asserted against the tree, not assumed.
+test('mark: the theme scan reads every text file under the theme, including subdirectories, so a duplicate of the artwork cannot hide in one', () => {
+  const scan = readThemeFiles(THEME_DIR);
+  const rels = Object.keys(scan.files);
+  assert.ok(rels.length > 0, withCaveat(`the theme scan read 0 text file(s) under ${THEME_DIR_REL} - every mark check above is measured over this map, and a map of nothing measures nothing`));
+  for (const dir of ['parts', 'patterns', 'templates']) {
+    const inDir = rels.filter((rel) => rel.startsWith(`${dir}/`));
+    assert.ok(inDir.length > 0, withCaveat(`${themeScanDenominator(scan)}, but 0 of them are under ${THEME_DIR_REL}/${dir} - a subdirectory the walker never entered is a place a duplicate of the artwork could sit unseen`));
+  }
+  assert.ok(
+    rels.includes('style.css'),
+    withCaveat(`${themeScanDenominator(scan)}, and style.css is not among them - the walker is not reading files at the top level of the theme`),
+  );
 });
 
 // Honesty: the caveat travels on every message this file produces, pass or

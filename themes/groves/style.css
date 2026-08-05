@@ -10,9 +10,13 @@ License: GPL-2.0-or-later
 Text Domain: groves
 */
 
-/* Minimal CSS only. Colour, family and spacing all come from theme.json
+/* Minimal CSS only. Colour, family, size and spacing all come from theme.json
    presets via wp--preset custom properties; nothing here writes a literal
-   hex, font family or pixel measure so the one hex re skin keeps working. */
+   hex, font family or type size, so the one hex re skin keeps working and the
+   rendered type scale stays exactly the five tiers the theme declares.
+
+   What is here is the part a block attribute cannot express: proportions
+   between two elements, a grid, and a crop. */
 
 .measure {
 	font-family: var(--wp--preset--font-family--mono);
@@ -28,12 +32,81 @@ button:focus-visible {
 	font-family: var(--wp--preset--font-family--mono);
 }
 
-/* Photographs. Every frame on the record is square or near square, so none
-   of them is ever stretched across a desktop viewport: each one sits inside
-   the constrained content measure and is cropped to a set aspect by the
-   browser, not by a resample. The intrinsic width and height attributes in
-   the markup stay the real pixel size of the file so the space is reserved
-   before the bytes land, and object-fit does the cropping on top of that. */
+/* ------------------------------------------------------------------ header
+   One bar under a hard height budget. The mark is locked to a deliberate
+   proportion against the wordmark beside it rather than left to whatever
+   size the type happened to be, and the whole header is separated from the
+   photography below it by a hairline instead of by empty space. */
+
+.site-header {
+	border-block-end: var(--wp--custom--stroke--hair) solid var(--wp--preset--color--border);
+}
+
+.groves-mark {
+	display: block;
+	flex-shrink: 0;
+}
+
+.site-lockup .groves-mark svg {
+	height: var(--wp--preset--spacing--40);
+	width: var(--wp--preset--spacing--40);
+}
+
+.wp-block-site-title a {
+	color: var(--wp--preset--color--ink);
+	text-decoration: none;
+}
+
+.wp-block-site-title a:hover {
+	color: var(--wp--preset--color--accent-3);
+}
+
+/* The phone is the conversion on a framing job, so it is set in the mono
+   face that carries every other number on this site and it never wraps. */
+
+.header-phones {
+	margin: 0;
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--wp--preset--spacing--20);
+}
+
+.header-phones a {
+	font-family: var(--wp--preset--font-family--mono);
+	color: var(--wp--preset--color--ink-soft);
+	text-decoration: none;
+	white-space: nowrap;
+}
+
+.header-phones a:hover {
+	color: var(--wp--preset--color--ink);
+}
+
+.wp-block-navigation.site-nav {
+	font-family: var(--wp--preset--font-family--display);
+	letter-spacing: 0.02em;
+}
+
+.wp-block-navigation.site-nav a {
+	color: var(--wp--preset--color--ink-soft);
+	text-decoration: none;
+}
+
+.wp-block-navigation.site-nav a:hover,
+.wp-block-navigation.site-nav a:focus {
+	color: var(--wp--preset--color--ink);
+}
+
+/* ------------------------------------------------------------- photographs
+   Every frame on the record is square or near square, so none of them is
+   ever stretched: each one is cropped to a set aspect by the browser, not by
+   a resample. The intrinsic width and height attributes in the markup stay
+   the real pixel size of the file so the space is reserved before the bytes
+   land, and object-fit does the cropping on top of that. */
+
+.wp-block-image.photo-plate {
+	margin-block: 0;
+}
 
 .photo-plate img {
 	display: block;
@@ -62,22 +135,133 @@ button:focus-visible {
 	object-fit: contain;
 }
 
-/* The mark is one inline svg, filled with currentColor, so it inherits the
-   theme ink and needs no per surface variant. Only its size is set here,
-   from the same spacing scale everything else measures against, and it never
-   shrinks against the title it locks up with. */
+/* ------------------------------------------------------------------- hero
+   The bones get twice the width of the finished building beside them, both
+   cropped to one band height so the pair reads as a single photograph of a
+   business rather than as two pictures that happen to be adjacent. The band
+   bleeds to the edge of the screen, so it has no frame of its own. */
 
-.groves-mark {
+.wp-block-columns.hero-frames {
+	margin-block: 0;
+}
+
+.hero-frames > .wp-block-column:first-child {
+	flex-grow: 2;
+}
+
+.wp-block-image.photo-plate-hero img {
+	aspect-ratio: auto;
+	height: 28rem;
+	border: 0;
+	border-radius: 0;
+}
+
+@media (max-width: 781px) {
+	.wp-block-image.photo-plate-hero img {
+		height: 15rem;
+	}
+}
+
+/* The statement under the photographs belongs to them, not to the section
+   after it. On the full section gap it sat in a band of empty near black that
+   read as a gap rather than as breathing room, so it takes the next rhythm
+   down: still clear of the imagery, but plainly attached to it. Only this one
+   join is tightened; the gap between one section and the next is untouched. */
+
+.hero-band + .intro {
+	margin-block-start: var(--wp--preset--spacing--50);
+}
+
+/* --------------------------------------------------------------- services
+   Six trades, six pages, six targets. A card carries its own name in the
+   display face and a stud of accent down its leading edge, which is the same
+   drawing the mark makes.
+
+   The index sits on the reading measure, not in a wide band, because a wide
+   band put this section's heading on a left margin of its own while the
+   three headings around it shared another one. Two across and three down is
+   what six cards do on that measure: at the content size the pair of columns
+   is wide enough that no trade name on the record wraps, which is the real
+   constraint here, not the column count. */
+
+ul.service-index {
+	list-style: none;
+	margin-block: 0;
+	padding-inline-start: 0;
+	display: grid;
+	gap: var(--wp--preset--spacing--20);
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.service-index li {
+	margin: 0;
+}
+
+.service-index a {
 	display: block;
-	flex-shrink: 0;
+	padding: var(--wp--preset--spacing--30);
+	background-color: var(--wp--preset--color--surface);
+	border: var(--wp--custom--stroke--hair) solid var(--wp--preset--color--border);
+	border-inline-start: var(--wp--custom--stroke--base) solid var(--wp--preset--color--accent);
+	border-radius: var(--wp--custom--radius--md);
+	color: var(--wp--preset--color--ink);
+	font-family: var(--wp--preset--font-family--display);
+	font-size: var(--wp--preset--font-size--large);
+	font-weight: 600;
+	line-height: 1.15;
+	text-decoration: none;
 }
 
-.groves-mark-header svg {
-	height: var(--wp--preset--spacing--40);
-	width: var(--wp--preset--spacing--40);
+.service-index a:hover,
+.service-index a:focus {
+	background-color: var(--wp--preset--color--surface-2);
+	border-color: var(--wp--preset--color--accent-2);
 }
 
-.groves-mark-footer svg {
-	height: var(--wp--preset--spacing--50);
-	width: var(--wp--preset--spacing--50);
+/* The one breakpoint is set by the longest name on the record rather than by
+   a round device width. "Rough Carpentry" measures 189px in the display face
+   at the card's size, and a card spends 48px on padding and 3px on its rules,
+   so two columns need about 496px of index to keep every name on one line.
+   Below the content measure there is not that much room, and a wrapped name
+   in one card and not the others is exactly the ragged look this rung is
+   here to remove, so the index drops to one column instead. */
+
+@media (max-width: 38rem) {
+	ul.service-index {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+/* ------------------------------------------------------------------ footer
+   A colophon: the mark, then the licence line, the counties and the numbers,
+   set in the quietest tier of the scale and separated from the page by a
+   hairline. */
+
+.site-footer {
+	border-block-start: var(--wp--custom--stroke--hair) solid var(--wp--preset--color--border);
+	color: var(--wp--preset--color--ink-soft);
+}
+
+/* An svg with a viewBox and no width or height falls back to the replaced
+   element default of 300 by 150, which would put a billboard in the colophon.
+   The drawing itself is a single file now, the groves/mark pattern, and it
+   states no box of its own, so the box is stated here instead: once per bar,
+   and these two rules are the only places in the theme that size the mark.
+   Here it is one tier under the header's, and it takes the footer's softer
+   ink through currentColor. */
+.site-footer .groves-mark svg {
+	height: var(--wp--preset--spacing--30);
+	width: var(--wp--preset--spacing--30);
+}
+
+/* ------------------------------------------------------------------- cta
+   The one inverted band on the site, and the only cream field on the page,
+   so its proportions are the whole composition. It was a line of type and a
+   button adrift in cream: the ask and its sentence now read as one block,
+   the button stands off them by a clear step rather than by the same step
+   that holds the sentence to the heading, and the field around all three is
+   close on the type instead of a wide empty margin at top and bottom. */
+
+.cta-band .wp-block-buttons {
+	margin-block-start: var(--wp--preset--spacing--50);
 }
