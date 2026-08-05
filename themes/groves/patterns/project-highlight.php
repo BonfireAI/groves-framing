@@ -18,8 +18,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 <!-- wp:column -->
 <div class="wp-block-column">
-<!-- wp:image {"sizeSlug":"large"} -->
-<figure class="wp-block-image size-large"><img src="/wp-content/themes/groves/assets/placeholder-hero.svg" alt="Placeholder: photo of this finished job, client photo needed"/></figure>
+<!-- The source frame is 667 pixels wide and there is no larger one, so this
+     slot ships a plain src with the file's own dimensions and no srcset:
+     inventing a candidate for a file that does not exist would tell the
+     browser it can serve a bigger picture than we have. -->
+<!-- wp:image {"sizeSlug":"large","className":"photo-plate"} -->
+<figure class="wp-block-image size-large photo-plate"><img src="/wp-content/themes/groves/assets/images/home-finished-mark-west-667w.jpg" width="667" height="667" loading="lazy" decoding="async" alt="A finished two storey home in Mark West with grey green lap siding and white trim."/></figure>
 <!-- /wp:image -->
 </div>
 <!-- /wp:column -->
@@ -27,11 +31,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 <!-- wp:column -->
 <div class="wp-block-column">
 <!-- wp:heading {"level":3} -->
-<h3 class="wp-block-heading">Job name</h3>
+<h3 class="wp-block-heading">A finished home in Mark West</h3>
 <!-- /wp:heading -->
 
 <!-- wp:paragraph -->
-<p>A short line on scope, town, and what made the framing work worth a photo.</p>
+<p>Two storeys framed and finished, grey green lap siding and white trim.</p>
 <!-- /wp:paragraph -->
 </div>
 <!-- /wp:column -->
