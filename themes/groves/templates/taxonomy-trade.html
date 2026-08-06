@@ -1,0 +1,86 @@
+<!-- wp:template-part {"slug":"header","tagName":"header"} /-->
+
+<!-- ONE TRADE. The same grid under the trade's own name, and it is worth its
+     twenty lines: this is the only page on the site that answers "framing in
+     Sonoma County" with nothing but framing.
+
+     The band, the left edge and the section step are declared exactly as they
+     are in archive-project.html and single-project.html. Three templates, one
+     spine: the heading, the paragraph under it and the first photograph in the
+     grid stand on the same left edge here as they do there. -->
+<!-- wp:group {"tagName":"main","style":{"spacing":{"blockGap":"var:preset|spacing|60"}},"layout":{"type":"constrained","contentSize":"76rem"}} -->
+<main class="wp-block-group">
+
+<!-- wp:group {"style":{"spacing":{"blockGap":"var:preset|spacing|20"}},"layout":{"type":"default"}} -->
+<div class="wp-block-group">
+
+<!-- wp:paragraph {"className":"measure","fontSize":"small","textColor":"ink-soft"} -->
+<p class="measure has-ink-soft-color has-text-color has-small-font-size">Projects by trade</p>
+<!-- /wp:paragraph -->
+
+<!-- The heading is the term's own name, drawn from the taxonomy. It is the
+     one thing on the page that tells a reader which trade they are looking
+     at, and it is never typed here: a seventh trade name in a template would
+     be a service the business never said it sells. -->
+<!-- wp:query-title {"type":"archive","level":1,"showPrefix":false} /-->
+
+<!-- wp:term-description /-->
+
+<!-- wp:paragraph {"className":"measure","fontSize":"small"} -->
+<p class="measure has-small-font-size"><a href="/projects/">All projects</a></p>
+<!-- /wp:paragraph -->
+
+</div>
+<!-- /wp:group -->
+
+<!-- The query INHERITS. A fresh query declared here would list every job on
+     the record under whichever trade's heading the reader arrived at, which
+     is worse than an empty page: it would be a page confidently naming the
+     wrong work. Inheriting is what makes this the term's own archive. -->
+<!-- wp:query {"queryId":11,"query":{"postType":"project","inherit":true}} -->
+<div class="wp-block-query">
+
+<!-- wp:post-template {"style":{"spacing":{"blockGap":"var:preset|spacing|50"}},"layout":{"type":"grid","columnCount":3}} -->
+<!-- wp:pattern {"slug":"groves/project-card"} /-->
+<!-- /wp:post-template -->
+
+<!-- wp:query-pagination {"className":"measure","fontSize":"small","layout":{"type":"flex","justifyContent":"space-between"}} -->
+<!-- wp:query-pagination-previous /-->
+<!-- wp:query-pagination-next /-->
+<!-- /wp:query-pagination -->
+
+<!-- A TRADE WITH NO PHOTOGRAPH IS A REAL STATE OF THIS SITE, NOT AN ERROR.
+     Two of the six trades carry no frame today: one has a single photograph
+     that is withheld until the client approves a crew member's likeness, and
+     the other has none on the record at all. Both trades are named on the
+     site, both are linked from the projects page, and both had to look
+     deliberate rather than broken, so this state is designed and sits on the
+     raised surface instead
+     of falling through to the generic index page's no-results sentence. It
+     says what is true, it claims nothing about the work, and it hands the
+     reader the page that does carry photographs. -->
+<!-- wp:query-no-results -->
+<!-- wp:group {"style":{"spacing":{"blockGap":"var:preset|spacing|20","padding":{"top":"var:preset|spacing|50","right":"var:preset|spacing|50","bottom":"var:preset|spacing|50","left":"var:preset|spacing|50"}}},"backgroundColor":"surface","layout":{"type":"default"}} -->
+<div class="wp-block-group has-surface-background-color has-background" style="padding-top:var(--wp--preset--spacing--50);padding-right:var(--wp--preset--spacing--50);padding-bottom:var(--wp--preset--spacing--50);padding-left:var(--wp--preset--spacing--50)">
+
+<!-- wp:paragraph {"className":"measure","fontSize":"small","textColor":"ink-soft"} -->
+<p class="measure has-ink-soft-color has-text-color has-small-font-size">No photograph on the record yet</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:paragraph -->
+<p>Photographs are added as the client supplies them. Every job that carries one is on the <a href="/projects/">projects page</a>.</p>
+<!-- /wp:paragraph -->
+
+</div>
+<!-- /wp:group -->
+<!-- /wp:query-no-results -->
+
+</div>
+<!-- /wp:query -->
+
+</main>
+<!-- /wp:group -->
+
+<!-- wp:pattern {"slug":"groves/cta-contact"} /-->
+
+<!-- wp:template-part {"slug":"footer","tagName":"footer"} /-->

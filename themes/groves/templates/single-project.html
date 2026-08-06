@@ -1,15 +1,50 @@
 <!-- wp:template-part {"slug":"header","tagName":"header"} /-->
 
-<!-- wp:group {"tagName":"main","layout":{"type":"constrained"}} -->
+<!-- ONE JOB. It reads in one order: the trade it was filed under, what the
+     client calls it, where it was, then the frame itself, then whatever else
+     the client has written about it. The facts are stamped in the mono
+     register above the plate rather than buried in a caption under it, because
+     on this site mono is the face that carries every quantity.
+
+     The band and the left edge are declared exactly as they are in
+     archive-project.html and taxonomy-trade.html: the title and the
+     photograph under it stand on one edge, and it is the same edge the cards
+     stood on the page the reader came from. -->
+<!-- wp:group {"tagName":"main","style":{"spacing":{"blockGap":"var:preset|spacing|50"}},"layout":{"type":"constrained","contentSize":"76rem"}} -->
 <main class="wp-block-group">
+
+<!-- wp:group {"style":{"spacing":{"blockGap":"var:preset|spacing|20"}},"layout":{"type":"default"}} -->
+<div class="wp-block-group">
+
+<!-- wp:post-terms {"term":"trade","className":"measure","fontSize":"small","textColor":"ink-soft"} /-->
 
 <!-- wp:post-title {"level":1} /-->
 
-<!-- wp:post-featured-image {"sizeSlug":"large"} /-->
+<!-- The stamped facts are drawn in one file, groves/spec-row, which the
+     project card reads too. That file carries the reason only the town is
+     bound today, and it is where the dimension and the year come back when
+     the client supplies them. -->
+<!-- wp:pattern {"slug":"groves/spec-row"} /-->
 
+</div>
+<!-- /wp:group -->
+
+<!-- The frame runs the whole band, on the wider crop the single plate takes
+     everywhere else on the site. The job page is the one place a visitor came
+     to look at a photograph, so it is the largest thing on it. -->
+<!-- wp:post-featured-image {"sizeSlug":"large","className":"photo-plate photo-plate-wide"} /-->
+
+<!-- Nothing writes this. The client's jobs are not ours to write sentences
+     about, so a job carries prose only once the client has written some. -->
 <!-- wp:post-content /-->
+
+<!-- wp:paragraph {"className":"measure","fontSize":"small"} -->
+<p class="measure has-small-font-size"><a href="/projects/">All projects</a></p>
+<!-- /wp:paragraph -->
 
 </main>
 <!-- /wp:group -->
+
+<!-- wp:pattern {"slug":"groves/cta-contact"} /-->
 
 <!-- wp:template-part {"slug":"footer","tagName":"footer"} /-->
