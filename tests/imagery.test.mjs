@@ -26,6 +26,39 @@
 // because a number copied from a filename is a claim and a number read from
 // the pixel header is a fact.
 //
+// WHAT CHANGED, and why it is a correction rather than a loosening. The
+// coverage assertion below rested on a premise it states in its own message:
+// "a photograph that ships inside the theme package and is named by no
+// template is not on the page". That premise held while every photograph
+// reached a page through literal markup. It no longer does, for one reason
+// that matters: "vendored for the record and published on NO page" is now a
+// legitimate, correct state. Two frames carry identifiable crew members, the
+// client's own workers in the client's own branded apparel, this repository is
+// public, and the client has not approved them. They stay vendored because the
+// project record accounts for all eight photographs, and they are held out of
+// publication by the provisioner. Until that holding-out reached the templates
+// too, they were withheld from the record and served on the site at the same
+// time, which is not withholding at all.
+//
+// So the coverage assertion gained a WITHHELD SET carve-out, and three things
+// keep it from becoming a hole:
+//   1. The set is DERIVED FROM THE ARTIFACT, never listed here. Every project
+//      row in the provisioner declares its own post status as that row's own
+//      first column, "post_status=draft" or "post_status=publish", in the same
+//      statement that names the image file. This file reads those rows. A list
+//      typed into a test stops covering a frame withheld later, and lets a
+//      future author silence a real orphan by adding a name to a test.
+//   2. The exemption is COUNTED OUT LOUD. Every message states how many
+//      subjects were examined, how many were exempt as withheld, and how many
+//      were required to be referenced. A pass that says only "all referenced"
+//      over a set that quietly shrank is a vacuous gate.
+//   3. It still catches what it was built to catch, and the control rod at the
+//      bottom of this file proves it: a vendored subject that is neither
+//      referenced nor withheld STILL FAILS; a withheld frame that a template
+//      still names FAILS, because the carve-out is not a licence to serve it;
+//      and a withheld set that cannot be parsed FAILS rather than exempting
+//      everything.
+//
 // HONESTY, up front and repeated in every message this file produces: every
 // check here is a STATIC read of repository source text and of file bytes on
 // disk. It CANNOT prove the served page renders an image. Only
@@ -46,6 +79,9 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '..');
 const THEME_DIR = path.join(REPO_ROOT, 'themes/groves');
 const IMAGES_DIR = path.join(THEME_DIR, 'assets/images');
+// The provisioner. It is read, never quoted: the withheld set below is derived
+// from it rather than typed into this file. See the withheld-set section.
+const COMPOSE_PATH = path.join(REPO_ROOT, 'compose.yaml');
 
 // The live rod that can settle what this tier cannot, and the printed title
 // of the assertion in it that does the settling. Both are checked to exist
@@ -176,6 +212,103 @@ function vendoredSubjects(files) {
 
 function isVendoredPhotograph(absPath) {
   return typeof absPath === 'string' && path.dirname(absPath) === IMAGES_DIR && PHOTOGRAPH_EXTENSION_RE.test(absPath);
+}
+
+// ===========================================================================
+// THE WITHHELD SET, read out of the provisioner and never typed here.
+//
+// The provisioner is one long shell command inside compose.yaml. Splitting it
+// on ";" gives the statements a shell would run, which is the only unit at
+// which "this row declares that status for that frame" can be read at all.
+//
+// A ROW is recognised by the POSITION of its status column, not by searching
+// the statement for the text: the status is the row's own FIRST column, so it
+// is the second whitespace token of the statement. That anchor is what keeps
+// three look-alikes out of the row set, every one of which carries the same
+// text somewhere in this same file: the runner's own "case" arms that map the
+// column onto a shell variable, the "--post_status=" flags that WP-CLI itself
+// takes, and the prose in compose.yaml's own comments describing the
+// convention. Measured on this worktree: 140 statements, 8 rows, 6 publish and
+// 2 draft, covering exactly the 8 vendored subjects and nothing else.
+//
+// IT FAILS CLOSED. If compose.yaml cannot be read, if no row parses, or if a
+// row declares a status but names no image file, this returns ok:false and
+// every caller fails outright rather than exempting anything. A carve-out that
+// swallows its whole denominator the moment its source stops parsing is a gate
+// that fails open, and the direction that fails costs a real person their
+// photograph on the open internet.
+// ===========================================================================
+
+const STATUS_COLUMN_RE = /^post_status=(draft|publish)$/;
+// Global, and used only with String.match, which resets lastIndex. A global
+// regex driven by .test() carries lastIndex between calls and answers the same
+// question two different ways depending on call order.
+const ROW_IMAGE_FILE_RE = /[A-Za-z0-9][A-Za-z0-9_.-]*\.(?:jpe?g)/gi;
+
+function provisionerStatements(text) {
+  return String(text === null || text === undefined ? '' : text)
+    .split(';')
+    .map((s) => s.replace(/\s+/g, ' ').trim())
+    .filter((s) => s !== '');
+}
+
+function provisionerRows(text) {
+  const rows = [];
+  for (const statement of provisionerStatements(text)) {
+    const tokens = statement.split(' ');
+    if (tokens.length < 2) continue;
+    const declared = STATUS_COLUMN_RE.exec(tokens[1]);
+    if (declared === null) continue;
+    const files = statement.match(ROW_IMAGE_FILE_RE) || [];
+    rows.push({
+      status: declared[1],
+      file: files.length > 0 ? files[0] : null,
+      subject: files.length > 0 ? subjectOf(files[0]) : null,
+      statement,
+    });
+  }
+  return rows;
+}
+
+function withheldFrom(composeText, sourceLabel) {
+  const label = sourceLabel || 'the provisioner';
+  const text = composeText === null || composeText === undefined ? null : String(composeText);
+  if (text === null || text.trim() === '') {
+    return {
+      ok: false,
+      subjects: new Set(),
+      rows: [],
+      reason: `${label} read as ${text === null ? 'unreadable' : `${text.length} byte(s) carrying nothing but whitespace`}, so not one project row could be read out of it`,
+    };
+  }
+  const rows = provisionerRows(text);
+  if (rows.length === 0) {
+    return {
+      ok: false,
+      subjects: new Set(),
+      rows,
+      reason: `read ${text.length} byte(s) of ${label} and split it into ${provisionerStatements(text).length} statement(s), 0 of which declare post_status=draft or post_status=publish as their own first column, so the withheld set reads as EMPTY and cannot be told apart from a provisioner this rod can no longer parse`,
+    };
+  }
+  const nameless = rows.filter((r) => r.subject === null);
+  if (nameless.length > 0) {
+    return {
+      ok: false,
+      subjects: new Set(),
+      rows,
+      reason: `read ${rows.length} provisioner row(s) out of ${text.length} byte(s) of ${label}, and ${nameless.length} of them declare a post status but name no image file at all: ${nameless.map((r) => JSON.stringify(r.statement.slice(0, 120))).join(', ')}`,
+    };
+  }
+  return {
+    ok: true,
+    subjects: new Set(rows.filter((r) => r.status === 'draft').map((r) => r.subject)),
+    rows,
+    reason: null,
+  };
+}
+
+function withheldFromProvisioner() {
+  return withheldFrom(readTextOrNull(COMPOSE_PATH), path.relative(REPO_ROOT, COMPOSE_PATH));
 }
 
 // ===========================================================================
@@ -379,18 +512,49 @@ function checkAltText(images) {
   return { ok: true, message: denominator };
 }
 
-function checkEveryPhotographReferenced(refs, files, photographs, subjects) {
+// The withheld set is a REQUIRED argument and carries NO default. A default
+// that reached for the live provisioner would couple every caller that omits
+// it to whatever compose.yaml declares that day: a fixture measuring alt text
+// or pixel dimensions would silently inherit the carve-out and could flip red
+// the moment an unrelated row changed status, which misreports a data-shape
+// change as a code defect. A caller that hands no carve-out therefore gets a
+// refusal, never an inherited one, and never an invented empty one either.
+function checkEveryPhotographReferenced(refs, files, photographs, subjects, withheld) {
+  if (withheld === undefined || withheld === null) {
+    return {
+      ok: false,
+      message: `CONTRACT: the withheld set is HANDED to this check by its caller, derived from a provisioner that caller names, so every verdict states which carve-out it was measured under. WORLD: this call passed no withheld set at all (${withheld === undefined ? 'the argument was omitted' : 'the argument was null'}) over ${subjects.length} vendored photographic subject(s) and ${refs.length} image reference(s) across ${files.length} theme markup file(s). FAILURE: a check that reached for the live provisioner on its own behalf would tie this caller to whatever compose.yaml declares today, so a row changing status elsewhere would turn an unrelated fixture red and no reader of the verdict could tell which carve-out produced it. Nothing is exempted and no coverage is reported.`,
+    };
+  }
   if (photographs.length === 0) return { ok: false, message: `found 0 vendored photograph(s) in themes/groves/assets/images - there is nothing to demand the theme reference, and a coverage check over zero files measures nothing` };
+  if (!withheld.ok) {
+    return {
+      ok: false,
+      message: `CONTRACT: the set of frames this site withholds is READ OUT OF the provisioner, so a photograph vendored for the record and deliberately published nowhere can be told apart from one the theme simply forgot. WORLD: ${withheld.reason}, so 0 of the ${subjects.length} vendored photographic subject(s) could be classified as withheld or required. FAILURE: with no readable withheld set this rod can justify no exemption at all, so it exempts NOTHING and refuses to report coverage - a carve-out that swallows its own denominator the moment its source stops parsing is a gate that fails open, and this one fails closed instead.`,
+    };
+  }
   const referencedNames = new Set(
     refs
       .filter((r) => r.resolution.kind === 'file' && r.resolution.isPhotograph)
       .map((r) => path.basename(r.resolution.absPath)),
   );
   const referencedSubjects = new Set([...referencedNames].map((n) => subjectOf(n)));
-  const missing = subjects.filter((s) => !referencedSubjects.has(s));
-  const denominator = `examined ${refs.length} image reference(s) across ${files.length} theme markup file(s) against ${subjects.length} vendored photographic subject(s) held as ${photographs.length} file(s) in themes/groves/assets/images: ${referencedSubjects.size} of ${subjects.length} subject(s) and ${referencedNames.size} of ${photographs.length} file(s) are referenced`;
+  const withheldExamined = subjects.filter((s) => withheld.subjects.has(s));
+  const required = subjects.filter((s) => !withheld.subjects.has(s));
+  const covered = required.filter((s) => referencedSubjects.has(s));
+  const missing = required.filter((s) => !referencedSubjects.has(s));
+  const exempt = withheldExamined.filter((s) => !referencedSubjects.has(s));
+  const servedWithheld = withheldExamined.filter((s) => referencedSubjects.has(s));
+  const denominator = `examined ${refs.length} image reference(s) across ${files.length} theme markup file(s) against ${subjects.length} vendored photographic subject(s) held as ${photographs.length} file(s) in themes/groves/assets/images, of which ${withheldExamined.length} are withheld by the provisioner (declared post_status=draft on their own row in compose.yaml, out of ${withheld.rows.length} row(s) read there, and counted out loud here so no exemption can shrink this denominator unseen) and ${required.length} are required to be referenced: ${covered.length} of ${required.length} required subject(s) are referenced, ${exempt.length} of ${withheldExamined.length} withheld subject(s) are correctly named by no template, and ${referencedNames.size} of ${photographs.length} vendored file(s) are referenced at all`;
+  const problems = [];
   if (missing.length > 0) {
-    return { ok: false, message: `${denominator}; never referenced: ${missing.join(', ')} - a photograph that ships inside the theme package and is named by no template is not on the page, and the slot it was vendored for is still showing a grey rectangle` };
+    problems.push(`never referenced and withheld by nobody: ${missing.join(', ')} - a photograph that ships inside the theme package and is named by no template is not on the page, and the slot it was vendored for is still showing a grey rectangle`);
+  }
+  if (servedWithheld.length > 0) {
+    problems.push(`withheld by the provisioner and STILL named by a template: ${servedWithheld.join(', ')} - the carve-out is not a licence to serve a withheld frame, and a template naming one puts an unapproved likeness of a real person on a public page while the provisioner is claiming to hold that frame back`);
+  }
+  if (problems.length > 0) {
+    return { ok: false, message: `CONTRACT: every vendored photographic subject is either referenced by a template or withheld by the provisioner, never neither and never both. WORLD: ${denominator}. FAILURE: ${problems.join('; ')}.` };
   }
   return { ok: true, message: denominator };
 }
@@ -509,10 +673,10 @@ test('imagery: every <img> carries a non-empty alt, and any deliberately empty a
   assert.ok(verdict.ok, withCaveat(verdict.message));
 });
 
-test('imagery: the theme references every vendored photographic subject, because a photograph shipped inside the theme and named by no template is not on the page', () => {
+test('imagery: the theme references every vendored photographic subject the provisioner does NOT withhold as post_status=draft, names no withheld one, and states the exemption count out loud, because a photograph shipped inside the theme, withheld by nobody and named by no template is not on the page', () => {
   const { files, refs } = collectAll();
   const photographs = vendoredPhotographs();
-  const verdict = checkEveryPhotographReferenced(refs, files, photographs, vendoredSubjects(photographs));
+  const verdict = checkEveryPhotographReferenced(refs, files, photographs, vendoredSubjects(photographs), withheldFromProvisioner());
   assert.ok(verdict.ok, withCaveat(verdict.message));
 });
 
@@ -614,8 +778,36 @@ test('control rod: the extractor and the checkers catch a missing file, an exter
   assert.equal(checkDeclaredDimensions(goodImgs).ok, true, `sanity: declared dimensions taken from the file bytes must pass, got: ${checkDeclaredDimensions(goodImgs).message}`);
   assert.equal(checkNoUpscale(goodRefs, goodImgs).ok, true, `sanity: srcset widths taken from the file bytes must pass, got: ${checkNoUpscale(goodRefs, goodImgs).message}`);
   assert.equal(checkPlaceholdersLabelled(goodImgs).ok, true, `sanity: an <img> that IS a vendored photograph needs no placeholder label, got: ${checkPlaceholdersLabelled(goodImgs).message}`);
-  const goodCoverage = checkEveryPhotographReferenced(goodRefs, [{ rel: 'fixture-good.html' }], [large, small], [large.subject]);
+  // The carve-out this fixture is measured under is DERIVED right here, out of
+  // a fixture provisioner that names only the one subject this fixture holds,
+  // and it withholds nothing on purpose. This control rod is about extraction,
+  // dimensions, upscale and alt text: it must not move when compose.yaml
+  // changes which frames it withholds, and it must not be greenable by an
+  // inherited exemption. The carve-out itself has its own control rod below.
+  const fixtureProvisioner = `groves_project post_status=publish ${large.name} ${large.subject} 'A job title the client wrote' framing 'A town' 'A description this repository already records'`;
+  const noneWithheldHere = withheldFrom(fixtureProvisioner, 'fixture-nothing-withheld.yaml');
+  assert.equal(
+    noneWithheldHere.ok,
+    true,
+    `CONTRACT: the carve-out this fixture is measured under is derived from a fixture provisioner, never inherited from compose.yaml and never typed here as a set. WORLD: ${noneWithheldHere.reason || `it parsed into ${noneWithheldHere.rows.length} row(s)`}. FAILURE: if the fixture provisioner cannot be read, the coverage sanity below is measured against a carve-out this test cannot describe.`,
+  );
+  assert.equal(
+    noneWithheldHere.subjects.size,
+    0,
+    `CONTRACT: this fixture withholds NOTHING, so coverage here is the original rod with no exemption at all. WORLD: the derivation returned ${noneWithheldHere.subjects.size} withheld subject(s) out of ${noneWithheldHere.rows.length} row(s). FAILURE: an exemption reaching this call would let a genuinely orphaned photograph pass the very check that claims a correct fixture passes.`,
+  );
+  const goodCoverage = checkEveryPhotographReferenced(goodRefs, [{ rel: 'fixture-good.html' }], [large, small], [large.subject], noneWithheldHere);
   assert.equal(goodCoverage.ok, true, `sanity: a fixture referencing the only subject it is measured against must pass coverage, got: ${goodCoverage.message}`);
+  assert.match(goodCoverage.message, /0 are withheld by the provisioner/, 'and it must pass with the exemption count stated at ZERO, which is what proves this sanity check was not greened by a carve-out it inherited from somewhere else');
+  // The same isolated call must still go red on a genuine orphan, or handing it
+  // an explicit carve-out would have cost this rod the thing it was built for.
+  const goodCoverageOrphan = checkEveryPhotographReferenced([], [{ rel: 'fixture-good.html' }], [large, small], [large.subject], noneWithheldHere);
+  assert.equal(
+    goodCoverageOrphan.ok,
+    false,
+    `CONTRACT: under the same fixture carve-out, a vendored subject no reference names is still an orphan and still fails. WORLD: ${goodCoverageOrphan.message}. FAILURE: an isolated call that can no longer go red is a rod that passes on anything, and passing an explicit carve-out must cost this call site nothing.`,
+  );
+  assert.match(goodCoverageOrphan.message, new RegExp(`never referenced and withheld by nobody: ${large.subject}`), 'and it must NAME the orphan it caught, because a count nobody can check against the vendored files is not actionable');
 
   // --- defect 1: a reference to a file that does not exist ---------------
   const missing = extractReferences(`<img src="${uri('no-such-photograph-4471-1440w.jpg')}" width="10" height="10" alt="x"/>`, 'fixture-missing.html');
@@ -683,7 +875,7 @@ test('control rod: the extractor and the checkers catch a missing file, an exter
   assert.equal(checkPlaceholdersLabelled([]).ok, false, 'zero images must fail the placeholder check rather than pass quietly');
   assert.equal(checkNoUpscale([], []).ok, false, 'zero srcset candidates must fail the no-upscale check rather than pass quietly');
   assert.match(checkNoUpscale([], []).message, /0 srcset candidate\(s\)/, 'the zero-candidate failure must report its own denominator');
-  assert.equal(checkEveryPhotographReferenced([], [], [], []).ok, false, 'a coverage check against zero vendored photographs must fail rather than report full coverage of nothing');
+  assert.equal(checkEveryPhotographReferenced([], [], [], [], noneWithheldHere).ok, false, 'a coverage check against zero vendored photographs must fail rather than report full coverage of nothing, and it is handed a readable carve-out here so that the zero-photograph refusal is the ONLY thing that can be producing the red');
 });
 
 test('control rod: the reference extractor survives a PHP-built src, refuses one it cannot read statically, and reads a <source srcset> inside a <picture>', () => {
@@ -707,6 +899,206 @@ test('control rod: the reference extractor survives a PHP-built src, refuses one
 
   const nonImage = extractReferences('<script src="/wp-content/themes/groves/assets/nothing.js"></script><link href="/style.css">', 'fixture-nonimage.html');
   assert.deepEqual(nonImage, [], 'a script src is not imagery and must never inflate the denominator of an imagery check');
+});
+
+test('control rod: the withheld carve-out is derived from the provisioner and never typed here, still fails on a genuinely orphaned photograph, fails on a withheld frame a template still names, fails rather than exempting anything when its source cannot be parsed, and counts every exemption out loud', () => {
+  const photographs = vendoredPhotographs();
+  const subjects = vendoredSubjects(photographs);
+  assert.ok(
+    subjects.length >= 4,
+    `CONTRACT: this control rod builds every fixture out of the real vendored files, so the carve-out is proved against the same file names the rod meets in production. WORLD: themes/groves/assets/images yielded ${photographs.length} file(s) covering ${subjects.length} subject(s). FAILURE: with fewer than 4 subjects there is no fixture holding one referenced, one orphaned and two withheld at once, and not one of the four directions below could be proved.`,
+  );
+  const fileFor = (subject) => photographs.find((p) => p.subject === subject).name;
+  const [sReferenced, sOrphan, sWithheldA, sWithheldB] = subjects;
+  const uri = (name) => `/wp-content/themes/groves/assets/images/${name}`;
+  const row = (status, subject) => `groves_project post_status=${status} ${fileFor(subject)} ${subject} 'A job title the client wrote' framing 'A town' 'A description this repository already records'`;
+
+  // A fixture provisioner shaped like the real one, including the two
+  // look-alikes the row anchor has to reject: the runner's own case arms,
+  // which carry the same labelled text, and a WP-CLI "--post_status=" flag.
+  const fixtureCompose = [
+    'wp core install --path=/var/www/html --url=http://localhost:8080',
+    'have framing || wp post create --post_type=page --post_name=framing --post_status=publish --path=/var/www/html',
+    'groves_project() { case $1 in post_status=draft) status=draft ;; post_status=publish) status=publish ;; esac',
+    row('publish', sReferenced),
+    row('publish', sOrphan),
+    row('draft', sWithheldA),
+    row('draft', sWithheldB),
+    'echo groves stack ready',
+  ].join('; ');
+
+  const derived = withheldFrom(fixtureCompose, 'fixture-compose.yaml');
+  assert.equal(derived.ok, true, `CONTRACT: a provisioner shaped like the real one parses into rows. WORLD: ${derived.reason || 'it parsed'}. FAILURE: if the fixture provisioner cannot be read, every direction proved below is proved against nothing.`);
+  assert.equal(
+    derived.rows.length,
+    4,
+    `CONTRACT: a ROW is a statement whose own FIRST column is the labelled status, which is what keeps the runner's case arms and every "--post_status=" flag out of the row set. WORLD: ${provisionerStatements(fixtureCompose).length} statement(s) reduced to ${derived.rows.length} row(s). FAILURE: an anchor that matches the case arms would count the runner's own plumbing as a declaration about a frame, and an anchor that matches nothing would report an empty withheld set from a healthy provisioner.`,
+  );
+  assert.deepEqual(
+    [...derived.subjects].sort(),
+    [sWithheldA, sWithheldB].sort(),
+    `CONTRACT: the withheld set is exactly the frames the provisioner declares post_status=draft, derived from it and written down nowhere in this file. WORLD: derived ${derived.subjects.size} withheld subject(s) from ${derived.rows.length} row(s). FAILURE: a hardcoded list stops covering a frame withheld later, and lets a future author silence a real orphan by adding a name to a test.`,
+  );
+
+  const markupFor = (list) => list.map((s) => `<img src="${uri(fileFor(s))}" alt="A framing job on the record, photographed on site"/>`).join('\n');
+  const refsFor = (list) => extractReferences(markupFor(list), 'fixture-carveout.html');
+  const fixtureFiles = [{ rel: 'fixture-carveout.html' }];
+  const examined = [sReferenced, sOrphan, sWithheldA, sWithheldB];
+  const fixturePhotographs = examined.map((s) => photographs.find((p) => p.subject === s));
+
+  // --- direction 1: a genuine orphan STILL FAILS. This is the whole point of
+  // the original rod and the one thing the correction may not cost it. ------
+  const orphaned = checkEveryPhotographReferenced(refsFor([sReferenced]), fixtureFiles, fixturePhotographs, examined, derived);
+  assert.equal(
+    orphaned.ok,
+    false,
+    `CONTRACT: a vendored subject that is neither referenced by a template nor withheld by the provisioner is still an orphan and still fails. WORLD: ${orphaned.message}. FAILURE: a carve-out that also swallows the unwithheld orphan has made this rod catch less than it was built to catch, which is the defect this whole exercise exists to prevent.`,
+  );
+  assert.match(orphaned.message, new RegExp(`never referenced and withheld by nobody: ${sOrphan}`), 'the failure must name the orphan, and must say it is unreferenced AND unwithheld, so a reader can tell it apart from an exemption');
+  assert.equal(orphaned.message.includes(sWithheldA), false, 'a withheld frame must never be listed among the orphans: an exemption is reported as a COUNT in the denominator, an orphan is reported by NAME in the failure, and that is how a reader tells the two apart');
+
+  // --- direction 2: withheld and named by no template is exempt, and passes -
+  const carved = checkEveryPhotographReferenced(refsFor([sReferenced, sOrphan]), fixtureFiles, fixturePhotographs, examined, derived);
+  assert.equal(carved.ok, true, `CONTRACT: a frame the provisioner declares post_status=draft and no template names is in a correct state and must pass. WORLD: ${carved.message}. FAILURE: without this, the only way to green the rod is to publish an unapproved likeness or to delete a photograph the project record still accounts for.`);
+  assert.match(carved.message, /2 are withheld by the provisioner/, 'the exemption count must be NON ZERO here and stated out loud: a message that says only "all referenced" over a set that quietly shrank is a vacuous gate');
+  assert.match(carved.message, /2 are required to be referenced/, 'the denominator must state how many subjects were actually required, not only how many passed');
+  assert.match(carved.message, /2 of 2 required subject\(s\) are referenced/, 'the pass must report the required denominator and the count that met it');
+  assert.match(carved.message, /2 of 2 withheld subject\(s\) are correctly named by no template/, 'and it must report that the exempt ones really are unreferenced, rather than merely excusing them');
+  assert.match(carved.message, /4 vendored photographic subject\(s\)/, 'the whole examined denominator must survive the carve-out: 2 exempt plus 2 required must be seen to add up to the 4 examined');
+
+  // --- direction 3: withheld and STILL referenced FAILS. The carve-out is
+  // not a licence to serve the frame, which is the defect R5 remediated. ----
+  const stillServed = checkEveryPhotographReferenced(refsFor([sReferenced, sOrphan, sWithheldA]), fixtureFiles, fixturePhotographs, examined, derived);
+  assert.equal(
+    stillServed.ok,
+    false,
+    `CONTRACT: a frame declared post_status=draft that a template still names is being served, and fails. WORLD: ${stillServed.message}. FAILURE: withheld from the record and served on the site at the same time is not withholding at all, and an exemption that excused it would make the carve-out the very hole it was written to close.`,
+  );
+  assert.match(stillServed.message, new RegExp(`withheld by the provisioner and STILL named by a template: ${sWithheldA}`), 'the failure must name the frame that is both withheld and served');
+  assert.match(stillServed.message, /unapproved likeness of a real person on a public page/, 'and must say WHY it is refused, because a reader who does not know the reason will read the carve-out as permission');
+
+  // --- direction 4: an unreadable carve-out FAILS rather than exempting ----
+  // Every one of the four subjects is referenced in this fixture, so the only
+  // thing that can possibly fail is the unreadable withheld set itself.
+  const everySubjectReferenced = refsFor(examined);
+  const brokenSources = [
+    { label: 'a provisioner that cannot be read at all', source: null },
+    { label: 'a provisioner carrying nothing but whitespace', source: '   \n   \n' },
+    { label: 'a provisioner no row of which parses', source: 'wp core install --path=/var/www/html; wp theme activate groves; echo done' },
+    { label: 'a row that declares a status but names no image file', source: "groves_project post_status=draft a-frame-with-no-file 'A title' framing 'A town' 'A description'" },
+  ];
+  for (const broken of brokenSources) {
+    const w = withheldFrom(broken.source, 'fixture-broken.yaml');
+    assert.equal(w.ok, false, `CONTRACT: ${broken.label} yields NO withheld set. WORLD: the derivation returned ok=${w.ok} with ${w.subjects.size} withheld subject(s) and ${w.rows.length} row(s). FAILURE: a source this rod cannot read must never be reported as a carve-out it can trust.`);
+    assert.equal(w.subjects.size, 0, `CONTRACT: ${broken.label} exempts nothing. WORLD: it derived ${w.subjects.size} withheld subject(s). FAILURE: a set derived from an unparseable source is an invented set.`);
+    const verdict = checkEveryPhotographReferenced(everySubjectReferenced, fixtureFiles, fixturePhotographs, examined, w);
+    assert.equal(
+      verdict.ok,
+      false,
+      `CONTRACT: with ${broken.label}, the coverage check FAILS rather than exempting anything. WORLD: all ${examined.length} examined subject(s) are referenced in this fixture, so the carve-out is the only thing that can fail, and the verdict was ok=${verdict.ok}: ${verdict.message}. FAILURE: a carve-out that swallows its whole denominator when its source stops parsing fails OPEN, and this direction is the only proof that it does not.`,
+    );
+    assert.match(verdict.message, /exempts NOTHING/, 'the failure must say plainly that nothing was exempted, so nobody reads an unreadable provisioner as a blanket excuse');
+  }
+
+  // --- direction 5: NO carve-out handed in at all is a REFUSAL, never an
+  // inheritance. This is the direction that keeps the carve-out from leaking
+  // into callers that never asked for it: a defaulted withheld set would tie
+  // every fixture in this file to whatever compose.yaml declares that day, and
+  // an unrelated row changing status would turn an unrelated fixture red. ----
+  const noCarveOut = checkEveryPhotographReferenced(everySubjectReferenced, fixtureFiles, fixturePhotographs, examined);
+  assert.equal(
+    noCarveOut.ok,
+    false,
+    `CONTRACT: a caller that hands this check no withheld set gets a refusal, not the live provisioner's carve-out quietly substituted for the one it did not name. WORLD: all ${examined.length} examined subject(s) are referenced in this fixture, so nothing else here can fail, and the verdict was ok=${noCarveOut.ok}: ${noCarveOut.message}. FAILURE: a defaulted carve-out makes every verdict depend on an argument nobody at the call site can see, which is how a fixture proving extraction and dimensions comes to fail for a reason that has nothing to do with either.`,
+  );
+  assert.match(noCarveOut.message, /passed no withheld set at all/, 'the refusal must say plainly that no carve-out was handed in, so a reader can tell it apart from an unreadable one');
+  assert.match(noCarveOut.message, /Nothing is exempted and no coverage is reported/, 'and it must state that it exempted nothing, because the one thing a missing carve-out must never do is act as a blanket excuse');
+  assert.equal(
+    checkEveryPhotographReferenced(everySubjectReferenced, fixtureFiles, fixturePhotographs, examined, null).ok,
+    false,
+    'a null carve-out is refused on the same terms as a missing one: an explicitly absent set is still an absent set, and neither may be filled in for the caller',
+  );
+
+  // --- an EMPTY carve-out that parses is the original rod, exactly ---------
+  const nothingWithheld = withheldFrom([row('publish', sReferenced), row('publish', sOrphan), row('publish', sWithheldA), row('publish', sWithheldB)].join('; '), 'fixture-all-published.yaml');
+  assert.equal(nothingWithheld.ok, true, `CONTRACT: a provisioner that withholds nothing still parses. WORLD: ${nothingWithheld.reason || 'it parsed'} into ${nothingWithheld.rows.length} row(s). FAILURE: a legitimate future state, both frames approved and published, must not read as a broken provisioner.`);
+  assert.equal(nothingWithheld.subjects.size, 0, 'a provisioner declaring every row post_status=publish must derive an EMPTY withheld set, which is a carve-out of nothing and not a missing one');
+  const nothingExempt = checkEveryPhotographReferenced(refsFor([sReferenced]), fixtureFiles, fixturePhotographs, examined, nothingWithheld);
+  assert.equal(nothingExempt.ok, false, `CONTRACT: with nothing withheld, every vendored subject is required again and this is the original rod unchanged. WORLD: ${nothingExempt.message}. FAILURE: the carve-out must shrink the required set only by what the provisioner actually withholds, never by anything else.`);
+  assert.match(nothingExempt.message, /0 are withheld by the provisioner/, 'an empty carve-out must be reported as zero exemptions rather than left unmentioned');
+  assert.match(
+    nothingExempt.message,
+    new RegExp(`never referenced and withheld by nobody: ${sOrphan}, ${sWithheldA}, ${sWithheldB}`),
+    'once nobody withholds them, all three unreferenced subjects are orphans again and every one must be named',
+  );
+
+  // --- direction 6: the same derivation against the real artifact ----------
+  const real = withheldFromProvisioner();
+  assert.equal(real.ok, true, `CONTRACT: this repository's own provisioner parses into rows, since that is where the carve-out comes from in production. WORLD: ${real.reason || `it parsed into ${real.rows.length} row(s) declaring ${real.subjects.size} withheld subject(s)`}. FAILURE: a derivation that works only on fixtures proves nothing about the tree the rod actually runs against.`);
+  assert.deepEqual(
+    [...new Set(real.rows.map((r) => r.subject))].sort(),
+    subjects,
+    `CONTRACT: the real provisioner declares a status for every vendored subject and names no subject this repository does not ship. WORLD: read ${real.rows.length} row(s) out of ${path.relative(REPO_ROOT, COMPOSE_PATH)} covering ${new Set(real.rows.map((r) => r.subject)).size} subject(s), measured against the ${subjects.length} vendored subject(s) on disk. FAILURE: a subject no row declares is a frame whose publication status nobody stated, and the carve-out would silently treat it as required or as exempt by accident of parsing.`,
+  );
+  const realReferenced = new Set(
+    collectAll().refs
+      .filter((r) => r.resolution.kind === 'file' && r.resolution.isPhotograph)
+      .map((r) => subjectOf(path.basename(r.resolution.absPath))),
+  );
+  assert.deepEqual(
+    subjects.filter((s) => !realReferenced.has(s)),
+    [...real.subjects].sort(),
+    `CONTRACT: on this tree the vendored subjects no template names are EXACTLY the subjects the provisioner withholds. WORLD: ${subjects.length} vendored subject(s), ${subjects.filter((s) => !realReferenced.has(s)).length} named by no template, ${real.subjects.size} declared post_status=draft. FAILURE: a subject in the first set and not the second is an orphan the carve-out is being asked to hide; a subject in the second and not the first is a withheld frame a template is still serving. Both are failures, and this is the assertion that makes the exemption count on this tree legible rather than merely asserted.`,
+  );
+  // What the rod still REQUIRES on the real tree is not proved by reading a
+  // number back off the message the rod itself just printed. It is proved
+  // against a quantity this test computes for itself out of the artifact: the
+  // publish column of the provisioner, which the derivation never reads. The
+  // rod reaches its required set one way, as the vendored subjects on disk
+  // minus the draft rows; this assertion reaches it the other way.
+  const publishedByProvisioner = [...new Set(real.rows.filter((r) => r.status === 'publish').map((r) => r.subject))].sort();
+  assert.ok(
+    publishedByProvisioner.length > 0 && real.subjects.size < subjects.length,
+    `CONTRACT: the carve-out may never cover the whole vendored inventory, or this rod would be requiring nothing of the theme at all. WORLD: ${subjects.length} vendored subject(s) on disk, ${real.subjects.size} declared post_status=draft, ${publishedByProvisioner.length} declared post_status=publish. FAILURE: a carve-out the size of the inventory is a gate with an empty denominator, and it would read green over a theme that references no photograph whatsoever.`,
+  );
+
+  // Drive the rod RED against the real inventory and the real carve-out: with
+  // not one reference in the tree, every subject the provisioner publishes must
+  // come back named as an orphan, and no withheld one may appear among them.
+  const realStripped = checkEveryPhotographReferenced([], collectAll().files, photographs, subjects, real);
+  assert.equal(
+    realStripped.ok,
+    false,
+    `CONTRACT: against the real inventory and the real carve-out, a theme referencing NO photograph still fails. WORLD: ${realStripped.message}. FAILURE: if the carve-out had grown to cover the whole inventory, this would read green over a theme showing the builder no photograph at all.`,
+  );
+  const namedOrphans = /never referenced and withheld by nobody: (.+?) - a photograph that ships inside the theme package/.exec(realStripped.message);
+  assert.notEqual(
+    namedOrphans,
+    null,
+    `CONTRACT: the failure NAMES the subjects it still requires, it does not merely count them. WORLD: ${realStripped.message}. FAILURE: a bare count cannot be checked against the provisioner by anybody, and a reader cannot act on it.`,
+  );
+  assert.deepEqual(
+    namedOrphans[1].split(', ').sort(),
+    publishedByProvisioner,
+    `CONTRACT: the set this rod still requires is EXACTLY the set the provisioner declares post_status=publish, reached here down a different path than the rod takes. WORLD: with nothing referenced the rod named ${namedOrphans[1].split(', ').length} required subject(s), and the provisioner publishes ${publishedByProvisioner.length}: [${namedOrphans[1]}] against [${publishedByProvisioner.join(', ')}]. FAILURE: the two part company the moment the carve-out exempts a frame the provisioner never withheld, which is the exact way this rod would come to catch less than it was built to catch.`,
+  );
+
+  const realVerdict = checkEveryPhotographReferenced(collectAll().refs, collectAll().files, photographs, subjects, real);
+  assert.equal(
+    realVerdict.ok,
+    true,
+    `CONTRACT: on this tree, with the real carve-out, the same call driven red above passes when the real references are handed to it. WORLD: ${realVerdict.message}. FAILURE: a control rod that can only ever prove the red direction cannot tell a healthy tree from one it has stopped being able to measure.`,
+  );
+  assert.match(
+    realVerdict.message,
+    new RegExp(`(?<![0-9])${subjects.length - publishedByProvisioner.length} are withheld by the provisioner`),
+    `the exemption must be counted OUT LOUD on the real tree, and the count checked against a number this test derived without the rod: ${subjects.length} vendored subject(s) on disk less the ${publishedByProvisioner.length} the provisioner publishes leaves ${subjects.length - publishedByProvisioner.length} exempt, and a reader must never meet a coverage claim over a denominator that quietly shrank`,
+  );
+  assert.match(
+    realVerdict.message,
+    new RegExp(`(?<![0-9])${publishedByProvisioner.length} of ${publishedByProvisioner.length} required subject\\(s\\) are referenced`),
+    `the arithmetic must be legible on the real tree: ${subjects.length} vendored subject(s) less the ${real.subjects.size} the provisioner withholds leaves the ${publishedByProvisioner.length} it publishes, and every one of those must be REFERENCED rather than counted`,
+  );
 });
 
 // ===========================================================================
