@@ -243,6 +243,149 @@ function evaluateServedMark(html, businessWord) {
   return { ok: true, message: `examined ${headers.length} served <header> element(s) containing ${svgs.length} inline <svg> element(s), ${good.length} carry fill:currentColor and an accessible name (${good.map((n) => `"${n}"`).join(', ')})` };
 }
 
+// --- the lockup, as it must reach the reader -------------------------------
+//
+// THE GAP THIS SECTION CLOSES.
+//
+// On 2026-08-06 the operator ruled, in words: "There is no brand. This is a
+// proof of concept. So use the logo that I'm giving you. It's important."
+// The theme now draws the client's own horizontal LOCKUP - viewBox 0 0 236 48,
+// the nine studs of the old glyph, a GROVES wordmark and a RESIDENTIAL FRAMING
+// subline. The assertion above, "the served header carries the inline mark svg
+// with fill:currentColor and an accessible name naming the business", reads a
+// fill and an aria-label and NOTHING about the drawing, so the bare 48x48
+// glyph that shipped before the ruling passes it exactly as happily. A future
+// rung could restore the bare glyph and ship a full green over a discarded
+// instruction. The control rod at the bottom of this file proves the older
+// assertion passes that glyph and that the one below catches it.
+//
+// These three values cannot be read from the supplied file here: it lives in
+// the burn's recon spool and not in this repository, and this rod measures the
+// SERVED site rather than the tree anyway. They are carried as constants and
+// pinned against the supplied file by the assertion
+// "honesty: the live rod pins the SAME lockup this rod derives from the
+// supplied file" in tests/provisioning-and-identity.test.mjs, which reads this
+// file's source and fails if the two halves ever name different drawings.
+const LOCKUP_VIEWBOX = '0 0 236 48';
+const LOCKUP_WORDMARK_TEXT = 'GROVES';
+const LOCKUP_SUBLINE_TEXT = 'RESIDENTIAL FRAMING';
+
+// THE TRAP THIS BURN MEASURED, written down because it cost a rod. innerText
+// applies text-transform AND includes inline SVG <text>, so what the lockup
+// hands a text walker is "GROVES" and "RESIDENTIAL FRAMING" - uppercase, split
+// across two nodes. A case-sensitive search for "Groves Residential Framing"
+// over the masthead matches NOTHING. Everything below asserts what actually
+// renders, and the control rod pins that trap so nobody re-derives it.
+
+// The honest limit of these two assertions, carried in every message they
+// produce, pass or fail.
+const SERVED_MARKUP_CAVEAT = 'measured by reading the SERVED markup over HTTP, which is the medium this whole file works in: it can prove the drawing that reaches the reader states no colour of its own and resolves through the theme, and it CANNOT report a computed style - only the browser-driven rod tests-live/design-look.test.mjs, which runs Chrome over the same page, can say what colour a pixel finally came out';
+
+function footerRegions(html) {
+  return [...String(html || '').matchAll(/<footer\b[\s\S]*?<\/footer>/gi)].map((m) => m[0]);
+}
+function svgOpenTag(svg) {
+  const m = /<svg\b[^>]*>/i.exec(String(svg || ''));
+  return m ? m[0] : '';
+}
+function svgViewBoxOf(svg) {
+  const m = /\bviewBox\s*=\s*["']([^"']+)["']/i.exec(svgOpenTag(svg));
+  return m ? m[1].trim().replace(/\s+/g, ' ') : null;
+}
+// What the drawing RENDERS as text, which is the only thing a reader or a text
+// walker ever sees of the wordmark.
+function svgTextRunsIn(svg) {
+  return [...String(svg || '').matchAll(/<text\b[^>]*>([\s\S]*?)<\/text>/gi)].map((m) => m[1].replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim());
+}
+function literalHexesIn(text) {
+  return [...String(text || '').matchAll(/#[0-9a-fA-F]{3,8}\b/g)].map((m) => m[0]);
+}
+// core/site-title renders as an element carrying the wp-block-site-title
+// class, whatever heading level the bar asked for.
+function siteTitleBlocksIn(fragment) {
+  const out = [];
+  for (const m of String(fragment || '').matchAll(/<([a-z][a-z0-9]*)\b[^>]*\bclass\s*=\s*["'][^"']*\bwp-block-site-title\b[^"']*["'][^>]*>([\s\S]*?)<\/\1>/gi)) {
+    out.push({ tag: m[1].toLowerCase(), text: m[2].replace(/<[^>]*>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/\s+/g, ' ').trim() });
+  }
+  return out;
+}
+
+// Every message below states the contract, the world it measured and the
+// failure, never a bare label.
+function servedRuling(contract, world, failure) {
+  return `CONTRACT: ${contract} -> WORLD: ${world} -> FAILURE: ${failure} (${SERVED_MARKUP_CAVEAT})`;
+}
+function servedSatisfied(contract, world) {
+  return `CONTRACT: ${contract} -> WORLD: ${world} -> FAILURE: none, the contract is satisfied (${SERVED_MARKUP_CAVEAT})`;
+}
+
+const SERVED_LOCKUP_CONTRACT = `the masthead the reader is served carries the client's own LOCKUP: a drawing whose viewBox is "${LOCKUP_VIEWBOX}", which renders the wordmark "${LOCKUP_WORDMARK_TEXT}" and the subline "${LOCKUP_SUBLINE_TEXT}", and which paints in currentColor with no literal colour of its own so it takes the header's ink and the colophon's softer ink from the theme rather than from itself`;
+
+// Nothing here selects the drawings by the property being guarded: EVERY svg
+// in every served header region is examined and reported with what it lacked,
+// and the verdict is how many of them are the lockup. Selecting by viewBox and
+// then checking the viewBox would be a gate reading the value it guards.
+function evaluateServedLockup(html) {
+  const bytes = String(html || '').length;
+  const headers = headerRegions(html);
+  if (headers.length === 0) {
+    return { ok: false, message: servedRuling(SERVED_LOCKUP_CONTRACT, `examined the served homepage (${bytes} bytes) and found 0 <header> element(s)`, 'there is no masthead region to look in, so nothing was measured and a measurement of nothing is not a pass') };
+  }
+  const svgs = headers.flatMap(svgElements);
+  if (svgs.length === 0) {
+    return { ok: false, message: servedRuling(SERVED_LOCKUP_CONTRACT, `examined ${headers.length} served <header> element(s) in ${bytes} bytes and found 0 inline <svg> element(s)`, 'the served masthead carries no drawing at all') };
+  }
+  const good = [];
+  const problems = [];
+  for (const svg of svgs) {
+    const viewBox = svgViewBoxOf(svg);
+    const runs = svgTextRunsIn(svg);
+    const hexes = literalHexesIn(svg);
+    const issues = [];
+    if (viewBox !== LOCKUP_VIEWBOX) issues.push(`states viewBox "${viewBox === null ? 'none at all' : viewBox}" where the lockup states "${LOCKUP_VIEWBOX}"`);
+    for (const wanted of [LOCKUP_WORDMARK_TEXT, LOCKUP_SUBLINE_TEXT]) {
+      if (!runs.includes(wanted)) issues.push(`renders no "${wanted}" type run (it renders ${runs.length}: ${runs.length === 0 ? 'none' : runs.map((t) => `"${t}"`).join(', ')})`);
+    }
+    if (!svgUsesCurrentColorFill(svgOpenTag(svg))) issues.push('does not paint in currentColor, so its colour does not come from the bar it sits in');
+    if (hexes.length > 0) issues.push(`paints in ${hexes.length} literal hex colour(s) (${hexes.join(', ')}) that no palette change can reach`);
+    if (issues.length === 0) good.push(`viewBox "${viewBox}" rendering ${runs.map((t) => `"${t}"`).join(' and ')}`);
+    else problems.push(`one <svg> ${issues.join(', and ')}`);
+  }
+  const world = `examined ${headers.length} served <header> element(s) in ${bytes} bytes containing ${svgs.length} inline <svg> element(s), of which ${good.length} are the lockup`;
+  if (good.length === 0) {
+    return { ok: false, message: servedRuling(SERVED_LOCKUP_CONTRACT, world, `${problems.join(' | ')} - a drawing with the studs but no wordmark is the bare 48x48 glyph from BEFORE the ruling of 2026-08-06, and the assertion "served site: the served header carries the inline mark svg with fill:currentColor and an accessible name naming the business" passes it, so a revert to it would ship under a full green`) };
+  }
+  return { ok: true, message: servedSatisfied(SERVED_LOCKUP_CONTRACT, `${world}: ${good.join('; ')}`) };
+}
+
+const SITE_TITLE_PLACEMENT_CONTRACT = `the company name is drawn once and typed once, in two different bars. The masthead carries the lockup, and a lockup already CONTAINS the wordmark, so the masthead renders no core/site-title beside it - that duplicate is what the ruling removed. The colophon KEEPS its site-title, and that is the only place on the page where "${CLIENT_NAME}" renders in real case, because the lockup's own type runs are uppercase; so the footer's site-title is required here rather than merely tolerated, and a change that stripped both would be caught by this same assertion`;
+
+function evaluateSiteTitlePlacement(html, clientName) {
+  const bytes = String(html || '').length;
+  const headers = headerRegions(html);
+  const footers = footerRegions(html);
+  if (headers.length === 0 || footers.length === 0) {
+    return { ok: false, message: servedRuling(SITE_TITLE_PLACEMENT_CONTRACT, `examined the served homepage (${bytes} bytes) and found ${headers.length} <header> element(s) and ${footers.length} <footer> element(s)`, 'both bars have to be there before where the name is typed can be measured at all, and a missing region would let this read as clean by examining nothing') };
+  }
+  const inHeader = headers.flatMap(siteTitleBlocksIn);
+  const inFooter = footers.flatMap(siteTitleBlocksIn);
+  const naming = inFooter.filter((b) => b.text.includes(clientName));
+  const world = `examined ${headers.length} served <header> element(s) carrying ${inHeader.length} core/site-title block(s) and ${footers.length} served <footer> element(s) carrying ${inFooter.length}, of which ${naming.length} render "${clientName}" in real case`;
+  const problems = [];
+  if (inHeader.length > 0) {
+    problems.push(`the masthead renders ${inHeader.length} core/site-title block(s) beside a lockup that already draws the wordmark (${inHeader.map((b) => `<${b.tag}> "${b.text}"`).join(', ')}), which is the name said twice in one bar and is exactly the duplicate the ruling of 2026-08-06 removed`);
+  }
+  if (inFooter.length === 0) {
+    problems.push('the colophon renders no core/site-title at all, so the business name has stopped appearing anywhere on the page as real-case text: the lockup renders "GROVES" and "RESIDENTIAL FRAMING", uppercase, and a reader or a search result looking for the name in words finds nothing');
+  } else if (naming.length === 0) {
+    problems.push(`the colophon's ${inFooter.length} site-title block(s) render ${inFooter.map((b) => `"${b.text}"`).join(', ')}, none of which carries "${clientName}"`);
+  }
+  if (problems.length > 0) {
+    return { ok: false, message: servedRuling(SITE_TITLE_PLACEMENT_CONTRACT, world, problems.join('; ')) };
+  }
+  return { ok: true, message: servedSatisfied(SITE_TITLE_PLACEMENT_CONTRACT, world) };
+}
+
 // --- navigation entries: the shape a second boot exposes -------------------
 
 // One entry per anchor inside a markup fragment, reduced to the only two
@@ -376,6 +519,135 @@ test('served site: the served header carries the inline mark svg with fill:curre
   const home = await fetchOrFail('/');
   const verdict = evaluateServedMark(home.body, 'Groves');
   assert.ok(verdict.ok, verdict.message);
+});
+
+test('served site: the served masthead carries the clients own LOCKUP and not the bare glyph that shipped before the operator ruled - the wordmark and the subline both render, and the drawing takes the headers ink instead of stating a colour of its own', async () => {
+  const home = await fetchOrFail('/');
+  const verdict = evaluateServedLockup(home.body);
+  assert.ok(verdict.ok, `${verdict.message} (measured over HTTP against ${BASE_URL}, homepage ${home.bytes} bytes)`);
+});
+
+test('served site: the masthead does not ALSO type the company name beside the lockup, and the colophon still does, because the footer site title is the only place the name renders in real case', async () => {
+  const home = await fetchOrFail('/');
+  const verdict = evaluateSiteTitlePlacement(home.body, CLIENT_NAME);
+  assert.ok(verdict.ok, `${verdict.message} (measured over HTTP against ${BASE_URL}, homepage ${home.bytes} bytes)`);
+});
+
+test('control rod: the lockup assertions CATCH the bare 48x48 glyph that the older served-mark assertion passes, pass the lockup, catch a hardcoded fill and a hardcoded subline, catch a masthead that types the name beside the drawing, catch a colophon that lost its site title, and fail rather than pass quietly on a page with no bars, no drawing or nothing comparable in it', () => {
+  // Fixtures shaped like the served document. The studs are abbreviated on
+  // purpose: nothing in this file measures stud geometry - that is pinned
+  // against the supplied file by tests/provisioning-and-identity.test.mjs -
+  // and what tells the two drawings apart HERE is the box and the type.
+  const STUDS = '<rect x="0" y="13" width="48" height="4.5"></rect><rect x="0" y="41" width="48" height="5"></rect>';
+  const lockupSvg = (opts) => {
+    const o = opts || {};
+    const rootFill = o.rootFill === undefined ? 'style="display:block;fill:currentColor"' : o.rootFill;
+    const sublineFill = o.sublineFill === undefined ? 'fill:var(--wp--custom--mark--subline)' : o.sublineFill;
+    return `<svg viewBox="${o.viewBox === undefined ? LOCKUP_VIEWBOX : o.viewBox}" role="img" aria-label="${CLIENT_NAME}" ${rootFill}><g>${STUDS}</g><text x="64" y="30" style="font-family:var(--wp--preset--font-family--display);fill:currentColor">${LOCKUP_WORDMARK_TEXT}</text><text x="64.5" y="43" style="font-family:var(--wp--preset--font-family--mono);${sublineFill}">${LOCKUP_SUBLINE_TEXT}</text></svg>`;
+  };
+  // The drawing that shipped BEFORE the ruling: same studs, square box, no type.
+  const bareGlyphSvg = `<svg viewBox="0 0 48 48" role="img" aria-label="${CLIENT_NAME}" style="display:block;fill:currentColor"><g>${STUDS}</g></svg>`;
+  // WordPress's own responsive navigation button ships an svg into the same
+  // header. It is in every fixture below on purpose: a rod that fell over
+  // because a second, unrelated drawing sits beside the lockup would be
+  // measuring the theme's neighbours rather than the lockup.
+  const NAV_ICON = '<svg class="wp-block-navigation__responsive-container-open" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 8h16V6.5H4V8zm0 9.5h16V16H4v1.5z"></path></svg>';
+  const siteTitle = (level) => `<h${level} class="wp-block-site-title"><a href="http://localhost:8080/" rel="home">${CLIENT_NAME}</a></h${level}>`;
+  const page = (headerInner, footerInner) => `<html><body><div class="site-header-outer"><header class="wp-block-group site-header">${headerInner}<nav class="wp-block-navigation">${NAV_ICON}</nav></header></div><main>a page</main><footer class="wp-block-group site-footer">${footerInner}</footer></body></html>`;
+  const markedUpLockup = `<span class="groves-mark"><a href="http://localhost:8080/" rel="home">${lockupSvg()}</a></span>`;
+  const markedUpBare = `<span class="groves-mark"><a href="http://localhost:8080/" rel="home">${bareGlyphSvg}</a></span>`;
+
+  // ---- 1. the served lockup passes ---------------------------------------
+  const shipped = page(markedUpLockup, `${markedUpLockup}${siteTitle(2)}`);
+  const shippedVerdict = evaluateServedLockup(shipped);
+  assert.equal(shippedVerdict.ok, true, `sanity: a masthead serving the lockup must pass, got: ${shippedVerdict.message}`);
+  assert.match(shippedVerdict.message, /CONTRACT: .* -> WORLD: .* -> FAILURE: /, 'a passing message must still state contract, world and failure, so a reader is never handed a bare label');
+  assert.match(shippedVerdict.message, /containing 2 inline <svg> element\(s\), of which 1 are the lockup/, 'the passing message must report its own denominator: every drawing in the masthead is examined, including the navigation button, and the verdict is how many of them are the lockup');
+  assert.ok(shippedVerdict.message.includes(SERVED_MARKUP_CAVEAT), 'the served-markup limit must travel on a passing message too, because a green here says nothing about a computed style');
+
+  // ---- 2. THE GAP: the older assertion passes the bare glyph ---------------
+  const reverted = page(markedUpBare, `${markedUpBare}${siteTitle(2)}`);
+  assert.equal(
+    evaluateServedMark(reverted, 'Groves').ok,
+    true,
+    'THE GAP: the bare 48x48 glyph carries fill:currentColor and an accessible name naming the business, so the assertion that already existed reads the reverted masthead as clean - which is why a rung could discard the ruling and still ship green',
+  );
+  const revertedVerdict = evaluateServedLockup(reverted);
+  assert.equal(revertedVerdict.ok, false, 'THE WHOLE POINT: the bare glyph must be CAUGHT on the served page, because the assertion beside it passes the same document');
+  assert.match(revertedVerdict.message, /states viewBox "0 0 48 48" where the lockup states "0 0 236 48"/, 'the failure must name both boxes so a reader can see which drawing is being served');
+  assert.match(revertedVerdict.message, /renders no "GROVES" type run \(it renders 0: none\)/, 'the failure must report what the drawing actually renders, with its own denominator');
+  assert.match(revertedVerdict.message, /renders no "RESIDENTIAL FRAMING" type run/, 'the failure must name the missing subline too, not stop at the wordmark');
+  assert.match(revertedVerdict.message, /of which 0 are the lockup/, 'the failure must report how many drawings it examined and how many were the lockup');
+
+  // ---- 3. THE TRAP, pinned so nobody re-derives it -------------------------
+  // innerText applies text-transform AND includes inline SVG <text>. What the
+  // lockup hands a text walker is two uppercase nodes, so a case-sensitive
+  // search for the company name over the masthead matches nothing.
+  const renderedRuns = svgTextRunsIn(lockupSvg());
+  assert.deepEqual(renderedRuns, [LOCKUP_WORDMARK_TEXT, LOCKUP_SUBLINE_TEXT], `the lockup renders ${JSON.stringify(renderedRuns)} - these two uppercase runs are what a reader and a text walker see`);
+  assert.equal(
+    renderedRuns.some((t) => t.includes(CLIENT_NAME)),
+    false,
+    `a case-sensitive search for "${CLIENT_NAME}" over what the lockup RENDERS matches nothing: the runs are uppercase and split across two nodes, so an assertion written that way would be permanently red on a correct lockup or, worse, quietly satisfied by the aria-label instead of the drawing`,
+  );
+  const footerTitleText = siteTitleBlocksIn(`<footer>${siteTitle(2)}</footer>`).map((b) => b.text);
+  assert.deepEqual(footerTitleText, [CLIENT_NAME], `the colophon's site-title is the one place "${CLIENT_NAME}" renders in real case, and that is why the assertion above requires it rather than merely allowing it`);
+
+  // ---- 4. the hardcoded colours -------------------------------------------
+  const rootHex = page(`<span class="groves-mark">${lockupSvg({ rootFill: 'fill="#F4EFE6"' })}</span>`, siteTitle(2));
+  const rootHexVerdict = evaluateServedLockup(rootHex);
+  assert.equal(rootHexVerdict.ok, false, 'a served lockup painted in a literal must be caught: #F4EFE6 IS the palette ink today and would stop tracking it the day the palette moves');
+  assert.match(rootHexVerdict.message, /paints in 1 literal hex colour\(s\) \(#F4EFE6\)/, 'the failure must count the literals and quote them');
+  assert.match(rootHexVerdict.message, /does not paint in currentColor/, 'the failure must also name the missing currentColor, because the count alone does not say the drawing stopped following the bar it sits in');
+
+  const sublineHex = page(`<span class="groves-mark">${lockupSvg({ sublineFill: 'fill:#8F8578' })}</span>`, siteTitle(2));
+  assert.equal(
+    evaluateServedMark(sublineHex, 'Groves').ok,
+    true,
+    'THE GAP again: a served lockup whose SUBLINE is a literal still carries fill:currentColor on the root and an accessible name, so the older assertion passes it - a literal below the root is invisible to it',
+  );
+  const sublineVerdict = evaluateServedLockup(sublineHex);
+  assert.equal(sublineVerdict.ok, false, 'a literal subline colour must be caught on the served page too');
+  assert.match(sublineVerdict.message, /#8F8578/, 'the failure must quote the literal it found');
+
+  // ---- 5. where the name is typed, caught in BOTH directions ---------------
+  const clean = evaluateSiteTitlePlacement(page(markedUpLockup, `${markedUpLockup}${siteTitle(2)}`), CLIENT_NAME);
+  assert.equal(clean.ok, true, `sanity: a masthead with no site-title and a colophon with one must pass, got: ${clean.message}`);
+  assert.match(clean.message, /carrying 0 core\/site-title block\(s\) and 1 served <footer> element\(s\) carrying 1, of which 1 render/, 'the passing message must report both denominators, so a reader can see the footer was actually looked at');
+
+  const typedTwice = evaluateSiteTitlePlacement(page(`${markedUpLockup}${siteTitle(1)}`, `${markedUpLockup}${siteTitle(2)}`), CLIENT_NAME);
+  assert.equal(typedTwice.ok, false, 'a masthead that draws the wordmark and then types it again is the duplicate the ruling removed, and must be caught');
+  assert.match(typedTwice.message, /the masthead renders 1 core\/site-title block\(s\)/, 'the failure must report how many it found in the masthead');
+  assert.match(typedTwice.message, /<h1> "Groves Residential Framing"/, 'the failure must quote what the masthead typed, at the level it typed it');
+
+  // The other direction, and it is the one the assertion is most likely to be
+  // "fixed" into: a change that removed the colophon's site-title as well
+  // would satisfy any rod written as "the header has no site-title".
+  const colophonStripped = evaluateSiteTitlePlacement(page(markedUpLockup, markedUpLockup), CLIENT_NAME);
+  assert.equal(colophonStripped.ok, false, 'a colophon with no site-title must be caught: the footer title is the ONLY place the name renders in real case, and a rod that only forbade the header would have passed this');
+  assert.match(colophonStripped.message, /the colophon renders no core\/site-title at all/, 'the failure must say the footer lost it, not merely that something was wrong');
+  assert.match(colophonStripped.message, /uppercase/, 'the failure must explain why that matters: the lockup renders uppercase, so the name stops appearing in words anywhere on the page');
+
+  const wrongFooterName = evaluateSiteTitlePlacement(page(markedUpLockup, '<h2 class="wp-block-site-title"><a href="/" rel="home">Groves</a></h2>'), CLIENT_NAME);
+  assert.equal(wrongFooterName.ok, false, 'a colophon typing a one word stand-in instead of the full name must be caught: the block being present is not the thing being guarded');
+  assert.match(wrongFooterName.message, /none of which carries "Groves Residential Framing"/, 'the failure must quote what the footer actually renders');
+
+  // ---- 6. nothing measured must never read as a pass ----------------------
+  const noHeader = evaluateServedLockup('<html><body><main>no bars here</main></body></html>');
+  assert.equal(noHeader.ok, false, 'a page with no masthead region gives nothing to examine and must fail');
+  assert.match(noHeader.message, /found 0 <header> element\(s\)/, 'the no-masthead failure must report its own denominator');
+
+  const noDrawing = evaluateServedLockup('<html><body><header class="site-header"><p>no drawing</p></header></body></html>');
+  assert.equal(noDrawing.ok, false, 'a masthead carrying no drawing at all must fail');
+  assert.match(noDrawing.message, /found 0 inline <svg> element\(s\)/, 'the no-drawing failure must report its own denominator');
+
+  const noFooter = evaluateSiteTitlePlacement('<html><body><header class="site-header">a bar</header></body></html>', CLIENT_NAME);
+  assert.equal(noFooter.ok, false, 'a page with no colophon cannot be judged on where the name is typed, and must fail rather than pass on an examination of one bar');
+  assert.match(noFooter.message, /found 1 <header> element\(s\) and 0 <footer> element\(s\)/, 'the missing-region failure must report both denominators');
+
+  const emptyDocument = evaluateSiteTitlePlacement('', CLIENT_NAME);
+  assert.equal(emptyDocument.ok, false, 'an empty document must fail, not pass quietly on zero bytes');
+  assert.match(emptyDocument.message, /\(0 bytes\)/, 'the empty-document failure must report the bytes it examined');
 });
 
 test('control rod: distinctFromControl and pairwiseDistinct catch todays real all-identical shape, pass a genuinely routed fixture, catch a non-200, refuse an empty control, and fail rather than pass when fewer than two routes are compared', () => {

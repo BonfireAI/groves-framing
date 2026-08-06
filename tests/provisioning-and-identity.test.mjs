@@ -1089,6 +1089,448 @@ test('control rod: the corrected mark checks pass the real one-source-two-refere
   assert.match(zeroArtwork.message, /scanned 0 file\(s\)/, 'the zero-scanned failure must report its own denominator');
 });
 
+// ===========================================================================
+// THE LOCKUP ROD: an operator ruling, pinned so a green cannot discard it
+// ===========================================================================
+//
+// THE GAP THIS CLOSES, stated before anything is asserted.
+//
+// On 2026-08-06 the operator ruled, in words:
+//
+//   "There is no brand. This is a proof of concept. So use the logo that I'm
+//    giving you. It's important."
+//
+// The theme now draws the client's own HORIZONTAL LOCKUP: viewBox 0 0 236 48,
+// the nine stud rects of the old glyph, a GROVES wordmark and a RESIDENTIAL
+// FRAMING subline beside them.
+//
+// Two rods above already guard the mark, and NEITHER can tell that drawing
+// from the bare 48x48 glyph that shipped before the ruling:
+//   - "both bars pull the mark in by reference" reads pattern slugs and never
+//     the drawing.
+//   - the live rod's "the served header carries the inline mark svg with
+//     fill:currentColor and an accessible name naming the business" reads a
+//     fill and an aria-label, and the bare glyph carried both.
+// A future rung could restore the bare glyph, satisfy every one of them, and
+// quietly discard an explicit instruction from the person paying for the work.
+// The control rod at the bottom of this section PROVES that: it drives the old
+// helpers over the bare glyph and they all read clean, then drives these three
+// over the same drawing and they all fire.
+//
+// These rods do not weaken anything above them. Nothing above was edited.
+
+const OPERATOR_RULING = "There is no brand. This is a proof of concept. So use the logo that I'm giving you. It's important.";
+
+// The supplied file is NOT in this repository - it sits in the burn's recon
+// spool - so it cannot be read at run time. It is pasted here verbatim,
+// entities and all, as the fixture of record, and every expected number below
+// is PARSED out of this text rather than retyped at each assertion. A fixture
+// guard immediately after it proves the paste is intact, because a mangled
+// paste would make all three rods vacuous rather than red.
+const SUPPLIED_LOCKUP_REL = '.spool/groves-framing/2026-08-06-lookpass/00-recon/brand-system/logo/groves-lockup-horizontal.svg';
+const SUPPLIED_LOCKUP_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 236 48" role="img" aria-label="Groves Residential Framing" fill="#F4EFE6">
+  <defs>
+
+  </defs>
+  <g>
+    <rect x="3" y="6" width="4.5" height="35"></rect>
+    <rect x="10.5" y="2" width="4.5" height="39"></rect>
+    <rect x="18" y="10" width="4.5" height="31"></rect>
+    <rect x="25.5" y="4" width="4.5" height="37"></rect>
+    <rect x="33" y="12" width="4.5" height="29"></rect>
+    <rect x="40.5" y="8" width="4.5" height="33"></rect>
+    <rect x="0" y="13" width="48" height="4.5"></rect>
+    <rect x="3" y="27.5" width="42" height="3.5"></rect>
+    <rect x="0" y="41" width="48" height="5"></rect>
+  </g>
+  <text x="64" y="30" font-family="Oswald, &#39;Archivo Narrow&#39;, Impact, sans-serif" font-weight="600" font-size="26" letter-spacing="1.5">GROVES</text>
+  <text x="64.5" y="43" font-family="&#39;IBM Plex Mono&#39;, Menlo, monospace" font-size="8" letter-spacing="2.1" fill="#8F8578">RESIDENTIAL FRAMING</text>
+</svg>`;
+
+// Every message these rods produce, pass or fail, states the contract, the
+// world it measured, and the failure - never a bare label. A reader who sees
+// only the message must be able to tell what was promised, what is actually
+// there, and why the difference matters.
+function lockupRuling(contract, world, failure) {
+  return withCaveat(`CONTRACT: ${contract} -> WORLD: ${world} -> FAILURE: ${failure}`);
+}
+function lockupSatisfied(contract, world) {
+  return withCaveat(`CONTRACT: ${contract} -> WORLD: ${world} -> FAILURE: none, the contract is satisfied`);
+}
+
+// --- drawing readers -------------------------------------------------------
+
+function svgOpenTag(svg) {
+  const m = /<svg\b[^>]*>/i.exec(String(svg || ''));
+  return m ? m[0] : '';
+}
+function svgViewBoxOf(svg) {
+  const m = /\bviewBox\s*=\s*["']([^"']+)["']/i.exec(svgOpenTag(svg));
+  return m ? m[1].trim().replace(/\s+/g, ' ') : null;
+}
+// The whole tag, closing element included when one is written, so a tag can be
+// re-emitted into a fixture instead of the geometry being retyped there.
+function rectTagsIn(svg) {
+  return [...String(svg || '').matchAll(/<rect\b[^>]*?\/?>(?:\s*<\/rect>)?/gi)].map((m) => m[0]);
+}
+function rectGeometryOf(tag) {
+  const attr = (name) => {
+    const m = new RegExp(`\\b${name}\\s*=\\s*["']([^"']*)["']`, 'i').exec(String(tag || ''));
+    return m ? m[1].trim() : null;
+  };
+  return { x: attr('x'), y: attr('y'), width: attr('width'), height: attr('height') };
+}
+// Numeric, so "4.5" and "04.50" are one stud and not two, and an absent
+// dimension is reported as absent rather than silently read as zero.
+function rectKeyOf(r) {
+  const num = (v) => (v === null || v === '' || Number.isNaN(Number(v)) ? `absent(${v === null ? 'no attribute' : v})` : String(Number(v)));
+  return `x=${num(r.x)},y=${num(r.y)},w=${num(r.width)},h=${num(r.height)}`;
+}
+function textRunsIn(svg) {
+  return [...String(svg || '').matchAll(/<text\b([^>]*)>([\s\S]*?)<\/text>/gi)].map((m) => ({
+    attrs: m[1],
+    text: m[2].replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(),
+  }));
+}
+function literalHexesIn(text) {
+  return [...String(text || '').matchAll(/#[0-9a-fA-F]{3,8}\b/g)].map((m) => m[0]);
+}
+
+// One reader every rod below is driven from, so all three report the same
+// denominators over the same parse and cannot disagree about what they read.
+function describeDrawing(markup) {
+  const text = markup === null || markup === undefined ? null : String(markup);
+  const svgs = text === null ? [] : svgElements(text);
+  const svg = svgs.length === 1 ? svgs[0] : null;
+  const tags = svg === null ? [] : rectTagsIn(svg);
+  const rects = tags.map(rectGeometryOf);
+  return {
+    readable: text !== null,
+    bytes: text === null ? 0 : text.length,
+    svgCount: svgs.length,
+    svg,
+    openTag: svg === null ? '' : svgOpenTag(svg),
+    viewBox: svg === null ? null : svgViewBoxOf(svg),
+    rectTags: tags,
+    rects,
+    rectKeys: rects.map(rectKeyOf),
+    runs: svg === null ? [] : textRunsIn(svg),
+    hexes: svg === null ? [] : literalHexesIn(svg),
+  };
+}
+
+const SUPPLIED_LOCKUP = describeDrawing(SUPPLIED_LOCKUP_SVG);
+
+test('fixture: the supplied lockup pasted into this rod parses to the drawing the operator actually handed over, because every expected number below is derived from it and a mangled paste would make all three lockup rods vacuous rather than red', () => {
+  assert.equal(SUPPLIED_LOCKUP.svgCount, 1, `the pasted copy of ${SUPPLIED_LOCKUP_REL} must contain exactly 1 <svg>, found ${SUPPLIED_LOCKUP.svgCount} in ${SUPPLIED_LOCKUP.bytes} byte(s) - with none, or with two, every expected value taken from it below is undefined`);
+  // These three literals are the ONLY retyped numbers in this section, and
+  // they are here on purpose: this is the guard that proves the paste is the
+  // supplied file. Everything else reads through SUPPLIED_LOCKUP.
+  assert.equal(SUPPLIED_LOCKUP.viewBox, '0 0 236 48', `the supplied lockup's viewBox parsed as "${SUPPLIED_LOCKUP.viewBox}" - the horizontal lockup is 236 by 48, and a different box here means the paste is not the file it claims to be`);
+  assert.equal(SUPPLIED_LOCKUP.rects.length, 9, `the supplied lockup's mark glyph parsed as ${SUPPLIED_LOCKUP.rects.length} rect(s), not the 9 studs the drawing is built from`);
+  assert.deepEqual(SUPPLIED_LOCKUP.runs.map((r) => r.text), ['GROVES', 'RESIDENTIAL FRAMING'], `the supplied lockup's type runs parsed as ${JSON.stringify(SUPPLIED_LOCKUP.runs.map((r) => r.text))} - the wordmark and the subline are what make this a lockup rather than a mark, and they are the two runs the rods below look for`);
+  assert.equal(new Set(SUPPLIED_LOCKUP.rectKeys).size, 9, `the 9 supplied studs must be 9 DISTINCT geometries, found ${new Set(SUPPLIED_LOCKUP.rectKeys).size} - an order-insensitive set comparison over a set with repeats in it cannot report a missing stud honestly`);
+  assert.ok(
+    SUPPLIED_LOCKUP.hexes.length > 0,
+    `the supplied file paints in ${SUPPLIED_LOCKUP.hexes.length} literal hex colour(s) and must, because the tokenisation rod below exists to catch a copy that kept them - if this is 0 the regression it guards never happened and that rod is guarding nothing`,
+  );
+});
+
+// --- limb four: the drawing IS the lockup, not the bare glyph ---------------
+
+const LOCKUP_DRAWN_CONTRACT = `the mark the theme draws is the client's own horizontal LOCKUP, supplied at ${SUPPLIED_LOCKUP_REL}: the operator ruled on 2026-08-06 "${OPERATOR_RULING}", so the drawing states that file's viewBox and renders BOTH of its type runs. The bare 48 by 48 glyph that shipped before the ruling satisfies every older mark rod in this repository, so nothing but this comparison can tell a revert from a compliance`;
+
+function evaluateLockupDrawn(markup, where, supplied) {
+  const d = describeDrawing(markup);
+  if (!d.readable) {
+    return { ok: false, message: lockupRuling(LOCKUP_DRAWN_CONTRACT, `${where} could not be read at all: 0 bytes examined`, 'nothing was measured, and a measurement of nothing is not a pass') };
+  }
+  const opened = `read ${where} (${d.bytes} byte(s)) carrying ${d.svgCount} inline <svg> element(s)`;
+  if (d.svgCount !== 1) {
+    return { ok: false, message: lockupRuling(LOCKUP_DRAWN_CONTRACT, opened, `exactly 1 drawing is needed before "the mark" names anything at all, and ${d.svgCount} were found, so a comparison against the supplied lockup would be measuring an arbitrary one of them`) };
+  }
+  const drawn = d.runs.map((r) => r.text);
+  const world = `${opened}, whose viewBox is "${d.viewBox === null ? 'absent' : d.viewBox}" and which renders ${d.runs.length} <text> run(s): ${drawn.length === 0 ? 'none at all' : drawn.map((t) => `"${t}"`).join(', ')}`;
+  const wanted = supplied.runs.map((r) => r.text);
+  const missing = wanted.filter((w) => !drawn.includes(w));
+  const problems = [];
+  if (d.viewBox !== supplied.viewBox) {
+    problems.push(`its viewBox is "${d.viewBox === null ? 'absent' : d.viewBox}" where the supplied lockup states "${supplied.viewBox}"`);
+  }
+  if (missing.length > 0) {
+    problems.push(`${wanted.length - missing.length} of ${wanted.length} supplied type run(s) are drawn, and ${missing.length} are missing: ${missing.map((t) => `"${t}"`).join(', ')}`);
+  }
+  if (problems.length > 0) {
+    return { ok: false, message: lockupRuling(LOCKUP_DRAWN_CONTRACT, world, `${problems.join('; ')} - a drawing with the studs but no wordmark is the bare glyph from BEFORE the ruling, and shipping it discards an instruction the operator marked important`) };
+  }
+  return { ok: true, message: lockupSatisfied(LOCKUP_DRAWN_CONTRACT, `${world}, which is the supplied viewBox and all ${wanted.length} of the supplied type run(s)`) };
+}
+
+// --- limb five: the lockup CONTAINS the mark, it does not replace it --------
+
+const LOCKUP_STUDS_CONTRACT = `the lockup contains the mark glyph rather than replacing it: all ${SUPPLIED_LOCKUP.rects.length} stud rects of the supplied drawing are present and unchanged on x, y, width and height, compared as a set so re-ordering the tags is not a difference and a moved, dropped or invented stud is`;
+
+function evaluateStudsUnchanged(markup, where, supplied) {
+  const d = describeDrawing(markup);
+  if (!d.readable) {
+    return { ok: false, message: lockupRuling(LOCKUP_STUDS_CONTRACT, `${where} could not be read at all: 0 bytes examined`, 'nothing was measured, and a measurement of nothing is not a pass') };
+  }
+  const opened = `read ${where} (${d.bytes} byte(s)) carrying ${d.svgCount} inline <svg> element(s)`;
+  if (d.svgCount !== 1) {
+    return { ok: false, message: lockupRuling(LOCKUP_STUDS_CONTRACT, opened, `exactly 1 drawing is needed before its studs can be counted, and ${d.svgCount} were found`) };
+  }
+  const wanted = supplied.rectKeys.slice().sort();
+  const found = d.rectKeys.slice().sort();
+  const missing = wanted.filter((k) => !found.includes(k));
+  const extra = found.filter((k) => !wanted.includes(k));
+  const world = `${opened} and ${found.length} <rect> element(s), against the ${wanted.length} stud(s) of the supplied lockup`;
+  if (missing.length > 0 || extra.length > 0 || found.length !== wanted.length) {
+    return {
+      ok: false,
+      message: lockupRuling(
+        LOCKUP_STUDS_CONTRACT,
+        world,
+        `${wanted.length - missing.length} of ${wanted.length} supplied stud(s) are present; ${missing.length} missing: ${missing.length === 0 ? 'none' : missing.join(' | ')}; ${extra.length} not in the supplied drawing: ${extra.length === 0 ? 'none' : extra.join(' | ')} - the wordmark beside the studs is only half the ruling, and a lockup that redrew the glyph on the way to obeying it has replaced the mark rather than set it in type`,
+      ),
+    };
+  }
+  return { ok: true, message: lockupSatisfied(LOCKUP_STUDS_CONTRACT, `${world}, every one of which matches on x, y, width and height with no stud left over in either direction`) };
+}
+
+// --- limb six: no literal colour survives in the lockup markup -------------
+
+const LOCKUP_PRESET_FACE = /font-family\s*:\s*var\(\s*--wp--preset--font-family--[a-z0-9-]+\s*\)/i;
+const LOCKUP_CUSTOM_FILL = /fill\s*:\s*var\(\s*--wp--custom--[a-z0-9-]+(?:--[a-z0-9-]+)*\s*\)/i;
+
+const LOCKUP_TOKEN_CONTRACT = 'the lockup carries no literal colour and no literal face of its own. Theme law 1 puts every new literal in theme.json, so the drawing paints in currentColor, every type run resolves its face through a preset font-family custom property, and the subline colour - the one value the palette does not carry - resolves through a settings.custom property. The supplied file painted the group #F4EFE6, which IS the palette ink and became currentColor, and the subline #8F8578, which became a settings.custom token; a copy that kept either hex is the exact regression this implementation had to avoid, and the older mark rods cannot see it because they read only the root fill';
+
+function evaluateLockupTokenised(markup, where) {
+  const d = describeDrawing(markup);
+  if (!d.readable) {
+    return { ok: false, message: lockupRuling(LOCKUP_TOKEN_CONTRACT, `${where} could not be read at all: 0 bytes examined`, 'nothing was measured, and a measurement of nothing is not a pass') };
+  }
+  const opened = `read ${where} (${d.bytes} byte(s)) carrying ${d.svgCount} inline <svg> element(s)`;
+  if (d.svgCount !== 1) {
+    return { ok: false, message: lockupRuling(LOCKUP_TOKEN_CONTRACT, opened, `exactly 1 drawing is needed before its colours can be read, and ${d.svgCount} were found`) };
+  }
+  if (d.runs.length === 0) {
+    return { ok: false, message: lockupRuling(LOCKUP_TOKEN_CONTRACT, `${opened} and 0 <text> run(s)`, 'a drawing with no type runs has no faces and no subline colour to resolve, so this check would examine nothing, and examining nothing is not a pass') };
+  }
+  const facesResolved = d.runs.filter((r) => LOCKUP_PRESET_FACE.test(r.attrs));
+  const fillsThroughCustom = d.runs.filter((r) => LOCKUP_CUSTOM_FILL.test(r.attrs));
+  const world = `${opened} and ${d.runs.length} <text> run(s), of which ${facesResolved.length} resolve their face through a preset font-family custom property and ${fillsThroughCustom.length} resolve their fill through a settings.custom property; ${d.hexes.length} literal hex colour(s) appear anywhere in the drawing`;
+  const problems = [];
+  if (d.hexes.length > 0) {
+    problems.push(`${d.hexes.length} literal hex colour(s) survive in the markup: ${d.hexes.join(', ')}`);
+  }
+  if (!svgUsesCurrentColorFill(d.openTag)) {
+    problems.push('the root <svg> does not paint in currentColor, so the same drawing cannot sit in the header\'s full ink and the colophon\'s softer ink without a second colour being declared');
+  }
+  if (facesResolved.length !== d.runs.length) {
+    problems.push(`${d.runs.length - facesResolved.length} of ${d.runs.length} type run(s) do not resolve a face through var(--wp--preset--font-family--...), so the lockup sets type in something the theme does not control`);
+  }
+  if (fillsThroughCustom.length === 0) {
+    problems.push(`0 of ${d.runs.length} type run(s) resolve a fill through var(--wp--custom--...), so the subline colour is not coming from theme.json's settings.custom, which is the only place theme law 1 allows that literal to live`);
+  }
+  if (problems.length > 0) {
+    return { ok: false, message: lockupRuling(LOCKUP_TOKEN_CONTRACT, world, `${problems.join('; ')} - a re-skin of the palette would leave this drawing behind`) };
+  }
+  return { ok: true, message: lockupSatisfied(LOCKUP_TOKEN_CONTRACT, world) };
+}
+
+// --- the three assertions, over the real theme on disk ---------------------
+
+test('mark: the single sourced drawing is the clients own LOCKUP and not the bare glyph that shipped before the operator ruled on it - the supplied viewBox, the wordmark and the subline, all taken from the supplied file rather than retyped', () => {
+  const scan = readThemeFiles(THEME_DIR);
+  const located = findMarkSource(scan.files, MARK_SLUG);
+  assert.ok(located.ok, withCaveat(`${themeScanDenominator(scan)}; ${located.message}`));
+  const verdict = evaluateLockupDrawn(located.text, `${THEME_DIR_REL}/${located.rel}`, SUPPLIED_LOCKUP);
+  assert.ok(verdict.ok, `${verdict.message} (${themeScanDenominator(scan)}; ${located.message})`);
+});
+
+test('mark: the lockup CONTAINS the mark glyph rather than replacing it - every stud rect of the supplied drawing is present and unchanged on x, y, width and height, compared as a set', () => {
+  const scan = readThemeFiles(THEME_DIR);
+  const located = findMarkSource(scan.files, MARK_SLUG);
+  assert.ok(located.ok, withCaveat(`${themeScanDenominator(scan)}; ${located.message}`));
+  const verdict = evaluateStudsUnchanged(located.text, `${THEME_DIR_REL}/${located.rel}`, SUPPLIED_LOCKUP);
+  assert.ok(verdict.ok, `${verdict.message} (${themeScanDenominator(scan)}; ${located.message})`);
+});
+
+test('mark: no literal colour survives in the lockup markup - the drawing paints in currentColor, both faces resolve through preset font-family custom properties and the subline colour through a settings.custom token', () => {
+  const scan = readThemeFiles(THEME_DIR);
+  const located = findMarkSource(scan.files, MARK_SLUG);
+  assert.ok(located.ok, withCaveat(`${themeScanDenominator(scan)}; ${located.message}`));
+  const verdict = evaluateLockupTokenised(located.text, `${THEME_DIR_REL}/${located.rel}`);
+  assert.ok(verdict.ok, `${verdict.message} (${themeScanDenominator(scan)}; ${located.message})`);
+});
+
+// --- the control rod, and it is the entire point of this section -----------
+//
+// The claim being defended is not "the lockup is correct". It is "these rods
+// can tell the lockup from the bare glyph, and the rods that already existed
+// cannot". A rod that fires on both, or on neither, closes nothing.
+
+// Built from the supplied file: the rect tags are re-emitted from the parse
+// and the run text is read off it, so no stud and no word is retyped here and
+// the fixture cannot drift away from the drawing the rods measure against.
+const LOCKUP_FIXTURE_ATTRS = 'role="img" aria-label="Groves Residential Framing" style="display:block;fill:currentColor"';
+const LOCKUP_FIXTURE_RUNS = [
+  `<text x="64" y="30" font-size="28" font-weight="600" letter-spacing="1.5" style="font-family:var(--wp--preset--font-family--display);fill:currentColor">${SUPPLIED_LOCKUP.runs.length > 0 ? SUPPLIED_LOCKUP.runs[0].text : ''}</text>`,
+  `<text x="64.5" y="43" font-size="8" letter-spacing="2.1" style="font-family:var(--wp--preset--font-family--mono);fill:var(--wp--custom--mark--subline)">${SUPPLIED_LOCKUP.runs.length > 1 ? SUPPLIED_LOCKUP.runs[1].text : ''}</text>`,
+].join('');
+function lockupFixtureSvg(overrides) {
+  const o = overrides || {};
+  const viewBox = o.viewBox === undefined ? SUPPLIED_LOCKUP.viewBox : o.viewBox;
+  const studs = (o.rectTags === undefined ? SUPPLIED_LOCKUP.rectTags : o.rectTags).join('');
+  const runs = o.runs === undefined ? LOCKUP_FIXTURE_RUNS : o.runs;
+  const attrs = o.attrs === undefined ? LOCKUP_FIXTURE_ATTRS : o.attrs;
+  return `<svg viewBox="${viewBox}" ${attrs}><g>${studs}</g>${runs}</svg>`;
+}
+// The drawing that shipped BEFORE the ruling: the same nine studs, a square
+// 48 by 48 box, and no type at all.
+const BARE_GLYPH_SVG = lockupFixtureSvg({ viewBox: '0 0 48 48', runs: '' });
+
+test('control rod: the lockup rods CATCH the bare 48x48 glyph that shipped before the operator ruled, while every mark rod that already existed passes it - and they pass the lockup, catch a hardcoded fill on the root, catch a hardcoded subline the older rods cannot see, catch a tampered stud, and fail rather than pass quietly on an unreadable file or an ambiguous drawing', () => {
+  // ---- 1. the lockup passes all three limbs -------------------------------
+  const lockup = lockupFixtureSvg();
+  const drawnOk = evaluateLockupDrawn(lockup, 'fixture lockup', SUPPLIED_LOCKUP);
+  assert.equal(drawnOk.ok, true, `sanity: the shipped lockup shape must pass, got: ${drawnOk.message}`);
+  assert.match(drawnOk.message, /CONTRACT: .* -> WORLD: .* -> FAILURE: /, 'a passing message must still state contract, world and failure, so a reader is never handed a bare label');
+  assert.match(drawnOk.message, /"GROVES", "RESIDENTIAL FRAMING"/, 'the passing message must report the runs it actually read, not merely that it was happy');
+  const studsOk = evaluateStudsUnchanged(lockup, 'fixture lockup', SUPPLIED_LOCKUP);
+  assert.equal(studsOk.ok, true, `sanity: the shipped lockup carries the supplied studs and must pass, got: ${studsOk.message}`);
+  assert.match(studsOk.message, new RegExp(`${SUPPLIED_LOCKUP.rects.length} <rect> element\\(s\\)`), 'the passing studs message must report its own denominator');
+  const tokensOk = evaluateLockupTokenised(lockup, 'fixture lockup');
+  assert.equal(tokensOk.ok, true, `sanity: the shipped lockup resolves every colour and both faces through the theme and must pass, got: ${tokensOk.message}`);
+  assert.match(tokensOk.message, /0 literal hex colour\(s\)/, 'the passing tokenisation message must report the hex count it measured');
+
+  // ---- 2. THE GAP: every rod that already existed passes the bare glyph ----
+  const bareSource = fixturePatternFile(`<span class="groves-mark">${BARE_GLYPH_SVG}</span>`);
+  const bareTheme = fixtureTheme({ 'patterns/mark.php': bareSource });
+  const bareLocated = findMarkSource(bareTheme, MARK_SLUG);
+  assert.equal(bareLocated.ok, true, 'sanity: the bare-glyph theme still registers the pattern, or the three assertions below measure nothing');
+  assert.equal(
+    evaluateInlineMark(bareLocated.text, 'fixture bare glyph', 'Groves').ok,
+    true,
+    'THE GAP, limb one: the bare glyph carries fill:currentColor and an accessible name naming the business, so the inline-mark rod reads it as clean - which is why a revert to it would ship green',
+  );
+  assert.equal(
+    evaluateBarsReferenceMark(bareTheme, MARK_BARS, MARK_SLUG).ok,
+    true,
+    'THE GAP, limb two: both bars still pull the pattern in by reference, so the reference rod reads it as clean - it measures slugs and never the drawing',
+  );
+  assert.equal(
+    evaluateSingleSourcedArtwork(bareTheme, bareLocated.rel).ok,
+    true,
+    'THE GAP, limb three: the bare glyph is still drawn in exactly one file, so the single-source rod reads it as clean too',
+  );
+
+  // ---- 3. the new rod fires on exactly that drawing ------------------------
+  const bareVerdict = evaluateLockupDrawn(BARE_GLYPH_SVG, 'fixture bare glyph', SUPPLIED_LOCKUP);
+  assert.equal(bareVerdict.ok, false, 'THE WHOLE POINT: the bare 48x48 glyph must be CAUGHT, because every rod that already existed passes it and an operator instruction marked important would otherwise be revertible under a full green');
+  assert.match(bareVerdict.message, /its viewBox is "0 0 48 48" where the supplied lockup states "0 0 236 48"/, 'the failure must name both boxes, so a reader can see which drawing is on the tree');
+  assert.match(bareVerdict.message, /0 of 2 supplied type run\(s\) are drawn, and 2 are missing: "GROVES", "RESIDENTIAL FRAMING"/, 'the failure must report its own denominator and name the runs that are missing');
+  assert.match(bareVerdict.message, /discards an instruction the operator marked important/, 'the failure must say what a revert costs, because "viewBox differs" alone does not tell a reader an explicit ruling is being thrown away');
+  assert.ok(bareVerdict.message.includes(OPERATOR_RULING), 'the failure must quote the ruling it is defending, verbatim, so the reason travels with the red');
+
+  // The stud rod, deliberately, does NOT fire on the bare glyph: the studs
+  // really are unchanged there. Asserting that is what proves the two limbs
+  // measure different things rather than one of them being decoration.
+  assert.equal(
+    evaluateStudsUnchanged(BARE_GLYPH_SVG, 'fixture bare glyph', SUPPLIED_LOCKUP).ok,
+    true,
+    'the stud rod must PASS the bare glyph: its nine studs are the supplied ones, and a stud rod that fired here would be reporting the wordmark, which is the other limb\'s job',
+  );
+
+  // ---- 4. the hardcoded fill, which is the regression the ruling's
+  //         implementation had to avoid --------------------------------------
+  const rootHex = lockupFixtureSvg({ attrs: 'role="img" aria-label="Groves Residential Framing" fill="#F4EFE6"' });
+  const rootHexVerdict = evaluateLockupTokenised(rootHex, 'fixture lockup painted in a literal');
+  assert.equal(rootHexVerdict.ok, false, 'a lockup with a hardcoded fill="#F4EFE6" on the root must be caught: that hex IS the palette ink today and would silently stop tracking it the day the palette moves');
+  assert.match(rootHexVerdict.message, /1 literal hex colour\(s\) survive in the markup: #F4EFE6/, 'the failure must report how many literals it found and quote them');
+  assert.match(rootHexVerdict.message, /does not paint in currentColor/, 'the failure must also name the missing currentColor, because the count alone does not say the drawing stopped following the ink');
+
+  // The subline hex is the sharper case: the root still says currentColor, so
+  // the inline-mark rod that already existed reads it as perfectly clean.
+  const sublineHex = lockupFixtureSvg({
+    runs: `${LOCKUP_FIXTURE_RUNS.split('<text x="64.5"')[0]}<text x="64.5" y="43" font-size="8" style="font-family:var(--wp--preset--font-family--mono);fill:#8F8578">${SUPPLIED_LOCKUP.runs[1].text}</text>`,
+  });
+  assert.equal(
+    evaluateInlineMark(sublineHex, 'fixture subline hex', 'Groves').ok,
+    true,
+    'THE GAP again: a lockup whose SUBLINE is a literal still carries fill:currentColor on the root and an accessible name, so the older rod passes it - the literal is invisible to anything that reads only the root fill',
+  );
+  const sublineVerdict = evaluateLockupTokenised(sublineHex, 'fixture subline hex');
+  assert.equal(sublineVerdict.ok, false, 'a literal subline colour must be caught: #8F8578 is the one value the palette does not carry, which is exactly why it had to become a settings.custom token');
+  assert.match(sublineVerdict.message, /#8F8578/, 'the failure must quote the literal it found');
+  assert.match(sublineVerdict.message, /0 of 2 type run\(s\) resolve a fill through var\(--wp--custom--/, 'the failure must report its own denominator over the runs it examined');
+
+  const literalFace = lockupFixtureSvg({
+    runs: `<text x="64" y="30" font-family="Oswald, sans-serif" style="fill:currentColor">${SUPPLIED_LOCKUP.runs[0].text}</text><text x="64.5" y="43" style="font-family:var(--wp--preset--font-family--mono);fill:var(--wp--custom--mark--subline)">${SUPPLIED_LOCKUP.runs[1].text}</text>`,
+  });
+  const faceVerdict = evaluateLockupTokenised(literalFace, 'fixture literal face');
+  assert.equal(faceVerdict.ok, false, 'a type run set in a literal family is a face the theme does not control, and a font-family ATTRIBUTE does not resolve a custom property at all, so it must be caught');
+  assert.match(faceVerdict.message, /1 of 2 type run\(s\) do not resolve a face/, 'the failure must report how many runs were examined and how many failed');
+
+  // ---- 5. a tampered stud ------------------------------------------------
+  const droppedStud = lockupFixtureSvg({ rectTags: SUPPLIED_LOCKUP.rectTags.slice(1) });
+  const droppedVerdict = evaluateStudsUnchanged(droppedStud, 'fixture with a stud removed', SUPPLIED_LOCKUP);
+  assert.equal(droppedVerdict.ok, false, 'a lockup that dropped a stud has redrawn the mark on the way to obeying the ruling, and must be caught');
+  assert.match(droppedVerdict.message, /8 of 9 supplied stud\(s\) are present; 1 missing: x=3,y=6,w=4.5,h=35/, 'the failure must report its own denominator and name the stud it lost, by geometry');
+  assert.equal(evaluateLockupDrawn(droppedStud, 'fixture with a stud removed', SUPPLIED_LOCKUP).ok, true, 'the drawn rod must PASS a lockup with a missing stud: it reads the box and the type runs, which is why the stud limb is not redundant');
+
+  const movedStud = lockupFixtureSvg({ rectTags: [...SUPPLIED_LOCKUP.rectTags.slice(1), '<rect x="3" y="7" width="4.5" height="35"></rect>'] });
+  const movedVerdict = evaluateStudsUnchanged(movedStud, 'fixture with a stud moved one unit', SUPPLIED_LOCKUP);
+  assert.equal(movedVerdict.ok, false, 'a stud moved by a single unit is still a redrawn mark and must be caught, not absorbed by a count that happens to match');
+  assert.match(movedVerdict.message, /1 not in the supplied drawing: x=3,y=7,w=4.5,h=35/, 'the failure must name the geometry that is not in the supplied drawing');
+
+  // Order-insensitivity is a contract, not an accident: the same studs handed
+  // over reversed must still pass, or every set comparison above is measuring
+  // the order the tags happen to be written in.
+  const reordered = lockupFixtureSvg({ rectTags: SUPPLIED_LOCKUP.rectTags.slice().reverse() });
+  assert.notDeepStrictEqual(SUPPLIED_LOCKUP.rectTags.slice().reverse(), SUPPLIED_LOCKUP.rectTags, 'sanity: the reversed stud list must really differ in order, or the claim below measures nothing');
+  assert.equal(evaluateStudsUnchanged(reordered, 'fixture with the studs reordered', SUPPLIED_LOCKUP).ok, true, 'the same nine studs written in a different order are the same drawing and must pass: the comparison is over a set, not a sequence');
+  // Whitespace and attribute order are not differences either.
+  const respaced = lockupFixtureSvg({ rectTags: SUPPLIED_LOCKUP.rectTags.map((t) => t.replace(/<rect\s+/, '<rect\n    ')) });
+  assert.equal(evaluateStudsUnchanged(respaced, 'fixture reindented', SUPPLIED_LOCKUP).ok, true, 'a reindented stud is the same stud: the geometry is read off the attributes, not off the text');
+
+  // ---- 6. nothing measured must never read as a pass ----------------------
+  for (const [label, evaluate] of [
+    ['evaluateLockupDrawn', (m, w) => evaluateLockupDrawn(m, w, SUPPLIED_LOCKUP)],
+    ['evaluateStudsUnchanged', (m, w) => evaluateStudsUnchanged(m, w, SUPPLIED_LOCKUP)],
+    ['evaluateLockupTokenised', (m, w) => evaluateLockupTokenised(m, w)],
+  ]) {
+    const unreadable = evaluate(null, 'a file that does not exist');
+    assert.equal(unreadable.ok, false, `${label}: an unreadable file must fail rather than pass quietly on zero bytes`);
+    assert.match(unreadable.message, /0 bytes examined/, `${label}: the unreadable-file failure must report its own denominator`);
+
+    const noSvg = evaluate('<span class="groves-mark"></span>', 'fixture with no drawing');
+    assert.equal(noSvg.ok, false, `${label}: a source with no drawing in it must fail`);
+    assert.match(noSvg.message, /0 inline <svg> element\(s\)/, `${label}: the no-drawing failure must report the svg count it found`);
+
+    const twoSvgs = evaluate(`${lockupFixtureSvg()}${lockupFixtureSvg()}`, 'fixture with two drawings');
+    assert.equal(twoSvgs.ok, false, `${label}: two drawings make "the mark" ambiguous, and measuring an arbitrary one of them must not read as a pass`);
+    assert.match(twoSvgs.message, /2 inline <svg> element\(s\)/, `${label}: the ambiguity failure must report the svg count it found`);
+  }
+
+  const noRuns = evaluateLockupTokenised(lockupFixtureSvg({ runs: '' }), 'fixture with no type runs');
+  assert.equal(noRuns.ok, false, 'a drawing with no type runs gives the tokenisation rod no faces and no subline to examine, and examining nothing must not read as a pass');
+  assert.match(noRuns.message, /0 <text> run\(s\)/, 'the nothing-to-check failure must report its own denominator');
+});
+
+test('honesty: the live rod pins the SAME lockup this rod derives from the supplied file, so the static half and the served half cannot drift apart into two different drawings', () => {
+  const LIVE_ROD = 'tests-live/served-site.test.mjs';
+  const liveSource = readTextOrNull(path.join(REPO_ROOT, LIVE_ROD));
+  assert.ok(liveSource !== null, `the served half of this ruling lives in ${LIVE_ROD} and that file must exist, read 0 bytes`);
+  const pinned = [SUPPLIED_LOCKUP.viewBox, ...SUPPLIED_LOCKUP.runs.map((r) => r.text)];
+  const missing = pinned.filter((value) => !liveSource.includes(value));
+  assert.deepEqual(
+    missing,
+    [],
+    `checked ${pinned.length} value(s) derived from ${SUPPLIED_LOCKUP_REL} against ${liveSource.length} bytes of ${LIVE_ROD}: ${pinned.length - missing.length} appear there and ${missing.length} do not (${missing.map((v) => `"${v}"`).join(', ')}) - the live rod cannot read the supplied file, so it carries these as constants, and a static half pinning one drawing while the served half pins another is two rods agreeing about nothing`,
+  );
+});
+
 // The theme reader itself is measured, because every limb above is only as
 // honest as the file map it is handed: a walker that silently returned nothing
 // would turn all three limbs into loud failures rather than quiet passes, which
