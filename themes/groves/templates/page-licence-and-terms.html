@@ -1,0 +1,101 @@
+<!-- wp:template-part {"slug":"header","tagName":"header"} /-->
+
+<!-- THE COMPLIANCE PAGE, and the one page on this site that does not end on a
+     call to action. California requires a licensed contractor to carry the
+     permit number in advertising, and this is where that is answered in full
+     rather than in passing, so the page closes on the record itself and not
+     on a sales band.
+
+     THE NUMBER IS NOT TYPED IN THIS FILE AND MUST NEVER BE. It is rendered by
+     the groves-details block, which reads the plugin's own options record.
+     That record is the single source of truth for it, and a second copy in a
+     template is a second thing to forget on the day it changes. The colophon
+     at the foot of every page carries an inherited copy of that number as
+     plain text; that copy predates this rung and is owed its own removal, but
+     nothing here adds a third.
+
+     WHAT THIS PAGE STATES OF ITS OWN ACCORD is the counties, which the
+     colophon and the contact page already state in the same words, and what
+     this website does and does not do, which is a fact about the build rather
+     than a claim about the business. Nothing here invents a term, a warranty
+     or a promise on the client's behalf.
+
+     ONE LEFT EDGE, the reading measure theme.json declares, as every page
+     this rung builds states it. -->
+<!-- wp:group {"tagName":"main","style":{"spacing":{"blockGap":"var:preset|spacing|60"}},"layout":{"type":"constrained"}} -->
+<main class="wp-block-group">
+
+<!-- wp:post-title {"level":1} /-->
+
+<!-- The plate the reader is sent here to find. It paints its own field off
+     the surface preset so the regulated facts sit apart from the prose around
+     them, and everything inside it that is a fact about the permit comes out
+     of the plugin. -->
+<!-- wp:group {"style":{"spacing":{"blockGap":"var:preset|spacing|20","padding":{"top":"var:preset|spacing|40","right":"var:preset|spacing|40","bottom":"var:preset|spacing|40","left":"var:preset|spacing|40"}}},"backgroundColor":"surface","layout":{"type":"default"}} -->
+<div class="wp-block-group has-surface-background-color has-background" style="padding-top:var(--wp--preset--spacing--40);padding-right:var(--wp--preset--spacing--40);padding-bottom:var(--wp--preset--spacing--40);padding-left:var(--wp--preset--spacing--40)">
+
+<!-- wp:paragraph {"className":"measure","fontSize":"small","textColor":"ink-soft"} -->
+<p class="measure has-ink-soft-color has-text-color has-small-font-size">Contractor's licence</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:groves-details/licence-details /-->
+
+<!-- wp:paragraph -->
+<p>The licence can be checked against the California State License Board's own record at <a href="https://www.cslb.ca.gov/" rel="noopener nofollow">cslb.ca.gov</a>.</p>
+<!-- /wp:paragraph -->
+
+</div>
+<!-- /wp:group -->
+
+<!-- wp:group {"style":{"spacing":{"blockGap":"var:preset|spacing|20"}},"layout":{"type":"default"}} -->
+<div class="wp-block-group">
+
+<!-- wp:heading {"level":2} -->
+<h2 class="wp-block-heading">Where the crew works</h2>
+<!-- /wp:heading -->
+
+<!-- wp:paragraph -->
+<p>Groves Residential Framing frames, remodels and builds in Sonoma County, Marin County, and Napa County.</p>
+<!-- /wp:paragraph -->
+
+</div>
+<!-- /wp:group -->
+
+<!-- The terms are details blocks rather than a wall of small print: each one
+     opens on the page it belongs to, and each says only what is true of this
+     website. They are set open by default, because a term a reader has to go
+     looking for is a term nobody reads. -->
+<!-- wp:group {"style":{"spacing":{"blockGap":"var:preset|spacing|30"}},"layout":{"type":"default"}} -->
+<div class="wp-block-group">
+
+<!-- wp:heading {"level":2} -->
+<h2 class="wp-block-heading">Terms of this website</h2>
+<!-- /wp:heading -->
+
+<!-- wp:details {"showContent":true} -->
+<details class="wp-block-details" open><summary>What this site can and cannot do</summary><!-- wp:paragraph -->
+<p>There is no online ordering, no account to make and nothing on this site that takes your details. The search box looks through pages already published here and keeps nothing.</p>
+<!-- /wp:paragraph --></details>
+<!-- /wp:details -->
+
+<!-- wp:details {"showContent":true} -->
+<details class="wp-block-details" open><summary>The work shown here</summary><!-- wp:paragraph -->
+<p>Every job on this site carries the trade it was filed under and the town it was framed in, and jobs appear here as photographs are supplied.</p>
+<!-- /wp:paragraph --></details>
+<!-- /wp:details -->
+
+<!-- wp:details {"showContent":true} -->
+<details class="wp-block-details" open><summary>Reaching the crew</summary><!-- wp:paragraph -->
+<p>The telephone is the only way in. Both numbers are at the head and the foot of every page on this site, and neither of them is the more important one.</p>
+<!-- /wp:paragraph --></details>
+<!-- /wp:details -->
+
+</div>
+<!-- /wp:group -->
+
+<!-- wp:post-content /-->
+
+</main>
+<!-- /wp:group -->
+
+<!-- wp:template-part {"slug":"footer","tagName":"footer"} /-->

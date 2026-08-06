@@ -1,0 +1,103 @@
+<!-- wp:template-part {"slug":"header","tagName":"header"} /-->
+
+<!-- SEARCH HAD NO TEMPLATE EITHER, so results fell through to index.html and
+     rendered as a bare stack of linked titles with nothing to say what had
+     been searched for and no field to search again from. The second search is
+     the common one, so the field is repeated at the top of the results here
+     rather than left behind on the page the reader came from.
+
+     THE HEADING IS THE QUERY BLOCK'S OWN TITLE, so it names the words the
+     reader actually typed. It is never written here: a heading typed into
+     this file would say the same thing whatever was asked.
+
+     THE FIELD IS BUILT HERE rather than dropped in as the core search block,
+     for the reason stated at length in 404.html: a form control inherits
+     neither colour nor typeface, the core block serialises its colour
+     supports onto its button rather than onto its input, and an unstyled
+     field on this ground is a white box in the browser's own face. Every
+     value on it resolves to a preset theme.json already declares.
+
+     THE EMPTY RESULT IS A DESIGNED STATE AND NOT AN ERROR. It answers 200,
+     because a query that matched nothing is not a missing page, it says what
+     happened, and it hands the reader the one page that carries every job on
+     the record plus the telephone. It deliberately does NOT repeat the six
+     trade links: those are the pages a real search most often returns, and a
+     no results panel that already links them would make a working search and
+     a broken one render the same set of roads.
+
+     ONE LEFT EDGE, the reading measure theme.json declares, as every page
+     this rung builds states it. -->
+<!-- wp:group {"tagName":"main","style":{"spacing":{"blockGap":"var:preset|spacing|60"}},"layout":{"type":"constrained"}} -->
+<main class="wp-block-group">
+
+<!-- wp:group {"style":{"spacing":{"blockGap":"var:preset|spacing|30"}},"layout":{"type":"default"}} -->
+<div class="wp-block-group">
+
+<!-- wp:query-title {"type":"search"} /-->
+
+<!-- wp:html -->
+<form class="groves-search" role="search" method="get" action="/" style="display:flex;flex-wrap:wrap;gap:var(--wp--preset--spacing--10);align-items:stretch">
+<input class="groves-search__field" type="search" name="s" aria-label="Search this site" placeholder="Search the site" style="flex-grow:1;min-width:0;font-family:var(--wp--preset--font-family--body);font-size:var(--wp--preset--font-size--medium);color:var(--wp--preset--color--ink);background-color:var(--wp--preset--color--surface);border-style:solid;border-width:var(--wp--custom--stroke--hair);border-color:var(--wp--preset--color--border);border-radius:var(--wp--custom--radius--md);padding-top:var(--wp--preset--spacing--10);padding-bottom:var(--wp--preset--spacing--10);padding-left:var(--wp--preset--spacing--20);padding-right:var(--wp--preset--spacing--20)"/>
+<button class="wp-element-button" type="submit" style="color:var(--wp--preset--color--accent-ink);background-color:var(--wp--preset--color--accent);border-style:solid;border-width:var(--wp--custom--stroke--base);border-color:var(--wp--preset--color--border);border-radius:var(--wp--custom--radius--md)">Search</button>
+</form>
+<!-- /wp:html -->
+
+</div>
+<!-- /wp:group -->
+
+<!-- The query INHERITS. A fresh query declared here would answer every search
+     with the same set of records whatever was typed, which is worse than an
+     empty page: it would be a page confidently returning the wrong work. -->
+<!-- wp:query {"queryId":12,"query":{"inherit":true},"layout":{"type":"default"}} -->
+<div class="wp-block-query">
+
+<!-- The title takes the ink the rest of the page is set in rather than the
+     link colour, exactly as the project card does: a result is a thing that
+     happens to be clickable, not a phrase of prose with a link in it. It
+     stays underlined, so it still reads as a target. -->
+<!-- wp:post-template {"style":{"spacing":{"blockGap":"var:preset|spacing|40"}},"layout":{"type":"default"}} -->
+<!-- wp:group {"style":{"spacing":{"blockGap":"var:preset|spacing|10"}},"layout":{"type":"default"}} -->
+<div class="wp-block-group">
+<!-- wp:post-title {"level":2,"isLink":true,"fontSize":"large","style":{"elements":{"link":{"color":{"text":"var:preset|color|ink"}}}}} /-->
+<!-- wp:post-excerpt {"excerptLength":30} /-->
+</div>
+<!-- /wp:group -->
+<!-- /wp:post-template -->
+
+<!-- Previous and next, and no page numbers. A numbered list of pages over a
+     record this size is a control that mostly points at itself, and the two
+     directional links render nothing at all while there is one page. -->
+<!-- wp:query-pagination {"className":"measure","fontSize":"small","layout":{"type":"flex","justifyContent":"space-between"}} -->
+<!-- wp:query-pagination-previous /-->
+<!-- wp:query-pagination-next /-->
+<!-- /wp:query-pagination -->
+
+<!-- wp:query-no-results -->
+<!-- wp:group {"style":{"spacing":{"blockGap":"var:preset|spacing|20","padding":{"top":"var:preset|spacing|50","right":"var:preset|spacing|50","bottom":"var:preset|spacing|50","left":"var:preset|spacing|50"}}},"backgroundColor":"surface","layout":{"type":"default"}} -->
+<div class="wp-block-group has-surface-background-color has-background" style="padding-top:var(--wp--preset--spacing--50);padding-right:var(--wp--preset--spacing--50);padding-bottom:var(--wp--preset--spacing--50);padding-left:var(--wp--preset--spacing--50)">
+
+<!-- wp:paragraph {"className":"measure","fontSize":"small","textColor":"ink-soft"} -->
+<p class="measure has-ink-soft-color has-text-color has-small-font-size">No match</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:paragraph -->
+<p>Nothing published here carries that word. The <a href="/projects/">projects page</a> carries every job a photograph has been supplied for, and the field above will take another try.</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:paragraph {"className":"measure","fontSize":"small"} -->
+<p class="measure has-small-font-size">Or call <a href="tel:+17072950069">(707) 295-0069</a> or <a href="tel:+17076965582">(707) 696-5582</a>.</p>
+<!-- /wp:paragraph -->
+
+</div>
+<!-- /wp:group -->
+<!-- /wp:query-no-results -->
+
+</div>
+<!-- /wp:query -->
+
+</main>
+<!-- /wp:group -->
+
+<!-- wp:pattern {"slug":"groves/cta-contact"} /-->
+
+<!-- wp:template-part {"slug":"footer","tagName":"footer"} /-->

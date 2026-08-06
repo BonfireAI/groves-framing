@@ -1,15 +1,27 @@
 <!-- wp:template-part {"slug":"header","tagName":"header"} /-->
 
-<!-- wp:group {"tagName":"main","layout":{"type":"constrained"}} -->
+<!-- ONE SHAPE, SIX PAGES. Everything a reader sees between the bars is drawn by
+     the groves/service-page pattern, which is stated once and rendered six
+     times, so the six trade pages cannot drift apart from each other. They did:
+     the heading stood on one left edge on all six while the photograph stood on
+     two, and a reader moving from one trade to the next watched the page jump.
+     A shape that lives in one file cannot do that.
+
+     WHAT STAYS IN THIS FILE is the part WordPress reads out of the template
+     rather than out of the rendered page: the landmark group that becomes the
+     semantic <main>, and the constrained layout that is what makes theme.json's
+     measure apply to anything inside it at all. The reading measure is the
+     default one theme.json declares, quoted by nothing here, so the heading,
+     the prose and the first photograph in the grid stand on one left edge at
+     every width and on every one of the six.
+
+     The block gap on <main> is the section rhythm, the same step the projects
+     page and every trade archive stand on; each band inside the pattern sets
+     its own tighter gap so a heading stays with the thing it names. -->
+<!-- wp:group {"tagName":"main","style":{"spacing":{"blockGap":"var:preset|spacing|60"}},"layout":{"type":"constrained"}} -->
 <main class="wp-block-group">
 
-<!-- wp:post-title {"level":1} /-->
-
-<!-- wp:image {"align":"wide","sizeSlug":"large","className":"photo-plate photo-plate-wide"} -->
-<figure class="wp-block-image alignwide size-large photo-plate photo-plate-wide"><img src="/wp-content/themes/groves/assets/images/siding-t1-11-rincon-valley-1440w.jpg" srcset="/wp-content/themes/groves/assets/images/siding-t1-11-rincon-valley-720w.jpg 720w, /wp-content/themes/groves/assets/images/siding-t1-11-rincon-valley-1440w.jpg 1440w" sizes="(max-width: 781px) 100vw, 76rem" width="1440" height="1440" loading="lazy" decoding="async" alt="New T1-11 siding going up against older painted siding on a house in Rincon Valley."/></figure>
-<!-- /wp:image -->
-
-<!-- wp:post-content /-->
+<!-- wp:pattern {"slug":"groves/service-page"} /-->
 
 </main>
 <!-- /wp:group -->

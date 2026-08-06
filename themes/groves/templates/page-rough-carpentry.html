@@ -1,36 +1,27 @@
 <!-- wp:template-part {"slug":"header","tagName":"header"} /-->
 
-<!-- wp:group {"tagName":"main","layout":{"type":"constrained"}} -->
+<!-- ONE SHAPE, SIX PAGES. Everything a reader sees between the bars is drawn by
+     the groves/service-page pattern, which is stated once and rendered six
+     times, so the six trade pages cannot drift apart from each other. They did:
+     the heading stood on one left edge on all six while the photograph stood on
+     two, and a reader moving from one trade to the next watched the page jump.
+     A shape that lives in one file cannot do that.
+
+     WHAT STAYS IN THIS FILE is the part WordPress reads out of the template
+     rather than out of the rendered page: the landmark group that becomes the
+     semantic <main>, and the constrained layout that is what makes theme.json's
+     measure apply to anything inside it at all. The reading measure is the
+     default one theme.json declares, quoted by nothing here, so the heading,
+     the prose and the first photograph in the grid stand on one left edge at
+     every width and on every one of the six.
+
+     The block gap on <main> is the section rhythm, the same step the projects
+     page and every trade archive stand on; each band inside the pattern sets
+     its own tighter gap so a heading stays with the thing it names. -->
+<!-- wp:group {"tagName":"main","style":{"spacing":{"blockGap":"var:preset|spacing|60"}},"layout":{"type":"constrained"}} -->
 <main class="wp-block-group">
 
-<!-- wp:post-title {"level":1} /-->
-
-<!-- Two frames on the record for this trade. The pergola exists at one size
-     only, 717 by 703, so it ships a plain src and no srcset: there is no
-     larger file and a candidate for one would be an upscale. -->
-<!-- wp:columns {"align":"wide","className":"photo-pair","style":{"spacing":{"blockGap":{"top":"var:preset|spacing|40","left":"var:preset|spacing|40"}}}} -->
-<div class="wp-block-columns alignwide photo-pair">
-
-<!-- wp:column -->
-<div class="wp-block-column">
-<!-- wp:image {"sizeSlug":"large","className":"photo-plate"} -->
-<figure class="wp-block-image size-large photo-plate"><img src="/wp-content/themes/groves/assets/images/deck-enclosure-forestville-1512w.jpg" srcset="/wp-content/themes/groves/assets/images/deck-enclosure-forestville-720w.jpg 720w, /wp-content/themes/groves/assets/images/deck-enclosure-forestville-1512w.jpg 1512w" sizes="(max-width: 781px) 100vw, 37rem" width="1512" height="1512" loading="lazy" decoding="async" alt="A redwood deck enclosure in Forestville with a wire mesh rail and a timber roof over bench seating."/></figure>
-<!-- /wp:image -->
-</div>
-<!-- /wp:column -->
-
-<!-- wp:column -->
-<div class="wp-block-column">
-<!-- wp:image {"sizeSlug":"large","className":"photo-plate"} -->
-<figure class="wp-block-image size-large photo-plate"><img src="/wp-content/themes/groves/assets/images/pergola-occidental-717w.jpg" width="717" height="703" loading="lazy" decoding="async" alt="A redwood pergola over a poolside patio in Occidental, with horizontal redwood fencing behind it."/></figure>
-<!-- /wp:image -->
-</div>
-<!-- /wp:column -->
-
-</div>
-<!-- /wp:columns -->
-
-<!-- wp:post-content /-->
+<!-- wp:pattern {"slug":"groves/service-page"} /-->
 
 </main>
 <!-- /wp:group -->
