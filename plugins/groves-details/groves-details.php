@@ -53,6 +53,18 @@ function groves_details_register_project_post_type() {
 add_action( 'init', 'groves_details_register_project_post_type' );
 
 // ---------------------------------------------------------------------------
+// The project record: the trade taxonomy, the three project meta keys and the
+// seeding of the six client trades, all attached to the post type registered
+// just above. It sits in its own file because the registration above only says
+// that a project exists, while project-fields.php says what a project carries,
+// and because a client record type is the thing most likely to grow. Required
+// here rather than hooked, so its own init registrations join the queue before
+// init fires.
+// ---------------------------------------------------------------------------
+
+require_once __DIR__ . '/project-fields.php';
+
+// ---------------------------------------------------------------------------
 // Settings: licence number, both phone numbers, service counties. Each
 // registration carries its own sanitize_callback; nothing here trusts raw
 // input past this boundary.
