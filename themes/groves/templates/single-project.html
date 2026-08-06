@@ -16,7 +16,10 @@
 <!-- wp:group {"style":{"spacing":{"blockGap":"var:preset|spacing|20"}},"layout":{"type":"default"}} -->
 <div class="wp-block-group">
 
-<!-- wp:post-terms {"term":"trade","className":"measure","fontSize":"small","textColor":"ink-soft"} /-->
+<!-- The kind of work this job was filed under, drawn from the taxonomy and
+     never typed, standing as the eyebrow over the title in the register
+     style.css already sets an eyebrow in. -->
+<!-- wp:post-terms {"term":"trade","className":"measure trade-eyebrow","fontSize":"small","textColor":"ink-soft"} /-->
 
 <!-- wp:post-title {"level":1} /-->
 
@@ -37,6 +40,16 @@
 <!-- Nothing writes this. The client's jobs are not ours to write sentences
      about, so a job carries prose only once the client has written some. -->
 <!-- wp:post-content /-->
+
+<!-- THE WAYS ON, AND WHY THEY ARE NOT WRITTEN HERE. A job page that offers one
+     link back to the index is a dead end: a reader who wants the next
+     photograph has to go back and find their place again, which is most of
+     what anybody does on a gallery. groves/project-siblings carries both the
+     step along the record and the rail across to more of the same work, and
+     both are resolved at render out of the record itself. Nothing about them
+     is written into this template, so they cannot name a job that was
+     unpublished or miss one that was added. -->
+<!-- wp:pattern {"slug":"groves/project-siblings"} /-->
 
 <!-- wp:paragraph {"className":"measure","fontSize":"small"} -->
 <p class="measure has-small-font-size"><a href="/projects/">All projects</a></p>
