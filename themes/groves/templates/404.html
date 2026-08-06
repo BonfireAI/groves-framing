@@ -1,0 +1,110 @@
+<!-- wp:template-part {"slug":"header","tagName":"header"} /-->
+
+<!-- THERE WAS NO 404 TEMPLATE, so a bad slug fell through to index.html and
+     rendered a post loop with nothing in it: a visitor who mistyped a url got
+     an empty page and no way out of it. That fallback answers 404 exactly as
+     this file does, so the status code was never the thing that was wrong and
+     is never the thing that tells them apart. What tells them apart is what
+     the page carries: a heading of its own, a way to search, and six roads
+     back to the work.
+
+     A 404 ON A CONTRACTOR'S SITE HAS ONE JOB, which is to put the person back
+     on a road to the work or onto the telephone. So it carries the six trades
+     as the same six cards the front page and the crew page carry, one field
+     to search from, and both numbers.
+
+     THE FIELD IS BUILT HERE RATHER THAN DROPPED IN AS THE CORE SEARCH BLOCK,
+     and that is a decision with a reason. A form control inherits neither
+     colour nor typeface from the page around it, the core block serialises
+     its colour supports onto its BUTTON rather than onto its input, and
+     theme.json can only reach the block's own wrapper. On a near black ground
+     that leaves a white box with black text in the browser's own face sitting
+     inside a page set in the theme's, which is the single most visible way a
+     block theme leaks. The submit control states the three paints a browser
+     would otherwise choose for it as well, beside the theme.json element
+     class that gives it its shape, because a control the user agent paints is
+     the same leak wearing a different tag. Every value stated on the form
+     below resolves to a preset theme.json already declares, so a change of
+     palette carries all of it and none of it is a new token.
+
+     ONE LEFT EDGE, the reading measure theme.json declares, as every page
+     this rung builds states it. -->
+<!-- wp:group {"tagName":"main","style":{"spacing":{"blockGap":"var:preset|spacing|60"}},"layout":{"type":"constrained"}} -->
+<main class="wp-block-group">
+
+<!-- wp:group {"style":{"spacing":{"blockGap":"var:preset|spacing|20"}},"layout":{"type":"default"}} -->
+<div class="wp-block-group">
+
+<!-- wp:paragraph {"className":"measure","fontSize":"small","textColor":"ink-soft"} -->
+<p class="measure has-ink-soft-color has-text-color has-small-font-size">Error 404</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:heading {"level":1} -->
+<h1 class="wp-block-heading">That page is not on the record</h1>
+<!-- /wp:heading -->
+
+<!-- wp:paragraph -->
+<p>The address may have changed, or it may never have existed. The work is below, and both telephone numbers are at the head and the foot of this page.</p>
+<!-- /wp:paragraph -->
+
+</div>
+<!-- /wp:group -->
+
+<!-- wp:html -->
+<form class="groves-search" role="search" method="get" action="/" style="display:flex;flex-wrap:wrap;gap:var(--wp--preset--spacing--10);align-items:stretch">
+<input class="groves-search__field" type="search" name="s" aria-label="Search this site" placeholder="Search the site" style="flex-grow:1;min-width:0;font-family:var(--wp--preset--font-family--body);font-size:var(--wp--preset--font-size--medium);color:var(--wp--preset--color--ink);background-color:var(--wp--preset--color--surface);border-style:solid;border-width:var(--wp--custom--stroke--hair);border-color:var(--wp--preset--color--border);border-radius:var(--wp--custom--radius--md);padding-top:var(--wp--preset--spacing--10);padding-bottom:var(--wp--preset--spacing--10);padding-left:var(--wp--preset--spacing--20);padding-right:var(--wp--preset--spacing--20)"/>
+<button class="wp-element-button" type="submit" style="color:var(--wp--preset--color--accent-ink);background-color:var(--wp--preset--color--accent);border-style:solid;border-width:var(--wp--custom--stroke--base);border-color:var(--wp--preset--color--border);border-radius:var(--wp--custom--radius--md)">Search</button>
+</form>
+<!-- /wp:html -->
+
+<!-- wp:group {"style":{"spacing":{"blockGap":"var:preset|spacing|30"}},"layout":{"type":"default"}} -->
+<div class="wp-block-group">
+
+<!-- wp:heading {"level":2} -->
+<h2 class="wp-block-heading">The work</h2>
+<!-- /wp:heading -->
+
+<!-- The index states its own step under the heading rather than leaning on
+     the group's block gap, for the reason set out at length in
+     page-the-crew.html: the index class zeroes its own block margins and
+     outranks the layout rule, so without this the heading sits flush on the
+     first card at a measured gap of exactly 0px. -->
+<!-- wp:list {"className":"service-index","style":{"spacing":{"margin":{"top":"var:preset|spacing|30"}}}} -->
+<ul class="wp-block-list service-index" style="margin-top:var(--wp--preset--spacing--30)">
+<!-- wp:list-item -->
+<li><a href="/framing/">Framing</a></li>
+<!-- /wp:list-item -->
+
+<!-- wp:list-item -->
+<li><a href="/rough-carpentry/">Rough Carpentry</a></li>
+<!-- /wp:list-item -->
+
+<!-- wp:list-item -->
+<li><a href="/remodelling/">Remodelling</a></li>
+<!-- /wp:list-item -->
+
+<!-- wp:list-item -->
+<li><a href="/foundations/">Foundations</a></li>
+<!-- /wp:list-item -->
+
+<!-- wp:list-item -->
+<li><a href="/grading/">Grading</a></li>
+<!-- /wp:list-item -->
+
+<!-- wp:list-item -->
+<li><a href="/siding/">Siding</a></li>
+<!-- /wp:list-item -->
+</ul>
+<!-- /wp:list -->
+
+<!-- wp:paragraph {"className":"measure","fontSize":"small"} -->
+<p class="measure has-small-font-size">Or call <a href="tel:+17072950069">(707) 295-0069</a> or <a href="tel:+17076965582">(707) 696-5582</a>.</p>
+<!-- /wp:paragraph -->
+
+</div>
+<!-- /wp:group -->
+
+</main>
+<!-- /wp:group -->
+
+<!-- wp:template-part {"slug":"footer","tagName":"footer"} /-->

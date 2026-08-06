@@ -1,0 +1,158 @@
+<!-- wp:template-part {"slug":"header","tagName":"header"} /-->
+
+<!-- THE PAGE A HOMEOWNER OPENS BEFORE HANDING OVER A SET OF PLANS.
+
+     Until this rung it fell through to templates/page.html, which renders a
+     post title over an empty post body: a menu item that lands the reader on
+     a heading floating above nothing. What replaces it says only what this
+     project actually holds a source for. It names no crew member, quotes
+     nobody, prints no portrait and claims no job the record does not carry,
+     because a made up sentence on a licensed contractor's about page is the
+     exact thing this site is built not to say.
+
+     ONE LEFT EDGE, STATED ONCE, HERE. main is constrained to the reading
+     measure theme.json declares, so every top level block on this page, the
+     primary heading included, stands on one left edge at every width. That is
+     the same declaration archive-project.html, single-project.html and
+     taxonomy-trade.html make; those three quote the wide measure because they
+     are galleries, and this one takes the reading measure because it is
+     prose. The section rhythm is the block gap on main, and each band
+     tightens its own gap so a heading stays with the thing it introduces
+     instead of floating between two sections.
+
+     THE YEARS IN THE TRADE AND THE PERMIT ARE TWO FACTS AND STAY TWO
+     SENTENCES. The client's own bio reads thirty years in the trade; the
+     permit number is recent. No line anywhere in this file carries both, and
+     the compliance number itself is not on this page at all: it belongs to
+     the page built for it, read from the plugin's own record. -->
+<!-- wp:group {"tagName":"main","style":{"spacing":{"blockGap":"var:preset|spacing|70"}},"layout":{"type":"constrained"}} -->
+<main class="wp-block-group">
+
+<!-- wp:group {"style":{"spacing":{"blockGap":"var:preset|spacing|20"}},"layout":{"type":"default"}} -->
+<div class="wp-block-group">
+
+<!-- wp:paragraph {"className":"measure","fontSize":"small","textColor":"ink-soft"} -->
+<p class="measure has-ink-soft-color has-text-color has-small-font-size">Who turns up</p>
+<!-- /wp:paragraph -->
+
+<!-- The heading is the page's own title, never typed here: the client renames
+     a page in one place and the site follows. -->
+<!-- wp:post-title {"level":1} /-->
+
+<!-- wp:paragraph {"fontSize":"large","textColor":"ink-soft"} -->
+<p class="has-ink-soft-color has-text-color has-large-font-size">Thirty years in the trade, framing homes and barns across Sonoma County, Marin County, and Napa County.</p>
+<!-- /wp:paragraph -->
+
+</div>
+<!-- /wp:group -->
+
+<!-- The plate and the line naming it are one block, so the caption can never
+     drift away from the photograph it belongs to. The name is the client's
+     own title for that job, taken off the record rather than written here,
+     and the frame is one of the six the client has cleared for publication.
+     The two frames that carry identifiable crew are not on this page and not
+     anywhere else on the site: they sit at draft on the record until the
+     people in them say otherwise. -->
+<!-- wp:group {"style":{"spacing":{"blockGap":"var:preset|spacing|10"}},"layout":{"type":"default"}} -->
+<div class="wp-block-group">
+
+<!-- wp:image {"sizeSlug":"large","className":"photo-plate photo-plate-wide"} -->
+<figure class="wp-block-image size-large photo-plate photo-plate-wide"><img src="/wp-content/themes/groves/assets/images/frame-trusses-northwood-golf-course-1440w.jpg" srcset="/wp-content/themes/groves/assets/images/frame-trusses-northwood-golf-course-720w.jpg 720w, /wp-content/themes/groves/assets/images/frame-trusses-northwood-golf-course-1440w.jpg 1440w" sizes="(max-width: 781px) 100vw, 38rem" width="1440" height="1440" loading="lazy" decoding="async" alt="The inside of a house under frame, looking up through engineered roof trusses toward the evening sky."/></figure>
+<!-- /wp:image -->
+
+<!-- wp:paragraph {"className":"measure","fontSize":"small","textColor":"ink-soft"} -->
+<p class="measure has-ink-soft-color has-text-color has-small-font-size">Roof trusses, Northwood Golf Course</p>
+<!-- /wp:paragraph -->
+
+</div>
+<!-- /wp:group -->
+
+<!-- THE SIX TRADES, DRAWN AS THE SIX CARDS THE FRONT PAGE ALREADY CARRIES.
+     The list is the core list block wearing the theme's own index class, so
+     the cards here and the cards on the home page are one drawing and cannot
+     disagree. A reader who lands on this page first still leaves it on a road
+     to the work. -->
+<!-- wp:group {"style":{"spacing":{"blockGap":"var:preset|spacing|30"}},"layout":{"type":"default"}} -->
+<div class="wp-block-group">
+
+<!-- wp:heading {"level":2} -->
+<h2 class="wp-block-heading">The work</h2>
+<!-- /wp:heading -->
+
+<!-- THE INDEX STATES ITS OWN STEP UNDER THE HEADING and does not lean on the
+     group's block gap to supply it. ul.service-index zeroes its own block
+     margins in style.css, because it is a grid and the gap between the cards
+     is the grid's, and a class selector on the element beats the layout rule
+     the group's block gap is written as. Left to the group alone this heading
+     would sit flush on the first card at a measured gap of exactly 0px, which
+     is a defect that has shipped on this site before and is invisible to
+     every structural check. The step is the same spacing preset the group
+     declares, so the two cannot drift apart. -->
+<!-- wp:list {"className":"service-index","style":{"spacing":{"margin":{"top":"var:preset|spacing|30"}}}} -->
+<ul class="wp-block-list service-index" style="margin-top:var(--wp--preset--spacing--30)">
+<!-- wp:list-item -->
+<li><a href="/framing/">Framing</a></li>
+<!-- /wp:list-item -->
+
+<!-- wp:list-item -->
+<li><a href="/rough-carpentry/">Rough Carpentry</a></li>
+<!-- /wp:list-item -->
+
+<!-- wp:list-item -->
+<li><a href="/remodelling/">Remodelling</a></li>
+<!-- /wp:list-item -->
+
+<!-- wp:list-item -->
+<li><a href="/foundations/">Foundations</a></li>
+<!-- /wp:list-item -->
+
+<!-- wp:list-item -->
+<li><a href="/grading/">Grading</a></li>
+<!-- /wp:list-item -->
+
+<!-- wp:list-item -->
+<li><a href="/siding/">Siding</a></li>
+<!-- /wp:list-item -->
+</ul>
+<!-- /wp:list -->
+
+</div>
+<!-- /wp:group -->
+
+<!-- What this section says is true of the RECORD, whatever the record holds,
+     so nothing here goes stale on the day the client adds a job. It states no
+     town, no count and no year: the towns are stamped on the jobs themselves,
+     and a list written into a template is a second copy that drifts. -->
+<!-- wp:group {"style":{"spacing":{"blockGap":"var:preset|spacing|20"}},"layout":{"type":"default"}} -->
+<div class="wp-block-group">
+
+<!-- wp:heading {"level":2} -->
+<h2 class="wp-block-heading">On the record</h2>
+<!-- /wp:heading -->
+
+<!-- wp:paragraph -->
+<p>Every job on this site carries the trade it was filed under and the town it was framed in.</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:paragraph -->
+<p>There is no photograph of the crew on this page. The frames on the record that show the people who turn up are held back until the people in them have said yes.</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:paragraph -->
+<p>The <a href="/projects/">projects page</a> carries every job a photograph has been supplied for.</p>
+<!-- /wp:paragraph -->
+
+</div>
+<!-- /wp:group -->
+
+<!-- The client's own words land here, in the page body, not in this file. A
+     page whose copy can only be changed by a developer is a page the client
+     does not own. -->
+<!-- wp:post-content /-->
+
+</main>
+<!-- /wp:group -->
+
+<!-- wp:pattern {"slug":"groves/cta-contact"} /-->
+
+<!-- wp:template-part {"slug":"footer","tagName":"footer"} /-->
