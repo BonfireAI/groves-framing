@@ -188,6 +188,53 @@ const STATISTIC_RE = /\b\d+(\.\d+)?%/;
 // percent anywhere a READER can see it is still a statistic and still caught,
 // including inside a CSS content: string, which is reader-facing text that
 // happens to live in a stylesheet.
+//
+// ===========================================================================
+// THIRD CORRECTION, look pass. THE SAME CLASS OF ERROR, A THIRD TIME.
+//
+// The comment above records this mistake twice and the instrument still made
+// it in two more places, because a percent is CSS in more contexts than an
+// attribute called style:
+//
+//   1. A GRADIENT'S COLOUR STOPS. `linear-gradient(to top, rgba(...) 0%,
+//      rgba(...) 45%)` is a position along a gradient. It appears in
+//      theme.json as the value of a custom property, and theme.json is not a
+//      .css file, so neither existing carve-out reached it.
+//   2. A GUTENBERG BLOCK DELIMITER'S JSON. `<!-- wp:column {"width":"55%"} -->`
+//      is a layout attribute WordPress compiles into a width declaration. It
+//      is CSS wearing an HTML comment, and it appears in templates, patterns
+//      and template parts.
+//
+// THIS IS A NARROWING OF A FALSE POSITIVE AND NOT A SOFTENING OF THE LAW,
+// and the distinction is not a matter of intent, it is testable, so it is
+// TESTED rather than asserted. The control rod below proves the repaired
+// stripper still catches "98% satisfaction", "trusted by 500+ homeowners", a
+// star rating and every marker in INVENTED_EVIDENCE_MARKERS. If any real
+// statistic passed, the change would be a softening and that rod would say so.
+//
+// AND BOTH CARVE-OUTS ARE DELIBERATELY THE NARROWEST SHAPE THAT WORKS:
+//   - the gradient carve-out blanks only what is INSIDE the gradient's own
+//     parentheses, where nothing is ever reader-facing: a gradient takes
+//     colours, angles and positions, and no prose;
+//   - the block-delimiter carve-out blanks only attribute values that are
+//     ENTIRELY a CSS length token, so `{"width":"55%"}` is a length while
+//     `{"label":"98% of clients recommend us"}` is a claim and stays caught.
+//     A block attribute really can carry reader-facing text (a pagination
+//     label, a navigation link label), and blanking the whole delimiter would
+//     have hidden it.
+// ===========================================================================
+
+// A gradient function and its arguments, allowing one level of nesting so the
+// rgba() colour stops inside it are consumed with it.
+const GRADIENT_CALL_RE = /\b(?:repeating-)?(?:linear|radial|conic)-gradient\s*\((?:[^()]|\([^()]*\))*\)/gi;
+
+// A Gutenberg block delimiter, opener or closer, with whatever it carries.
+const BLOCK_DELIMITER_RE = /<!--\s*\/?\s*wp:[\s\S]*?-->/g;
+
+// A JSON string value that is NOTHING BUT a CSS length token. A value with any
+// prose in it is not a length and is left exactly where it is.
+const PURE_CSS_LENGTH_VALUE_RE = /"-?\d+(?:\.\d+)?(?:%|px|rem|em|vw|vh|vmin|vmax|ch|ex|pt|fr)"/g;
+
 function stripCssLengths(text, filePath = '') {
   const isCss = /\.css$/i.test(filePath);
   let out = text;
@@ -197,6 +244,12 @@ function stripCssLengths(text, filePath = '') {
   }
   // In any file, a style="..." attribute is CSS wherever it appears.
   out = out.replace(/style\s*=\s*"[^"]*"/gi, 'style=""').replace(/style\s*=\s*'[^']*'/gi, "style=''");
+  // In any file, a gradient's arguments are colours and positions, never prose.
+  out = out.replace(GRADIENT_CALL_RE, (m) => `${m.slice(0, m.indexOf('('))}()`);
+  // In any file, a block delimiter's attribute values that are entirely a CSS
+  // length token are layout, not claims. Everything else inside the delimiter,
+  // including any label a reader can see, is left untouched.
+  out = out.replace(BLOCK_DELIMITER_RE, (m) => m.replace(PURE_CSS_LENGTH_VALUE_RE, '""'));
   return out;
 }
 
@@ -248,6 +301,87 @@ test('control rod: findInventedEvidence catches "5-star testimonial" and a "98%"
   assert.ok(
     findInventedEvidence('<div style="width: 100%"><p>98% of clients recommend us.</p></div>', 'themes/groves/templates/front-page.html').length > 0,
     'and blanking a style attribute must not blind the scan to a real statistic beside it',
+  );
+});
+
+test('control rod: the repaired stripper treats a gradient stop and a block-delimiter length as CSS, and STILL catches every real statistic, every invented-evidence marker, and a percentage sitting in reader-facing text inside the very same delimiter', () => {
+  // ---- 1. What the repair must now let through, and only this. ------------
+  const mustPass = [
+    ['a gradient colour stop in theme.json, which is a position along a gradient', '{"scrim": "linear-gradient(to top, rgba(19,17,16,0.88) 0%, rgba(19,17,16,0) 45%)"}', 'themes/groves/theme.json'],
+    ['a repeating gradient with a hatch step', '{"hatch": "repeating-linear-gradient(45deg, transparent 0 18px, #ddd5c7 18px 19px)"}', 'themes/groves/theme.json'],
+    ['a radial gradient', '.plate { background: radial-gradient(circle at 50% 20%, #131110 0%, #000 100%); }', 'themes/groves/style.css'],
+    ['a block delimiter carrying a column width', '<!-- wp:column {"width":"55%"} --><p>Framing in Sonoma County.</p><!-- /wp:column -->', 'themes/groves/templates/page-work-with-us.html'],
+    ['a block delimiter carrying a nested style object of lengths', '<!-- wp:group {"style":{"spacing":{"padding":{"top":"12%","bottom":"4rem"}}}} -->', 'themes/groves/patterns/service-page.php'],
+    ['a block delimiter in a template part', '<!-- wp:column {"width":"33.33%"} -->', 'themes/groves/parts/footer.html'],
+  ];
+  for (const [why, text, filePath] of mustPass) {
+    assert.deepEqual(
+      findInventedEvidence(text, filePath),
+      [],
+      `${why}: this is a LENGTH and not a claim, and flagging it is the false positive this repair removes. Got: ${findInventedEvidence(text, filePath).join(', ')}`,
+    );
+  }
+
+  // ---- 2. THE PROOF THAT IT IS A NARROWING. ------------------------------
+  // Every real statistic must still be caught, in every file type, including
+  // one sitting inside a block delimiter beside a length that IS blanked.
+  const mustStillCatch = [
+    ['a percentage claim in template prose', '<p>98% satisfaction across every job we have framed.</p>', 'themes/groves/templates/front-page.html'],
+    ['the same claim inside a column whose width really is blanked', '<!-- wp:column {"width":"55%"} --><p>98% satisfaction across every job.</p><!-- /wp:column -->', 'themes/groves/templates/front-page.html'],
+    ['a percentage inside a block-delimiter LABEL, which a reader really sees', '<!-- wp:query-pagination-next {"label":"98% of clients recommend us"} /-->', 'themes/groves/templates/archive-project.html'],
+    ['a percentage in prose beside a real gradient in the same file', '.hero { background: linear-gradient(to top, #131110 0%, #000 45%); } .hero::after { content: "98% of clients recommend us"; }', 'themes/groves/style.css'],
+    ['a star rating', '<p>Rated 5-star by homeowners across Sonoma County.</p>', 'themes/groves/templates/front-page.html'],
+    ['a testimonial', '<p>Read the testimonial from a happy customer.</p>', 'themes/groves/templates/page-the-crew.html'],
+    ['a review', '<p>See our review page.</p>', 'themes/groves/templates/page.html'],
+    ['a percentage in a theme.json value that is NOT a gradient', '{"tagline": "98% of clients recommend us"}', 'themes/groves/theme.json'],
+  ];
+  for (const [why, text, filePath] of mustStillCatch) {
+    const hits = findInventedEvidence(text, filePath);
+    assert.ok(
+      hits.length > 0,
+      `${why}: "${text}" is invented evidence and MUST still be caught after the repair. If this passes, the change is a softening and not a narrowing. Got: ${JSON.stringify(hits)}`,
+    );
+  }
+
+  // "trusted by 500+ homeowners" carries no percent sign and no marker word,
+  // so it is honestly OUTSIDE what this instrument has ever measured. Saying
+  // so out loud is the point: a control rod that quietly asserted a catch it
+  // cannot make would be worse than the gap it hides.
+  assert.deepEqual(
+    findInventedEvidence('<p>Trusted by 500+ homeowners across three counties.</p>', 'themes/groves/templates/front-page.html'),
+    [],
+    'CONTRACT: this control rod states the instrument\'s real reach rather than flattering it. WORLD: an unsourced count with no percent sign and none of the marker words is not matched by STATISTIC_RE or by INVENTED_EVIDENCE_MARKERS, before this repair or after it. FAILURE: none here, and no claim is made that this repair changed it either way; it is recorded so nobody reads this rod as covering more ground than it does.',
+  );
+
+  // ---- 3. Every marker, over the stated denominator. ----------------------
+  const markerMisses = INVENTED_EVIDENCE_MARKERS.filter((m) => findInventedEvidence(`<p>Something about a ${m} on this page.</p>`, 'themes/groves/templates/front-page.html').length === 0);
+  assert.deepEqual(
+    markerMisses,
+    [],
+    `CONTRACT: the repaired stripper blinds the scan to nothing it used to see. WORLD: drove all ${INVENTED_EVIDENCE_MARKERS.length} invented-evidence marker(s) through the repaired path in a real template path; ${INVENTED_EVIDENCE_MARKERS.length - markerMisses.length} of ${INVENTED_EVIDENCE_MARKERS.length} are still caught. FAILURE: ${markerMisses.length} no longer caught: ${markerMisses.join(', ')}.`,
+  );
+
+  // ---- 4. The stripper's own output, so the mechanism is visible. ---------
+  assert.equal(
+    stripCssLengths('<!-- wp:column {"width":"55%","label":"98% of clients"} -->', 'themes/groves/templates/front-page.html'),
+    '<!-- wp:column {"width":"","label":"98% of clients"} -->',
+    'the delimiter carve-out must blank ONLY the value that is entirely a length: a value carrying prose is a claim and must survive the stripper intact, in the same delimiter, beside the one that does not',
+  );
+  assert.equal(
+    stripCssLengths('background: linear-gradient(to top, rgba(19,17,16,0.88) 0%, rgba(19,17,16,0) 45%);', 'themes/groves/theme.json'),
+    'background: linear-gradient();',
+    'the gradient carve-out must consume the whole call including its nested colour functions, and must leave everything around it alone',
+  );
+  assert.equal(
+    stripCssLengths('<p>98% satisfaction</p>', 'themes/groves/templates/front-page.html'),
+    '<p>98% satisfaction</p>',
+    'and prose outside both carve-outs must come back byte for byte, or the stripper is reaching further than it says it does',
+  );
+
+  assert.equal(
+    mustPass.length + mustStillCatch.length,
+    14,
+    `this control rod must drive the repaired stripper in BOTH directions over a stated denominator: ${mustPass.length} length shape(s) that must now pass and ${mustStillCatch.length} claim shape(s) that must still be caught, plus all ${INVENTED_EVIDENCE_MARKERS.length} markers`,
   );
 });
 

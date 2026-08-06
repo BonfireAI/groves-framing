@@ -1,38 +1,119 @@
-<!-- One bar, two rows, and a hard height budget: a lockup and a phone on the
-     first row, the whole menu on the second. The vertical padding comes off
-     the tightest rung of the spacing scale on purpose, because a header that
-     eats half the first screen is a header that never lets the reader see
-     the work. The mark is not drawn here: it comes from the groves/mark
-     pattern, which is the only file in the theme that carries the drawing,
-     so replacing it with a different mark is a one file change with no build
-     step. It is referenced rather than copied precisely so this bar and the
-     colophon can never end up showing two different marks. -->
-<!-- wp:group {"tagName":"header","className":"site-header","style":{"spacing":{"blockGap":"var:preset|spacing|10","padding":{"top":"var:preset|spacing|10","bottom":"var:preset|spacing|10"}}},"layout":{"type":"constrained","contentSize":"76rem"}} -->
+<!-- One bar, three rows, and a hard height budget: the regulated facts on the
+     first row, the lockup and both telephone numbers on the second, the menu
+     on the third. The bar is sticky and it is opaque, which is a decision and
+     not a default: a translucent masthead sliding over photography leaves
+     every run of text on it painted on a ground nothing can resolve, and text
+     whose ground cannot be resolved cannot be graded for contrast at all.
+
+     THE UTILITY STRIP IS WHAT THE CONDENSE TAKES AWAY. Scrolling does not
+     shorten a bar by squeezing it; it drops the row that was there for the
+     reader who had just arrived, and leaves the two that are there for the
+     reader who is working. The class is carried on the document element by
+     assets/header-condense.js and the heights are declared in style.css.
+
+     THE MARK IS NOT DRAWN HERE. It comes from the groves/mark pattern, which
+     is the only file in the theme that carries the drawing, so replacing it is
+     a one file change with no build step, and this bar and the colophon can
+     never end up showing two different marks. The lockup already contains the
+     wordmark, so this bar carries no wp:site-title beside it: a masthead that
+     draws the name and then types it again is saying it twice. The colophon
+     keeps the site title, which is where the name is stated as text.
+
+     THE WAY HOME CAME WITH IT. wp:site-title did not only state the name, its
+     anchor is what took a reader back to the front page from anywhere on the
+     site, and dropping the block dropped that too. The lockup is a link home
+     inside the pattern, so it is restored for both bars in the one file that
+     draws the mark rather than being remembered here and forgotten there.
+
+     THIS IS THE ONLY <header> IN THE DOCUMENT, AND KEEPING IT THAT WAY IS A
+     THREE FILE AGREEMENT. A template part is rendered inside a wrapper
+     WordPress emits, and that wrapper takes the tagName the reference asks
+     for. For one rung every template asked for tagName "header", so this group
+     rendered as a second <header> inside the first, which HTML5 forbids: a
+     header element must not have a header ancestor, and two of them also means
+     two banner landmarks on every page for anyone reading by landmark.
+
+     The fix went on the wrapper rather than here, because the group below
+     cannot stop being a header. The inherited structural contract identifies a
+     part's primary content group by its landmark tagName and accepts only
+     main, header or footer, so a div here leaves this part with no
+     identifiable primary group at all. So every template now says
+     tagName "div" and className "site-header-outer" on its header
+     template-part reference, and the three pieces sit where they do for
+     reasons that are written out in style.css: the wrapper carries the stick,
+     because a sticky element the exact height of its parent has nowhere to
+     travel, and this group carries the declared rest and condensed heights,
+     because the live condense contract reads min-height off the OUTERMOST
+     <header> in the document and that is now this one.
+
+     WHAT COULD NOT BE STOOD UP IN THE CAGE THIS WAS WRITTEN IN, stated rather
+     than implied: no browser ran against it. The reasoning is that a div and a
+     header generate the same block box, so the box tree is unchanged and only
+     the tag name and the element the heights are declared on moved. The one
+     thing worth a look on the first render with a browser in front of it is
+     the stick, which depends on WordPress applying the reference's className
+     to the wrapper it emits. If it ever does not, the bar keeps its ground,
+     its hairline and both declared heights and simply stops following the
+     reader down the page. -->
+<!-- wp:group {"tagName":"header","className":"site-header","style":{"spacing":{"blockGap":"var:preset|spacing|10","padding":{"top":"var:preset|spacing|10","bottom":"var:preset|spacing|10"}}},"layout":{"type":"constrained","contentSize":"89rem"}} -->
 <header class="wp-block-group site-header">
 
-<!-- wp:group {"className":"site-header__bar","style":{"spacing":{"blockGap":{"top":"var:preset|spacing|10","left":"var:preset|spacing|40"}}},"layout":{"type":"flex","flexWrap":"wrap","justifyContent":"space-between","verticalAlignment":"center"}} -->
-<div class="wp-block-group site-header__bar">
+<!-- The two facts a licensed contractor is asked to carry in advertising, on
+     every page and above everything else: the licence number and the three
+     counties the crew works.
 
-<!-- wp:group {"className":"site-lockup","style":{"spacing":{"blockGap":"var:preset|spacing|20"}},"layout":{"type":"flex","flexWrap":"nowrap","verticalAlignment":"center"}} -->
-<div class="wp-block-group site-lockup">
+     THE CREDENTIAL IS NOT TYPED HERE. It is rendered by the plugin block that
+     owns it, groves-details/licence-details, out of the groves_details_licence
+     option, exactly as the licence page and the six service pages already
+     render it. A regulated number restated in theme markup is a second copy of
+     a legally load bearing value, and the day it changes the masthead of every
+     page keeps quoting the old one. The block is asked for the licence part
+     alone, because the strip is not where the telephone numbers go.
 
-<!-- wp:pattern {"slug":"groves/mark"} /-->
+     The counties sentence stays as theme copy on purpose and the difference is
+     worth stating: the plugin's counties option is a LIST of three names, and
+     this line is a written sentence about them in the client's own phrasing.
+     It is not the regulated credential and Law 2 does not put it in the
+     plugin. -->
+<!-- wp:group {"className":"utility-strip","style":{"spacing":{"blockGap":{"top":"var:preset|spacing|10","left":"var:preset|spacing|30"}}},"layout":{"type":"flex","flexWrap":"wrap","justifyContent":"space-between"}} -->
+<div class="wp-block-group utility-strip">
 
-<!-- wp:site-title {"level":2,"fontSize":"large"} /-->
+<!-- wp:groves-details/licence-details {"parts":"licence"} /-->
 
-</div>
-<!-- /wp:group -->
-
-<!-- The conversion on a framing job is the telephone, so both numbers on the
-     record sit above the fold on every page. Neither is marked primary. -->
-<!-- wp:paragraph {"className":"header-phones","fontSize":"small"} -->
-<p class="header-phones has-small-font-size"><a href="tel:+17072950069">(707) 295-0069</a> <a href="tel:+17076965582">(707) 696-5582</a></p>
+<!-- wp:paragraph -->
+<p>Sonoma County, Marin County, and Napa County.</p>
 <!-- /wp:paragraph -->
 
 </div>
 <!-- /wp:group -->
 
-<!-- wp:navigation {"className":"site-nav","fontSize":"small","style":{"spacing":{"blockGap":"var:preset|spacing|20"}}} /-->
+<!-- wp:group {"className":"site-header__bar","style":{"spacing":{"blockGap":{"top":"var:preset|spacing|10","left":"var:preset|spacing|40"}}},"layout":{"type":"flex","flexWrap":"wrap","justifyContent":"space-between","verticalAlignment":"center"}} -->
+<div class="wp-block-group site-header__bar">
+
+<!-- wp:pattern {"slug":"groves/mark"} /-->
+
+<!-- The conversion on a framing job is the telephone, so both numbers on the
+     record sit above the fold on every page. Neither is marked primary, and
+     neither is typed here: the same plugin block renders them from the two
+     phone options, so the masthead, the colophon, the compliance page, the six
+     service pages and the closing band cannot disagree about how to reach the
+     crew. The block is asked for the phones part alone. -->
+<!-- wp:group {"className":"header-phones","layout":{"type":"default"}} -->
+<div class="wp-block-group header-phones">
+<!-- wp:groves-details/licence-details {"parts":"phones"} /-->
+</div>
+<!-- /wp:group -->
+
+</div>
+<!-- /wp:group -->
+
+<!-- Five ways in, not thirteen. The six trades live in the Services submenu
+     the provisioner seeds, because a navigation is a set of decisions
+     somebody made on the reader's behalf and a list of every page is the
+     absence of that decision. The shape is seeded in compose.yaml, never by
+     hand: a wp call typed into a running container is undone by the next
+     boot. -->
+<!-- wp:navigation {"className":"site-nav","fontSize":"small","style":{"spacing":{"blockGap":"var:preset|spacing|30"}}} /-->
 
 </header>
 <!-- /wp:group -->

@@ -384,6 +384,281 @@ test('the OFL font licence files ship under themes/groves/assets/fonts, carry th
 });
 
 // ===========================================================================
+// LOOK PASS. THEME LAW 1, SPLIT INTO ITS THREE REAL CLAUSES.
+//
+// THE LAW: themes/groves/style.css writes NO literal hex, NO literal
+// font-family and NO literal px. Every value resolves through
+// var(--wp--preset--*) or var(--wp--custom--*), and a new literal lives in
+// theme.json, which is the one file a re-skin rewrites.
+//
+// WHY THIS IS THREE ASSERTIONS AND NOT ONE. The conductor MEASURED the
+// tree before this rod was authored, and the three clauses are in three
+// different states:
+//
+//   zero literal hex                 -> 0 violations today   -> already true
+//   zero literal font-family         -> 0 violations today   -> already true
+//   zero literal px outside comments -> 1 violation today    -> NOT true yet
+//                                       (`@media (max-width: 781px)`)
+//
+// Written as one assertion it fails on the red run and reads as "the look
+// pass broke a lower rung", which is a lie about which clause moved. Split,
+// the two that hold are visibly held and the one that must move is visibly
+// the rod. A px literal inside a COMMENT is not a value the browser ever
+// reads, so comments are blanked before the scan and the blanking is counted
+// in the denominator rather than taken quietly.
+//
+// AND WHY EVERY SCANNER BELOW IS CONTROL-RODDED IN BOTH DIRECTIONS. The
+// conductor's own first draft of this grep was VACUOUS: it looked for a
+// literal not preceded by `var(`, wrote the gap as `\s*`, and since `\s*`
+// matches the empty string the negated class caught the space in front of
+// every declaration and flagged the whole file. A scan that flags everything
+// and a scan that flags nothing are the same defect wearing different
+// clothes, and neither can be told from a healthy one by reading its output.
+// So each scanner below is driven over fixtures that MUST be caught and
+// fixtures that MUST NOT be, over a stated denominator.
+// ===========================================================================
+
+// Blanks every /* ... */ comment, preserving byte count and newlines so the
+// line numbers a failure prints still point at the real line in the file.
+function blankCssComments(cssText) {
+  let blanked = 0;
+  const out = cssText.replace(/\/\*[\s\S]*?\*\//g, (m) => {
+    blanked += m.length;
+    return m.replace(/[^\n]/g, ' ');
+  });
+  return { text: out, blankedBytes: blanked };
+}
+
+function lineOf(text, index) {
+  return text.slice(0, index).split('\n').length;
+}
+
+// A colour written as a literal: a hex, or an rgb/hsl function call. Scanned
+// over comment-blanked text, so a hex quoted in a note is not a value.
+const CSS_LITERAL_COLOUR_RE = /#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\s*\(/g;
+
+// A pixel measure written as a literal: a number glued to px, scanned over
+// comment-blanked text.
+//
+// The naive form of this pattern is where the vacuity lives. A negated class
+// in front (`[^-]`) throws away `-1px`, which is a real measure and must be
+// caught. No boundary at all reads the `2px` inside a custom property NAME
+// such as `--hatch-2px-step` as a measure, which is a false red. So the match
+// is plain and the REJECTION is explicit: a hit is discarded only when the
+// identifier run it sits in begins `--` or already carries a letter, which is
+// the definition of an identifier rather than a value.
+const CSS_LITERAL_PIXEL_RE = /\d+(?:\.\d+)?px\b/g;
+
+function sitsInsideIdentifier(text, index) {
+  let i = index;
+  while (i > 0 && /[A-Za-z0-9_-]/.test(text[i - 1])) i -= 1;
+  const runBefore = text.slice(i, index);
+  return /^--/.test(runBefore) || /[A-Za-z_]/.test(runBefore);
+}
+
+// A font-family DECLARATION, captured as key and value so the value can be
+// judged on whether it resolves. Looking for family NAMES instead would need
+// a list of every typeface in the world, and a list of forbidden shapes is
+// always incomplete; the positive rule is that the value must be nothing but
+// var() references, commas and whitespace, or one of the CSS-wide keywords.
+const CSS_FONT_FAMILY_DECL_RE = /font-family\s*:\s*([^;{}]*)/gi;
+const CSS_WIDE_KEYWORDS = new Set(['inherit', 'initial', 'unset', 'revert', 'revert-layer']);
+
+function fontFamilyValueResolves(value) {
+  const withoutVars = value.replace(/var\(\s*--[a-zA-Z0-9-]+\s*\)/g, '');
+  const remainder = withoutVars.replace(/[\s,]/g, '');
+  if (remainder === '') return true;
+  return CSS_WIDE_KEYWORDS.has(remainder.toLowerCase());
+}
+
+// Each scanner returns { hits, scanned }, where `scanned` is the denominator
+// it examined and `hits` names line and text. Nothing here selects what it
+// examines by the property it is guarding: the colour scan reads the whole
+// stylesheet, the pixel scan reads the whole stylesheet, and the family scan
+// reads every font-family declaration in it, violating or not.
+
+function scanLiteralColours(cssText) {
+  const { text, blankedBytes } = blankCssComments(cssText);
+  const hits = [];
+  CSS_LITERAL_COLOUR_RE.lastIndex = 0;
+  let m;
+  while ((m = CSS_LITERAL_COLOUR_RE.exec(text)) !== null) {
+    hits.push(`line ${lineOf(text, m.index)}: ${m[0]}`);
+  }
+  return { hits, scanned: { lines: text.split('\n').length, bytes: cssText.length, blankedCommentBytes: blankedBytes } };
+}
+
+function scanLiteralPixels(cssText) {
+  const { text, blankedBytes } = blankCssComments(cssText);
+  const hits = [];
+  CSS_LITERAL_PIXEL_RE.lastIndex = 0;
+  let m;
+  while ((m = CSS_LITERAL_PIXEL_RE.exec(text)) !== null) {
+    if (sitsInsideIdentifier(text, m.index)) continue;
+    hits.push(`line ${lineOf(text, m.index)}: ${m[0]}`);
+  }
+  return { hits, scanned: { lines: text.split('\n').length, bytes: cssText.length, blankedCommentBytes: blankedBytes } };
+}
+
+function scanLiteralFontFamilies(cssText) {
+  const { text, blankedBytes } = blankCssComments(cssText);
+  const hits = [];
+  let declarations = 0;
+  CSS_FONT_FAMILY_DECL_RE.lastIndex = 0;
+  let m;
+  while ((m = CSS_FONT_FAMILY_DECL_RE.exec(text)) !== null) {
+    declarations += 1;
+    const value = m[1].trim();
+    if (!fontFamilyValueResolves(value)) hits.push(`line ${lineOf(text, m.index)}: font-family: ${value}`);
+  }
+  return { hits, scanned: { declarations, lines: text.split('\n').length, bytes: cssText.length, blankedCommentBytes: blankedBytes } };
+}
+
+function styleCssOrFail() {
+  const cssText = readTextOrNull(STYLE_CSS_PATH);
+  assert.ok(
+    cssText !== null,
+    'CONTRACT: themes/groves/style.css exists and is readable, because theme law 1 is a statement about what it writes. WORLD: it could not be read at all. FAILURE: a scan of a file that was never opened examined nothing, and nothing is not a pass.',
+  );
+  assert.ok(
+    cssText.length > 0,
+    'CONTRACT: themes/groves/style.css carries the theme stylesheet. WORLD: it is 0 bytes. FAILURE: every literal scan over an empty file is vacuously clean, so an emptied stylesheet must fail rather than read green.',
+  );
+  return cssText;
+}
+
+test('theme law 1 (colour): style.css writes zero literal hex or rgb/hsl colour outside a comment, every colour resolving through a preset', () => {
+  const cssText = styleCssOrFail();
+  const { hits, scanned } = scanLiteralColours(cssText);
+  assert.deepEqual(
+    hits,
+    [],
+    `CONTRACT: style.css writes no literal colour at all. Every colour resolves through var(--wp--preset--color--*) or var(--wp--custom--*), because a hex in the stylesheet is exactly the value a one-hex re-skin cannot reach: it keeps rendering perfectly and it never changes. WORLD: scanned ${scanned.lines} line(s) / ${scanned.bytes} byte(s) of themes/groves/style.css with ${scanned.blankedCommentBytes} byte(s) of comment blanked out first, so a colour quoted in a note is not counted as a value. FAILURE: ${hits.length} literal colour(s): ${hits.join('; ')}.`,
+  );
+});
+
+test('theme law 1 (typeface): style.css writes zero literal font-family outside a comment, every family resolving through a preset', () => {
+  const cssText = styleCssOrFail();
+  const { hits, scanned } = scanLiteralFontFamilies(cssText);
+  assert.ok(
+    scanned.declarations > 0,
+    `CONTRACT: style.css sets type through font-family declarations that resolve through presets. WORLD: scanned ${scanned.lines} line(s) / ${scanned.bytes} byte(s) and found ${scanned.declarations} font-family declaration(s). FAILURE: a family scan with no declaration in it is vacuously clean, so a stylesheet that stopped setting type at all must not read as one that sets it correctly.`,
+  );
+  assert.deepEqual(
+    hits,
+    [],
+    `CONTRACT: every font-family value in style.css is nothing but var() references, so a change of typeface is one edit in theme.json. A literal stack survives that edit untouched and the page keeps rendering in the old face. WORLD: examined ${scanned.declarations} font-family declaration(s) across ${scanned.lines} line(s), with ${scanned.blankedCommentBytes} byte(s) of comment blanked out first. FAILURE: ${hits.length} of ${scanned.declarations} declare a family that resolves through nothing: ${hits.join('; ')}.`,
+  );
+});
+
+test('theme law 1 (measure): style.css writes zero literal pixel measure outside a comment, every length resolving through a preset or a custom token', () => {
+  const cssText = styleCssOrFail();
+  const { hits, scanned } = scanLiteralPixels(cssText);
+  assert.deepEqual(
+    hits,
+    [],
+    `CONTRACT: style.css writes no literal pixel measure. Every length, INCLUDING the breakpoint a media query switches at, resolves through var(--wp--preset--spacing--*) or var(--wp--custom--*), so the scale is declared in one file and the stylesheet only ever refers to it. A bare px is a decision taken in a place no re-skin reads. WORLD: scanned ${scanned.lines} line(s) / ${scanned.bytes} byte(s) of themes/groves/style.css with ${scanned.blankedCommentBytes} byte(s) of comment blanked out first, so a measure quoted in a note is deliberately NOT counted. FAILURE: ${hits.length} literal pixel measure(s) outside comments: ${hits.join('; ')}.`,
+  );
+});
+
+test('control rod: each of the three style.css literal scans catches its own defect shape, leaves the other two shapes and a comment alone, and reports a denominator over a stated set of fixtures', () => {
+  const mustCatchColour = [
+    ['a six digit hex', 'a { color: #7e2026; }'],
+    ['a three digit hex', 'a { color: #f00; }'],
+    ['an eight digit hex with alpha', 'a { color: #7e2026cc; }'],
+    ['an rgb function', 'a { color: rgb(126, 32, 38); }'],
+    ['an rgba function with spacing before the paren', 'a { color: rgba (126, 32, 38, 0.5); }'],
+    ['an hsl function', 'a { color: hsl(357 60% 31%); }'],
+  ];
+  for (const [why, css] of mustCatchColour) {
+    const { hits } = scanLiteralColours(css);
+    assert.ok(hits.length > 0, `${why}: "${css}" writes a literal colour and MUST be caught, or the colour scan is decorative`);
+  }
+  const mustNotCatchColour = [
+    ['a colour resolving through a preset', 'a { color: var(--wp--preset--color--accent); }'],
+    ['a colour resolving through a custom token', 'a { color: var(--wp--custom--plate--tint); }'],
+    ['a hex quoted inside a comment', '/* the accent used to be #7e2026 before the compile */\na { color: var(--wp--preset--color--accent); }'],
+    ['a media query, which carries no colour at all', '@media (max-width: 781px) { a { color: var(--wp--preset--color--ink); } }'],
+    ['a font stack, which is a different defect', 'a { font-family: "Oswald", sans-serif; }'],
+  ];
+  for (const [why, css] of mustNotCatchColour) {
+    const { hits } = scanLiteralColours(css);
+    assert.deepEqual(hits, [], `${why}: "${css}" writes no literal colour and must not be flagged; got ${hits.join('; ')}`);
+  }
+
+  const mustCatchFamily = [
+    ['a quoted face with a generic fallback', 'h1 { font-family: "Oswald", sans-serif; }'],
+    ['a bare generic on its own', 'p { font-family: sans-serif; }'],
+    ['a preset with one literal fallback glued on the end', 'p { font-family: var(--wp--preset--font-family--body), Helvetica; }'],
+    ['a single quoted face', 'p { font-family: \'IBM Plex Mono\'; }'],
+  ];
+  for (const [why, css] of mustCatchFamily) {
+    const { hits, scanned } = scanLiteralFontFamilies(css);
+    assert.ok(hits.length > 0, `${why}: "${css}" writes a literal family and MUST be caught over ${scanned.declarations} declaration(s), or the typeface clause is decorative`);
+  }
+  const mustNotCatchFamily = [
+    ['a family resolving through a preset', 'p { font-family: var(--wp--preset--font-family--body); }'],
+    ['two presets, comma separated', 'p { font-family: var(--wp--preset--font-family--display), var(--wp--preset--font-family--body); }'],
+    ['a CSS-wide keyword, which names no face', 'p { font-family: inherit; }'],
+    ['a stack quoted inside a comment', '/* font-family: "Oswald", sans-serif was the pre-compile stack */\np { font-family: var(--wp--preset--font-family--display); }'],
+  ];
+  for (const [why, css] of mustNotCatchFamily) {
+    const { hits } = scanLiteralFontFamilies(css);
+    assert.deepEqual(hits, [], `${why}: "${css}" declares no literal family and must not be flagged; got ${hits.join('; ')}`);
+  }
+
+  const mustCatchPixel = [
+    ['the breakpoint this rung has to move', '@media (max-width: 781px) { a { display: none; } }'],
+    ['a border width', 'a { border-width: 2px; }'],
+    ['a fractional measure', 'a { border-width: 1.5px; }'],
+    ['a measure inside a calc', 'a { width: calc(100% - 24px); }'],
+    ['a NEGATIVE measure, which a naive boundary in front silently throws away', 'a { margin-top: -1px; }'],
+  ];
+  for (const [why, css] of mustCatchPixel) {
+    const { hits } = scanLiteralPixels(css);
+    assert.ok(hits.length > 0, `${why}: "${css}" writes a literal pixel measure and MUST be caught, or the measure clause is decorative`);
+  }
+  const mustNotCatchPixel = [
+    ['a breakpoint resolving through a custom token', '@media (max-width: var(--wp--custom--breakpoint--fold)) { a { display: none; } }'],
+    ['a length resolving through a preset', 'a { padding: var(--wp--preset--spacing--30); }'],
+    ['a rem, which is a different unit and outside this clause', 'a { height: 15rem; }'],
+    ['a measure quoted inside a comment, which no browser reads', '/* was 496px before the plate landed */\na { height: var(--wp--custom--plate--ratio-card); }'],
+    ['an identifier that merely contains the letters', 'a { width: var(--wp--custom--stroke--base); }'],
+    ['a custom property NAME carrying a measure in its own spelling', 'a { width: var(--wp--custom--plate--hatch-2px-step); }'],
+  ];
+  for (const [why, css] of mustNotCatchPixel) {
+    const { hits } = scanLiteralPixels(css);
+    assert.deepEqual(hits, [], `${why}: "${css}" writes no literal pixel measure and must not be flagged; got ${hits.join('; ')}`);
+  }
+
+  // The exact vacuity that bit the conductor: a scan that flags every line
+  // prints as a confident red and is worthless. A clean sheet must come back
+  // with an EMPTY hit list from all three scanners at once.
+  const cleanSheet = [
+    '/* Theme Name: fixture */',
+    '.plate { background-color: var(--wp--preset--color--surface); }',
+    '.plate h1 { font-family: var(--wp--preset--font-family--display); }',
+    '.plate p { padding: var(--wp--preset--spacing--30); font-family: var(--wp--preset--font-family--body); }',
+    '@media (max-width: var(--wp--custom--breakpoint--fold)) { .plate { display: block; } }',
+  ].join('\n');
+  assert.deepEqual(scanLiteralColours(cleanSheet).hits, [], 'a stylesheet resolving every colour through a preset must come back clean, or the colour scan can only ever print red');
+  assert.deepEqual(scanLiteralFontFamilies(cleanSheet).hits, [], 'a stylesheet resolving every family through a preset must come back clean, or the typeface scan can only ever print red');
+  assert.deepEqual(scanLiteralPixels(cleanSheet).hits, [], 'a stylesheet resolving every length through a preset must come back clean, or the measure scan can only ever print red');
+  assert.equal(scanLiteralFontFamilies(cleanSheet).scanned.declarations, 2, 'sanity: the clean fixture must actually present font-family declarations to scan, or its clean result proves nothing');
+
+  // The line number a failure prints must point at the real line.
+  const twoLines = '.a { color: var(--wp--preset--color--ink); }\n.b { border-width: 3px; }';
+  assert.deepEqual(scanLiteralPixels(twoLines).hits, ['line 2: 3px'], 'a failure must name the line the literal is really on, or an implementer has to search the file by hand');
+
+  // And the comment blanking must preserve line numbers rather than shift them.
+  const afterComment = '/* a long\n   multi line note\n   about nothing */\n.b { border-width: 4px; }';
+  assert.deepEqual(scanLiteralPixels(afterComment).hits, ['line 4: 4px'], 'blanking a multi line comment must not shift the line numbers of everything after it');
+
+  const denominator = mustCatchColour.length + mustNotCatchColour.length + mustCatchFamily.length + mustNotCatchFamily.length + mustCatchPixel.length + mustNotCatchPixel.length;
+  assert.equal(denominator, 30, `this control rod must drive all three scanners in BOTH directions over a stated denominator: ${mustCatchColour.length}+${mustCatchFamily.length}+${mustCatchPixel.length} defect shapes that must be caught and ${mustNotCatchColour.length}+${mustNotCatchFamily.length}+${mustNotCatchPixel.length} sound shapes that must not, ${denominator} in total`);
+});
+
+// ===========================================================================
 // C16. --ss-accent-ink on --ss-accent passes AA. Button text on button
 // background; rung 1's rod does not measure this pair. Computed here from
 // the committed brand tokens, never read off a comment.

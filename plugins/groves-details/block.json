@@ -6,6 +6,12 @@
 	"icon": "shield",
 	"description": "Displays the contractor licence number, service counties, and phone numbers read from the plugin's own settings.",
 	"textdomain": "groves-details",
+	"attributes": {
+		"parts": {
+			"type": "string",
+			"default": "licence,counties,phones"
+		}
+	},
 	"render": "file:./render.php",
 	"supports": {
 		"html": false

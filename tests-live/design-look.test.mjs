@@ -117,6 +117,27 @@ const MIN_WIDE_PHOTO_SHARE = 0.4; // first photograph's width as a share of a 19
 const LINE_TOP_TOLERANCE_PX = 2;  // two client rects whose tops are closer than this are the same line box
 const EDGE_TOLERANCE_PX = 2;      // two heading left edges closer than this are the same edge
 
+// --- the look pass's own thresholds ----------------------------------------
+//
+// Each one names the number TODAY'S page measures, so that number fails. A
+// contract phrased only as a shape ("well proportioned", "condensed on
+// scroll") is satisfied by the defective page, and this file has already been
+// bitten once by exactly that: an earlier type contract was correct,
+// measurable and GREEN against a page the client called horrible, because a
+// ratio describes a scale's shape and says nothing about where it sits.
+const MIN_H1_TO_BODY_RATIO = 6.0;   // today the homepage measures 56/17 = 3.3
+const MAX_H1_LEADING_RATIO = 0.95;  // today h1 line-height / font-size = 1.15
+const MAX_NAV_TOP_LEVEL = 5;        // today the primary nav renders 13 top-level items
+const CONDENSE_SCROLL_PX = 400;     // how far down the page the condense probe scrolls
+const MIN_SCROLLABLE_PX = 200;      // below this the document cannot be scrolled and nothing is proven
+
+// A condensed state is recognised by a class token carrying "condens" on the
+// header, the body or the document element. Matching the CONCEPT rather than
+// one hard-coded class name keeps this rod from pinning an implementation
+// detail: any of is-condensed, header--condensed or site-header-condensed
+// satisfies it, and none of them is required.
+const CONDENSED_CLASS_PATTERN = 'condens';
+
 // Families a browser can render without the site serving anything: the CSS
 // generics plus faces that ship with an operating system. Anything else has
 // to appear in document.fonts as a loaded face.
@@ -324,7 +345,70 @@ const PAGE_SNAPSHOT = (serviceNames, companyName, rowTolerance, lineTolerance) =
   window.scrollTo(0, 0);
   const norm = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
   const round1 = (n) => Math.round(n * 10) / 10;
-  const visible = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+  // WHAT COUNTS AS VISIBLE, AND WHY A BOX IS NOT ENOUGH.
+  //
+  // THE MEASUREMENT BUG THIS CODE EXISTS TO NOT HAVE, stated before the code.
+  // This predicate used to be the rect alone:
+  //
+  //     const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0;
+  //
+  // A rect is a statement about LAYOUT and says nothing about PAINT. WordPress
+  // closes a navigation submenu with visibility:hidden and opacity:0 while
+  // keeping the container absolutely positioned at a real size, so every link
+  // in a closed dropdown hands back a full sized box. Under the old predicate
+  // the primary navigation of five items carrying three submenus measured 14
+  // "visible" links on 8 rows, and the row contract went RED against a
+  // navigation a reader sees on one row. It had never fired wrongly before
+  // because the menu it was written against was FLAT: no submenu existed to
+  // miscount, so the defect shape had never once been put in front of it.
+  //
+  // A false red costs as much as a false green: both teach the reader to stop
+  // believing the number.
+  //
+  // So both quantities are kept and both are reported, exactly as the
+  // paragraph measure above keeps lineBoxes beside fragmentRects: a control rod
+  // has to be able to prove that the old method over-counted the very same nav
+  // the new one gets right, on one fixture, in one browser.
+  //
+  //   laidOut  - the OLD predicate. The element occupies a box.
+  //   visible  - the box, AND the browser paints it where a reader can see it.
+  //
+  // The two CSS properties, and their two different rules, said out loud
+  // because they are not symmetrical:
+  //
+  //   visibility INHERITS. A child of a visibility:hidden container computes to
+  //   hidden itself, so reading the element's OWN computed value is the whole
+  //   test, and a child that sets visibility:visible back on itself computes to
+  //   visible and IS counted. That is the correct reading of the cascade and
+  //   not a special case: such a child really is on screen.
+  //
+  //   opacity does NOT inherit, but its effect composites down the subtree: an
+  //   ancestor at opacity 0 paints nothing regardless of what the child
+  //   declares, and no descendant can undo it. So opacity is walked UP the
+  //   ancestor chain and any zero anywhere on it hides the element.
+  //
+  // WHAT IS DELIBERATELY NOT CHANGED. An element scrolled out of view, or
+  // sitting below the fold, is STILL visible here: it is painted, the reader
+  // reaches it by scrolling, and the above-the-fold contracts in this file are
+  // the ones that judge position. display:none continues to be caught by the
+  // rect, exactly as before, because a display:none element has no box at all.
+  const laidOut = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+  const opaqueChain = (el) => {
+    for (let n = el; n !== null && n.nodeType === 1; n = n.parentElement) {
+      if (parseFloat(getComputedStyle(n).opacity) === 0) return false;
+    }
+    return true;
+  };
+  const visible = (el) => laidOut(el) && getComputedStyle(el).visibility === 'visible' && opaqueChain(el);
+  // Why an element the repaired predicate rejects was rejected, in words a
+  // reader of a failure can act on. Never "undefined": an element that is
+  // simply not laid out says so.
+  const whyHidden = (el) => {
+    if (!laidOut(el)) return 'no box at all';
+    if (getComputedStyle(el).visibility !== 'visible') return `visibility:${getComputedStyle(el).visibility}`;
+    if (!opaqueChain(el)) return 'opacity:0 on it or on an ancestor';
+    return 'visible';
+  };
   const ownText = (el) => [...el.childNodes].some((n) => n.nodeType === 3 && norm(n.nodeValue) !== '');
   const escapeRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const vw = window.innerWidth;
@@ -453,8 +537,11 @@ const PAGE_SNAPSHOT = (serviceNames, companyName, rowTolerance, lineTolerance) =
     if (!isTransparent(c)) { pageBackground = c; break; }
   }
   const headingRoot = document.querySelector('main');
-  const headings = (headingRoot === null ? [] : [...headingRoot.querySelectorAll('h1, h2')])
-    .filter((h) => visible(h) && norm(h.textContent) !== '')
+  const headingCandidates = (headingRoot === null ? [] : [...headingRoot.querySelectorAll('h1, h2')])
+    .filter((h) => norm(h.textContent) !== '');
+  const hiddenHeadings = headingCandidates.filter((h) => !visible(h));
+  const headings = headingCandidates
+    .filter((h) => visible(h))
     .map((h, index) => {
       const r = h.getBoundingClientRect();
       const cs = getComputedStyle(h);
@@ -488,7 +575,13 @@ const PAGE_SNAPSHOT = (serviceNames, companyName, rowTolerance, lineTolerance) =
   // Typefaces and the rendered type scale, over every element that actually
   // renders text of its own. Declared tiers that appear nowhere on the page
   // are deliberately invisible here: this measures what renders.
-  const textElements = [...document.querySelectorAll('body *')].filter((el) => ownText(el) && visible(el));
+  // Elements rendering text of their own that the page LAYS OUT but does not
+  // PAINT are excluded here and counted, so the exclusion is reported in the
+  // denominator of every judgement built on this census rather than taken
+  // silently. Text inside a closed dropdown is text no reader is being shown.
+  const textCandidates = [...document.querySelectorAll('body *')].filter((el) => ownText(el) && laidOut(el));
+  const textElements = textCandidates.filter((el) => visible(el));
+  const hiddenTextElements = textCandidates.length - textElements.length;
   const familyCounts = new Map();
   const sizeCounts = new Map();
   for (const el of textElements) {
@@ -519,27 +612,97 @@ const PAGE_SNAPSHOT = (serviceNames, companyName, rowTolerance, lineTolerance) =
   let bodyPx = null;
   let bodyChars = 0;
   for (const [px, chars] of bodyWeights) if (chars > bodyChars) { bodyPx = px; bodyChars = chars; }
-  const h1Sizes = [...document.querySelectorAll('h1')]
-    .filter((el) => visible(el) && norm(el.textContent) !== '')
-    .map((el) => round1(parseFloat(getComputedStyle(el).fontSize)));
+  const h1Candidates = [...document.querySelectorAll('h1')].filter((el) => norm(el.textContent) !== '');
+  const h1Elements = h1Candidates.filter((el) => visible(el));
+  const hiddenH1s = h1Candidates.length - h1Elements.length;
+  const h1Sizes = h1Elements.map((el) => round1(parseFloat(getComputedStyle(el).fontSize)));
+
+  // The headline treatment, as the browser resolves it. line-height computes
+  // to the keyword "normal" when nothing sets it, which is a real state and
+  // NOT a number: it is reported as null and named in words on the node side,
+  // never turned into a ratio nobody can read.
+  const h1Treatments = h1Elements.map((el, index) => {
+    const cs = getComputedStyle(el);
+    const fontSize = round1(parseFloat(cs.fontSize));
+    const rawLeading = String(cs.lineHeight || '');
+    const leadingPx = parseFloat(rawLeading);
+    const leadingIsNumber = Number.isFinite(leadingPx) && leadingPx > 0;
+    return {
+      index,
+      text: norm(el.textContent).slice(0, 40),
+      fontSize,
+      textTransform: String(cs.textTransform || ''),
+      letterSpacing: String(cs.letterSpacing || ''),
+      leadingRaw: rawLeading,
+      leadingPx: leadingIsNumber ? round1(leadingPx) : null,
+      leadingRatio: leadingIsNumber && fontSize > 0 ? Math.round((leadingPx / fontSize) * 1000) / 1000 : null,
+    };
+  });
 
   // Navigation. The primary navigation is the nav inside the header; a footer
   // link column is a different animal and this contract is not about it.
   const headerNavs = [...document.querySelectorAll('header nav')];
   const navRoots = headerNavs.length > 0 ? headerNavs : [...document.querySelectorAll('nav')];
   const navRegions = navRoots.map((nav, index) => {
-    const links = [...nav.querySelectorAll('a[href]')].filter(visible);
-    const tops = links.map((a) => Math.round(a.getBoundingClientRect().top)).sort((a, b) => a - b);
-    const rows = [];
-    for (const t of tops) if (rows.length === 0 || t - rows[rows.length - 1] > rowTolerance) rows.push(t);
-    return { index, source: headerNavs.length > 0 ? 'header nav' : 'nav', links: links.length, rows: rows.length, rowTops: rows };
+    // BOTH MEASURES, over one set of anchors, so a control rod can prove the
+    // two disagree on one fixture. `laidOutLinks` is what the old rect-only
+    // predicate counted: it includes every link in a closed submenu, because a
+    // closed submenu is positioned at a real size. `links` is what a reader is
+    // actually shown.
+    const allLinks = [...nav.querySelectorAll('a[href]')];
+    const laidOutLinks = allLinks.filter(laidOut);
+    const links = laidOutLinks.filter(visible);
+    const hidden = laidOutLinks.filter((a) => !visible(a));
+    const rowsOf = (els) => {
+      const tops = els.map((a) => Math.round(a.getBoundingClientRect().top)).sort((a, b) => a - b);
+      const out = [];
+      for (const t of tops) if (out.length === 0 || t - out[out.length - 1] > rowTolerance) out.push(t);
+      return out;
+    };
+    const rows = rowsOf(links);
+    const rowsLaidOut = rowsOf(laidOutLinks);
+
+    // TOP-LEVEL ITEMS, which is a different quantity from links and is the
+    // one a reader counts. A navigation is a list of lists: an item inside a
+    // submenu is a child of another item, not a sibling of it, so an item is
+    // top level exactly when no OTHER list item contains it. Counted over the
+    // DOM rather than over what is currently visible, because an item folded
+    // behind a toggle is still an item the reader can reach, and counting
+    // only the visible ones would let a nav buy its budget with display:none.
+    const items = [...nav.querySelectorAll('li')];
+    const topLevelItems = items.filter((li) => li.parentElement === null || li.parentElement.closest('li') === null);
+    // A navigation built from bare anchors with no list at all still has to
+    // be counted, so the anchors themselves are the items in that case.
+    const usedListItems = items.length > 0;
+    const topLevel = usedListItems ? topLevelItems : links;
+    return {
+      index,
+      source: headerNavs.length > 0 ? 'header nav' : 'nav',
+      links: links.length,
+      rows: rows.length,
+      rowTops: rows,
+      // The old measure, kept beside the new one and never judged on. It is
+      // here so a control rod can show the two disagreeing on one fixture.
+      linksLaidOut: laidOutLinks.length,
+      rowsLaidOut: rowsLaidOut.length,
+      rowTopsLaidOut: rowsLaidOut,
+      hiddenLinks: hidden.length,
+      hiddenWhy: hidden.length === 0 ? 'none' : hidden.slice(0, 6).map((a) => `"${norm(a.textContent).slice(0, 20)}" (${whyHidden(a)})`).join(', '),
+      items: items.length,
+      countedAs: usedListItems ? 'list items' : 'bare anchors',
+      topLevel: topLevel.length,
+      topLevelVisible: usedListItems ? topLevelItems.filter(visible).length : links.length,
+      topLevelText: topLevel.slice(0, 20).map((el) => norm(el.textContent).slice(0, 24)),
+    };
   });
 
   // Something actionable. A phone number counts wherever it sits, because for
   // a framing contractor the phone number IS the conversion. A contact call
   // to action counts only outside the navigation: a nav item is a way to
   // browse, not an invitation to act.
-  const anchors = [...document.querySelectorAll('a[href]')].filter(visible);
+  const anchorsLaidOut = [...document.querySelectorAll('a[href]')].filter(laidOut);
+  const anchors = anchorsLaidOut.filter(visible);
+  const hiddenAnchors = anchorsLaidOut.length - anchors.length;
   const describe = (a, kind) => {
     const r = a.getBoundingClientRect();
     return { kind, top: round1(r.top), height: round1(r.height), text: norm(a.textContent).slice(0, 40), href: String(a.getAttribute('href') || '').slice(0, 60) };
@@ -562,14 +725,14 @@ const PAGE_SNAPSHOT = (serviceNames, companyName, rowTolerance, lineTolerance) =
     plates,
     headers,
     headings,
-    headingScope: { mainPresent: headingRoot !== null, pageBackground, candidates: headingRoot === null ? 0 : headingRoot.querySelectorAll('h1, h2').length },
+    headingScope: { mainPresent: headingRoot !== null, pageBackground, candidates: headingRoot === null ? 0 : headingRoot.querySelectorAll('h1, h2').length, hidden: hiddenHeadings.length },
     services,
     mainAnchorCount: mainAnchors.length,
     name: { occurrences: nameOccurrences, textLength: bodyText.length },
-    fonts: { size: document.fonts.size, loadedFamilies, declaredFaces, usedFamilies: [...familyCounts], textElementCount: textElements.length },
-    type: { bodyPx, bodyChars, bodyWeights: [...bodyWeights], sizes: [...sizeCounts].sort((a, b) => a[0] - b[0]), h1Sizes, textElementCount: textElements.length },
+    fonts: { size: document.fonts.size, loadedFamilies, declaredFaces, usedFamilies: [...familyCounts], textElementCount: textElements.length, hiddenTextElements },
+    type: { bodyPx, bodyChars, bodyWeights: [...bodyWeights], sizes: [...sizeCounts].sort((a, b) => a[0] - b[0]), h1Sizes, h1Treatments, textElementCount: textElements.length, hiddenTextElements, hiddenH1s },
     navRegions,
-    actionables: { tel: telLinks, cta: ctaLinks, anchorCount: anchors.length },
+    actionables: { tel: telLinks, cta: ctaLinks, anchorCount: anchors.length, hiddenAnchors },
   };
 };
 
@@ -619,6 +782,102 @@ async function snapshotAt(url, viewport, label) {
     documentHeight: reported.documentHeight,
   };
   return { ...snapshot, settle, label, requested: { ...viewport }, viewport: measured };
+}
+
+// --- the condense probe: a reading taken in THREE document states ----------
+//
+// Every other reading in this file is taken with the document at the top,
+// because every other contract is stated at the top. The header condense is
+// the one contract that is ABOUT the difference between two states, so it
+// needs its own probe: rest, scrolled, and back at rest again.
+//
+// WHY BOTH DIRECTIONS, said before the code rather than after it. A rod
+// that only checks "after scrolling, the header is condensed" FAILS OPEN: it
+// passes on a header that is condensed permanently, which is not a condense
+// at all, it is a short header with a class name on it. It also passes on a
+// header that condenses and never comes back, which is worse than not
+// condensing: the reader scrolls to the top and the masthead has vanished.
+// So the rest state is asserted explicitly, the scrolled state is asserted
+// explicitly, the return to rest is asserted explicitly, and the failure says
+// which of the three missed.
+
+const HEADER_CONDENSE_PROBE = async (pattern, scrollTo) => {
+  const round1 = (n) => Math.round(n * 10) / 10;
+  const re = new RegExp(pattern, 'i');
+  const settle = async () => {
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+    await new Promise((r) => setTimeout(r, 150));
+  };
+  const headerEls = [...document.querySelectorAll('header')];
+  const outermost = headerEls.filter((h) => !headerEls.some((o) => o !== h && o.contains(h)));
+  const target = outermost.length > 0 ? outermost[0] : (headerEls.length > 0 ? headerEls[0] : null);
+  const carriers = () => [document.documentElement, document.body, ...headerEls].filter((n) => n !== null);
+  const read = () => {
+    const marked = carriers()
+      .filter((n) => re.test(String(n.className || '')))
+      .map((n) => `${String(n.tagName || '').toLowerCase()}.${String(n.className || '').slice(0, 60)}`);
+    const cs = target === null ? null : getComputedStyle(target);
+    const minHeightRaw = cs === null ? '' : String(cs.minHeight || '');
+    const minHeightPx = parseFloat(minHeightRaw);
+    return {
+      scrollY: Math.round(window.scrollY),
+      markedCount: marked.length,
+      marked,
+      classNames: carriers().map((n) => `${String(n.tagName || '').toLowerCase()}.${String(n.className || '').slice(0, 60)}`),
+      height: target === null ? null : round1(target.getBoundingClientRect().height),
+      minHeightRaw,
+      minHeightPx: Number.isFinite(minHeightPx) && minHeightPx > 0 ? round1(minHeightPx) : null,
+    };
+  };
+
+  window.scrollTo(0, 0);
+  window.dispatchEvent(new Event('scroll'));
+  await settle();
+  const rest = read();
+
+  window.scrollTo(0, scrollTo);
+  window.dispatchEvent(new Event('scroll'));
+  await settle();
+  const scrolled = read();
+
+  window.scrollTo(0, 0);
+  window.dispatchEvent(new Event('scroll'));
+  await settle();
+  const restored = read();
+
+  return {
+    rest,
+    scrolled,
+    restored,
+    headerCount: headerEls.length,
+    outermostCount: outermost.length,
+    innerHeight: window.innerHeight,
+    documentHeight: document.documentElement.scrollHeight,
+    scrollable: Math.max(0, document.documentElement.scrollHeight - window.innerHeight),
+    askedToScrollTo: scrollTo,
+  };
+};
+
+// `install` is for control rods only: a fixture page served from a data: url
+// gets its scroll behaviour installed from here rather than from an inline
+// script tag, because whether an inline script runs in a data: document is a
+// property of the browser's navigation rules and not of anything this rod is
+// trying to measure. The production reading passes nothing, so the real site
+// is measured exactly as it ships, through its own listener.
+async function condenseReadingAt(url, viewport, label, install = null) {
+  const browser = await browserOrFail();
+  await browser.viewport(viewport.width, viewport.height);
+  await browser.goto(url);
+  await browser.evaluate(SETTLE_IMAGES);
+  if (install !== null) {
+    const installed = await browser.evaluate(install.fn, ...(install.args || []));
+    assert.equal(installed && installed.installed, true, `the control fixture "${label}" could not have its scroll behaviour installed, so nothing below it measures anything: ${JSON.stringify(installed)}`);
+  }
+  const reported = await browser.evaluate(REPORT_VIEWPORT);
+  const where = `${label} at ${vpLabel(viewport)}`;
+  assertViewportMatches(reported, viewport, `${where}, before the condense probe`);
+  const reading = await browser.evaluate(HEADER_CONDENSE_PROBE, CONDENSED_CLASS_PATTERN, CONDENSE_SCROLL_PX);
+  return { ...reading, label: where };
 }
 
 // A fixture page, navigated to in the SAME real browser, so a control rod
@@ -728,6 +987,26 @@ function sealed(name, judge) {
     }
     return verdict;
   };
+}
+
+// --- guarantee four: what the visibility predicate excluded is never silent -
+//
+// The visible() predicate inside PAGE_SNAPSHOT filters six different censuses
+// in this file, and the look-pass repair made it stricter: an element the page
+// lays out but does not paint where a reader can see it (visibility:hidden, or
+// opacity 0 on it or on any ancestor) is no longer counted. A stricter filter
+// shrinks a denominator, and a denominator that shrinks without saying so is
+// the shape of every silent exemption this project has shipped. So every
+// judgement built on one of those censuses prints how many things were left
+// out of it.
+//
+// A reading assembled by hand inside a control rod carries no such count. A
+// missing count is reported as zero rather than as the text "undefined", which
+// the seal below would refuse and rightly: an unresolved quantity in a
+// diagnostic proves the predicate beside it decided nothing.
+function excluded(n, what) {
+  const count = Number.isFinite(n) && n > 0 ? n : 0;
+  return `${count} further ${what} laid out but NOT painted where a reader can see them (visibility:hidden, or opacity 0 on them or on an ancestor) were excluded from this census`;
 }
 
 // --- line length -----------------------------------------------------------
@@ -915,7 +1194,7 @@ function judgeTypefacesRaw(reading, where) {
     if (SYSTEM_FAMILIES.has(key) || loaded.has(key)) continue;
     unserved.push(`"${family}" (first choice on ${count} element(s))`);
   }
-  const denominator = `${where}: examined ${textElementCount} element(s) rendering text of their own, in ${usedFamilies.length} distinct first-choice famil(ies) (${usedFamilies.map(([f, n]) => `"${f}" x${n}`).join(', ')}); document.fonts carries ${size} face(s) (${declaredFaces && declaredFaces.length > 0 ? declaredFaces.join(', ') : 'none'}), ${loaded.size} of them loaded`;
+  const denominator = `${where}: examined ${textElementCount} element(s) rendering text of their own, in ${usedFamilies.length} distinct first-choice famil(ies) (${usedFamilies.map(([f, n]) => `"${f}" x${n}`).join(', ')}); ${excluded(reading.hiddenTextElements, 'text element(s)')}; document.fonts carries ${size} face(s) (${declaredFaces && declaredFaces.length > 0 ? declaredFaces.join(', ') : 'none'}), ${loaded.size} of them loaded`;
   if (unserved.length > 0) {
     return { ok: false, message: `${denominator}; ${usedFamilies.length - unserved.length} of ${usedFamilies.length} famil(ies) are either a generic or system stack or have a loaded face; the page asks the browser for ${unserved.join(', ')} and nothing serves them, so the reader sees a fallback the designer never chose` };
   }
@@ -935,7 +1214,7 @@ function judgeTypeScaleRaw(reading, where) {
     return { ok: false, message: `${where}: found no paragraph carrying text under <main>, so there is no body tier to measure the rest of the scale against` };
   }
   const tiers = sizes.map(([px]) => px);
-  const denominator = `${where}: examined ${textElementCount} element(s) rendering text of their own; the rendered scale is ${sizes.map(([px, n]) => `${px}px x${n}`).join(', ')}; body copy is ${bodyPx}px (the size ${bodyChars} character(s) of main-column prose are set in); h1 renders at ${h1Sizes.length > 0 ? h1Sizes.map((s) => `${s}px`).join(', ') : 'no h1 at all'}`;
+  const denominator = `${where}: examined ${textElementCount} element(s) rendering text of their own; ${excluded(reading.hiddenTextElements, 'text element(s)')}, so a tier or a family that renders ONLY inside a closed dropdown is not counted as a rendered tier; the rendered scale is ${sizes.map(([px, n]) => `${px}px x${n}`).join(', ')}; body copy is ${bodyPx}px (the size ${bodyChars} character(s) of main-column prose are set in); h1 renders at ${h1Sizes.length > 0 ? h1Sizes.map((s) => `${s}px`).join(', ') : 'no h1 at all'}`;
   const problems = [];
 
   if (bodyPx < MIN_BODY_PX || bodyPx > MAX_BODY_PX) {
@@ -981,7 +1260,12 @@ function judgeNavRowsRaw(snapshot) {
   if (empty.length === regions.length) {
     return { ok: false, message: `${where}: examined ${regions.length} navigation region(s) carrying 0 visible link(s) in total, so no row can be counted and this must not read as a pass` };
   }
-  const detail = regions.map((r) => `${r.source} #${r.index + 1} carries ${r.links} visible link(s) across ${r.rows} row(s) (tops ${r.rowTops.join(', ')})`).join('; ');
+  // The reading prints BOTH measures. `links` and `rows` are what a reader is
+  // shown and are the only numbers judged. `linksLaidOut` and `rowsLaidOut` are
+  // what the old rect-only predicate counted, and they are printed beside them
+  // so a reader of a failure can see at once whether a wrap is real or whether
+  // a closed dropdown was being counted as rows on the page.
+  const detail = regions.map((r) => `${r.source} #${r.index + 1} carries ${r.links} visible link(s) across ${r.rows} row(s) (tops ${r.rowTops.join(', ')}); the same region lays out ${Number.isFinite(r.linksLaidOut) ? r.linksLaidOut : r.links} link box(es) across ${Number.isFinite(r.rowsLaidOut) ? r.rowsLaidOut : r.rows} row(s), so ${Number.isFinite(r.hiddenLinks) ? r.hiddenLinks : 0} link(s) were excluded as laid out but not painted where a reader can see them: ${typeof r.hiddenWhy === 'string' && r.hiddenWhy !== '' ? r.hiddenWhy : 'none'}`).join('; ');
   const over = regions.filter((r) => r.rows > MAX_NAV_ROWS);
   if (over.length > 0) {
     return { ok: false, message: `${where}: examined ${regions.length} navigation region(s) against a budget of ${MAX_NAV_ROWS} row(s), ${regions.length - over.length} of ${regions.length} are within it: ${detail} - a navigation that wraps into a block of rows has stopped being a navigation and become an index of the site` };
@@ -1037,16 +1321,16 @@ function judgeActionAboveFoldRaw(snapshots) {
     const candidates = [...snap.actionables.tel, ...snap.actionables.cta];
     if (candidates.length === 0) {
       failed = true;
-      parts.push(`at ${vpLabel(snap.viewport)}: examined ${snap.actionables.anchorCount} visible anchor(s) on ${snap.label} and found 0 phone link(s) and 0 contact call(s) to action anywhere in the document - there is nothing for the reader to act on at all`);
+      parts.push(`at ${vpLabel(snap.viewport)}: examined ${snap.actionables.anchorCount} visible anchor(s) on ${snap.label} (${excluded(snap.actionables.hiddenAnchors, 'anchor(s)')}) and found 0 phone link(s) and 0 contact call(s) to action anywhere in the document - there is nothing for the reader to act on at all`);
       continue;
     }
     const above = candidates.filter((c) => c.top < vh && c.top + c.height > 0);
     const detail = candidates.map((c) => `${c.kind} "${c.text}" (${c.href}) at y=${c.top}`).join('; ');
     if (above.length === 0) {
       failed = true;
-      parts.push(`at ${vpLabel(snap.viewport)}: examined ${snap.actionables.anchorCount} visible anchor(s), of which ${candidates.length} are a phone link or a contact call to action, and 0 of those ${candidates.length} sit above the ${vh}px fold in a ${vp.documentHeight}px document: ${detail} - this is a framing contractor, and the phone number is the conversion`);
+      parts.push(`at ${vpLabel(snap.viewport)}: examined ${snap.actionables.anchorCount} visible anchor(s) (${excluded(snap.actionables.hiddenAnchors, 'anchor(s)')}), of which ${candidates.length} are a phone link or a contact call to action, and 0 of those ${candidates.length} sit above the ${vh}px fold in a ${vp.documentHeight}px document: ${detail} - this is a framing contractor, and the phone number is the conversion`);
     } else {
-      parts.push(`at ${vpLabel(snap.viewport)}: examined ${snap.actionables.anchorCount} visible anchor(s), of which ${candidates.length} are a phone link or a contact call to action and ${above.length} of those sit above the ${vh}px fold: ${detail}`);
+      parts.push(`at ${vpLabel(snap.viewport)}: examined ${snap.actionables.anchorCount} visible anchor(s) (${excluded(snap.actionables.hiddenAnchors, 'anchor(s)')}), of which ${candidates.length} are a phone link or a contact call to action and ${above.length} of those sit above the ${vh}px fold: ${detail}`);
     }
   }
   return { ok: !failed, message: parts.join(' | ') };
@@ -1107,7 +1391,7 @@ function judgeHeadingAlignmentRaw(snapshots) {
     const spine = headings.filter((h) => h.band === null);
     const describe = (h) => `#${h.index} <${h.level}> "${h.text}" left edge ${h.boxLeft}px (glyphs at ${h.glyphLeft}px, text-align ${h.textAlign})${h.band === null ? '' : `, inside <${h.band.tag} class "${h.band.className}"> painting ${h.band.color}`}`;
     const groups = clusterEdges(spine.map((h) => h.boxLeft), EDGE_TOLERANCE_PX);
-    const denominator = `${where}: examined ${headings.length} section heading(s), h1 or h2 rendering text, under <main>, against a tolerance of ${EDGE_TOLERANCE_PX}px; the page background is ${scope.pageBackground}; ${banded.length} of ${headings.length} sit inside an ancestor painting a background colour of its own and are exempt as a deliberate band, leaving ${spine.length} to compare across ${groups.length} distinct left edge(s) (${groups.map((g) => `${g.seed}px x${g.members.length}`).join(', ') || 'none'}); every heading: ${headings.map(describe).join('; ')}`;
+    const denominator = `${where}: examined ${headings.length} section heading(s), h1 or h2 rendering text, under <main>, against a tolerance of ${EDGE_TOLERANCE_PX}px (${excluded(scope.hidden, 'heading(s) carrying text')}, because a heading nobody is shown stands on no edge a reader can read); the page background is ${scope.pageBackground}; ${banded.length} of ${headings.length} sit inside an ancestor painting a background colour of its own and are exempt as a deliberate band, leaving ${spine.length} to compare across ${groups.length} distinct left edge(s) (${groups.map((g) => `${g.seed}px x${g.members.length}`).join(', ') || 'none'}); every heading: ${headings.map(describe).join('; ')}`;
     if (spine.length < 2) {
       failed = true;
       parts.push(`${denominator} - fewer than two headings are outside a band, so no two edges were ever compared and this must not read as a pass`);
@@ -1127,6 +1411,168 @@ function judgeHeadingAlignmentRaw(snapshots) {
 
 const judgeHeadingAlignment = sealed('judgeHeadingAlignment', judgeHeadingAlignmentRaw);
 
+// --- the headline is a HEADLINE, not a bigger paragraph --------------------
+//
+// THE ERROR CLASS THIS ROD IS THE ANSWER TO, restated because it is the same
+// one that already bit this file once. A contract phrased as a shape passes
+// the defective page. "h1 at least 2x body" was correct and green while the
+// client called the page horrible. So this contract names a number the
+// current page fails: 56/17 = 3.3 today, against 6.0 owed. Six is not a
+// house style, it is the point at which a headline stops reading as a large
+// paragraph and starts reading as a masthead, which is the whole complaint.
+//
+// The smallest h1 on the page is judged, not the largest, so a page carrying
+// one enormous hero and one ordinary h1 cannot average its way through.
+
+function judgeHeadlineScaleRaw(reading, where) {
+  const { bodyPx, bodyChars, h1Sizes, sizes, textElementCount } = reading;
+  if (textElementCount === 0 || sizes.length === 0) {
+    return { ok: false, message: `${where}: examined ${textElementCount} element(s) rendering text of their own across ${sizes.length} distinct rendered size(s) - a headline scale check over nothing is not a pass` };
+  }
+  if (bodyPx === null) {
+    return { ok: false, message: `${where}: found no paragraph carrying text under <main>, so there is no body tier to measure the headline against and no ratio can be formed` };
+  }
+  if (h1Sizes.length === 0) {
+    return { ok: false, message: `${where}: body copy is ${bodyPx}px and the page renders no visible h1 carrying text at all, so the headline tier does not exist to be measured; a page with no headline has no scale` };
+  }
+  const smallest = Math.min(...h1Sizes);
+  const ratio = smallest / bodyPx;
+  const denominator = `${where}: body copy is ${bodyPx}px (the size ${bodyChars} character(s) of main-column prose are set in) and the page renders ${h1Sizes.length} visible h1 at ${h1Sizes.map((s) => `${s}px`).join(', ')} (${excluded(reading.hiddenH1s, 'h1 carrying text')}); the smallest of them is ${smallest}px, a ratio of ${ratio.toFixed(2)} against a floor of ${MIN_H1_TO_BODY_RATIO.toFixed(1)}`;
+  if (ratio < MIN_H1_TO_BODY_RATIO) {
+    return { ok: false, message: `CONTRACT: the headline sits at least ${MIN_H1_TO_BODY_RATIO.toFixed(1)} times body copy, so the page opens with a masthead rather than with a larger paragraph. WORLD: ${denominator}. FAILURE: the headline is ${(MIN_H1_TO_BODY_RATIO - ratio).toFixed(2)} of a ratio short. A proportion this tight reads as a document, and a well proportioned document is exactly what a client calls horrible in four seconds: nothing on the page is asserting itself.` };
+  }
+  return { ok: true, message: `${denominator}: the headline carries the page` };
+}
+
+const judgeHeadlineScale = sealed('judgeHeadlineScale', judgeHeadlineScaleRaw);
+
+// --- the headline is SET, not merely large ---------------------------------
+//
+// Size alone gives an enormous sentence. What makes a display line read as
+// drawn rather than typed is the treatment: caps, and leading pulled tight
+// enough that a two line headline reads as one block instead of as two
+// stacked sentences. Today: no transform at all, and 1.15 leading, which is
+// body-copy leading applied to 56px type.
+//
+// Leading is judged as a RATIO of the rendered font size, not in pixels,
+// because a threshold in pixels would be a different contract at every step
+// of the ramp. A line-height that computes to the keyword "normal" is a real
+// state and is reported in words: it is not a number and is never turned into
+// one.
+
+function judgeHeadlineTreatmentRaw(reading, where) {
+  const treatments = Array.isArray(reading.h1Treatments) ? reading.h1Treatments : [];
+  if (treatments.length === 0) {
+    return { ok: false, message: `${where}: examined 0 visible h1 carrying text, so there is no headline to inspect and inspecting nothing is not a pass` };
+  }
+  const describe = (t) => `h1 #${t.index} ("${t.text}") renders at ${t.fontSize}px, text-transform ${t.textTransform === '' ? 'not resolved at all' : t.textTransform}, line-height ${t.leadingRaw === '' ? 'not resolved at all' : t.leadingRaw}${t.leadingRatio === null ? ' (the keyword form, which is not a number this rod can ratio)' : ` (${t.leadingRatio.toFixed(2)} of its font size)`}`;
+  const denominator = `${where}: examined all ${treatments.length} visible h1 carrying text against a contract of uppercase and leading at or below ${MAX_H1_LEADING_RATIO.toFixed(2)} of the font size: ${treatments.map(describe).join('; ')}`;
+  const problems = [];
+  const notUpper = treatments.filter((t) => t.textTransform !== 'uppercase');
+  if (notUpper.length > 0) {
+    problems.push(`${notUpper.length} of ${treatments.length} h1 do not render in uppercase (${notUpper.map((t) => `#${t.index} is ${t.textTransform === '' ? 'not resolved at all' : t.textTransform}`).join(', ')}); sentence case at display size reads as a sentence that happens to be big`);
+  }
+  const unmeasurable = treatments.filter((t) => t.leadingRatio === null);
+  if (unmeasurable.length > 0) {
+    problems.push(`${unmeasurable.length} of ${treatments.length} h1 resolve line-height to a keyword rather than a length (${unmeasurable.map((t) => `#${t.index} is ${t.leadingRaw === '' ? 'not resolved at all' : t.leadingRaw}`).join(', ')}), which means nothing sets the leading; the browser's own leading is body-copy leading and at display size it opens the headline into two stacked sentences`);
+  }
+  const loose = treatments.filter((t) => t.leadingRatio !== null && t.leadingRatio > MAX_H1_LEADING_RATIO);
+  if (loose.length > 0) {
+    problems.push(`${loose.length} of ${treatments.length} h1 are set with leading above ${MAX_H1_LEADING_RATIO.toFixed(2)} (${loose.map((t) => `#${t.index} at ${t.leadingRatio.toFixed(2)}`).join(', ')}); a display line wants its lines to lock together, and body leading at display size leaves a gap a reader reads as a paragraph break`);
+  }
+  if (problems.length > 0) {
+    return { ok: false, message: `CONTRACT: every rendered h1 is SET as a display line: uppercase, with leading at or below ${MAX_H1_LEADING_RATIO.toFixed(2)} of its own font size. Size alone produces an enormous sentence; the treatment is what makes it read as drawn. WORLD: ${denominator}. FAILURE: ${3 - problems.length} of 3 limbs hold; ${problems.join(' | ')}.` };
+  }
+  return { ok: true, message: `${denominator}; all 3 limbs hold` };
+}
+
+const judgeHeadlineTreatment = sealed('judgeHeadlineTreatment', judgeHeadlineTreatmentRaw);
+
+// --- the navigation is a decision, not a table of contents ------------------
+//
+// The existing nav contract counts ROWS, which is a contract about wrapping.
+// This one counts TOP-LEVEL ITEMS, which is a contract about editing. Thirteen
+// items on one row is still thirteen decisions handed to the reader at the
+// door, and it is what this site ships today.
+//
+// A submenu item is NOT a top-level item and is not counted here: a nested
+// list is how a navigation of five carries a site of twenty, and forbidding
+// it would forbid the fix. The denominator is taken from the rendered nav.
+
+function judgeNavTopLevelRaw(snapshot) {
+  const regions = snapshot.navRegions;
+  const where = `at ${vpLabel(snapshot.viewport)} on ${snapshot.label}`;
+  if (regions.length === 0) {
+    return { ok: false, message: `${where}: examined 0 navigation region(s) - there is no navigation to count, and counting nothing is not a pass` };
+  }
+  const empty = regions.filter((r) => r.topLevel === 0);
+  if (empty.length === regions.length) {
+    return { ok: false, message: `${where}: examined ${regions.length} navigation region(s) and every one carries 0 top-level item(s), so there is nothing to count and this must not read as a pass` };
+  }
+  const detail = regions.map((r) => `${r.source} #${r.index + 1} carries ${r.topLevel} top-level item(s) counted as ${r.countedAs} (${r.topLevelVisible} of them visible) out of ${r.items} list item(s) and ${r.links} visible link(s) in total: ${r.topLevelText.join(' / ')}`).join('; ');
+  const denominator = `${where}: examined ${regions.length} navigation region(s) against a budget of ${MAX_NAV_TOP_LEVEL} top-level item(s), counting an item as top level exactly when no other list item contains it, so a submenu entry is not counted: ${detail}`;
+  const over = regions.filter((r) => r.topLevel > MAX_NAV_TOP_LEVEL);
+  if (over.length > 0) {
+    return { ok: false, message: `CONTRACT: the primary navigation offers at most ${MAX_NAV_TOP_LEVEL} top-level items, because a navigation is a set of decisions somebody made on the reader's behalf and a list of everything is the absence of that decision. Nesting is allowed and is the intended fix: a submenu entry is not a top-level item. WORLD: ${denominator}. FAILURE: ${regions.length - over.length} of ${regions.length} region(s) are within the budget and ${over.length} exceed it (${over.map((r) => `${r.source} #${r.index + 1} at ${r.topLevel}`).join(', ')}). A door with thirteen handles on it is not a door.` };
+  }
+  return { ok: true, message: `${denominator}; all ${regions.length} are within it` };
+}
+
+const judgeNavTopLevel = sealed('judgeNavTopLevel', judgeNavTopLevelRaw);
+
+// --- the header condenses, and comes back -----------------------------------
+
+function judgeHeaderCondenseRaw(reading) {
+  const where = reading.label;
+  if (reading.headerCount === 0) {
+    return { ok: false, message: `${where}: found 0 <header> element(s) in the document, so there is no header to condense and measuring nothing is not a pass` };
+  }
+  if (reading.scrollable < MIN_SCROLLABLE_PX) {
+    return { ok: false, message: `${where}: the document is ${reading.documentHeight}px tall in a ${reading.innerHeight}px viewport, leaving ${reading.scrollable}px of scroll against the ${MIN_SCROLLABLE_PX}px this probe needs. FAILURE: a condense-on-scroll contract measured on a page that cannot be scrolled proves nothing in either direction, and an unprovable contract must not read as a satisfied one.` };
+  }
+  if (reading.scrolled.scrollY < MIN_SCROLLABLE_PX) {
+    return { ok: false, message: `${where}: the probe asked the document to scroll to y=${reading.askedToScrollTo} and it came to rest at y=${reading.scrolled.scrollY}, below the ${MIN_SCROLLABLE_PX}px this contract needs. FAILURE: the scrolled state was never entered, so nothing about it was measured.` };
+  }
+  const state = (s) => `scrollY=${s.scrollY}, ${s.markedCount} element(s) carrying a class matching "${CONDENSED_CLASS_PATTERN}" (${s.markedCount === 0 ? 'none' : s.marked.join(', ')}), header height ${s.height === null ? 'not measurable' : `${s.height}px`}, computed min-height ${s.minHeightRaw === '' ? 'not resolved' : s.minHeightRaw}`;
+  const denominator = `${where}: found ${reading.headerCount} <header> element(s), ${reading.outermostCount} of them outermost, in a ${reading.documentHeight}px document with ${reading.scrollable}px of scroll available. AT REST: ${state(reading.rest)}. SCROLLED to y=${reading.scrolled.scrollY}: ${state(reading.scrolled)}. BACK AT REST: ${state(reading.restored)}`;
+
+  const problems = [];
+  if (reading.rest.markedCount > 0) {
+    problems.push(`AT REST the header is ALREADY condensed: ${reading.rest.markedCount} element(s) carry the condensed class at scrollY=${reading.rest.scrollY}. A header that is condensed at the top of the page is not a header that condenses, it is a short header with a class name on it, and a rod that only checked the scrolled state would have passed it`);
+  }
+  if (reading.scrolled.markedCount === 0) {
+    problems.push(`SCROLLED to y=${reading.scrolled.scrollY} the header is still NOT condensed: 0 element(s) carry a class matching "${CONDENSED_CLASS_PATTERN}", so nothing toggles and the masthead keeps its full height over every screenful of the page`);
+  }
+  if (reading.restored.markedCount > 0) {
+    problems.push(`BACK AT REST at scrollY=${reading.restored.scrollY} the header is still condensed: ${reading.restored.markedCount} element(s) still carry the class. A toggle that only goes one way is worse than no toggle: the reader returns to the top of the page and the masthead has gone`);
+  }
+
+  const restMin = reading.rest.minHeightPx;
+  const scrolledMin = reading.scrolled.minHeightPx;
+  if (restMin === null) {
+    problems.push(`AT REST the header resolves min-height to ${reading.rest.minHeightRaw === '' ? 'nothing at all' : reading.rest.minHeightRaw}, which is not a length. The rest height is what the condense is measured against, so it has to be declared: a bar whose height is only whatever its contents happen to need has no full state to return to`);
+  } else if (scrolledMin === null) {
+    problems.push(`SCROLLED the header resolves min-height to ${reading.scrolled.minHeightRaw === '' ? 'nothing at all' : reading.scrolled.minHeightRaw} where the rest state declares ${restMin}px, so the condensed state declares no floor of its own`);
+  } else if (!(scrolledMin < restMin)) {
+    problems.push(`the header's declared min-height does not shrink: ${restMin}px at rest and ${scrolledMin}px scrolled. The class toggling without the height moving is a class that paints nothing`);
+  }
+
+  const restHeight = reading.rest.height;
+  const scrolledHeight = reading.scrolled.height;
+  if (restHeight === null || scrolledHeight === null) {
+    problems.push('the header\'s rendered height could not be measured in one of the two states, so the shrink cannot be confirmed');
+  } else if (!(scrolledHeight < restHeight)) {
+    problems.push(`the header's RENDERED height does not shrink either: ${restHeight}px at rest and ${scrolledHeight}px scrolled. Whatever the class does, the reader gets back no screen space at all`);
+  }
+
+  if (problems.length > 0) {
+    return { ok: false, message: `CONTRACT: the header proves BOTH states. At the top of the page it is NOT condensed: no element carries a condensed class and the bar stands at its declared rest min-height. After a scroll it IS condensed: the class appears AND both the declared min-height and the rendered height shrink. And it returns when the reader comes back to the top. WORLD: ${denominator}. FAILURE: ${problems.length} limb(s) missed: ${problems.join(' | ')}.` };
+  }
+  return { ok: true, message: `${denominator}: the header stands full at the top, condenses on scroll in class and in height, and comes back` };
+}
+
+const judgeHeaderCondense = sealed('judgeHeaderCondense', judgeHeaderCondenseRaw);
+
 // Every judgement this file publishes, in one list, so the hygiene control rod
 // below can prove the seal is on all of them rather than on the ones somebody
 // remembered. A guard applied to nine of ten judgements is not a guard.
@@ -1140,13 +1586,19 @@ const SEALED_JUDGEMENTS = [
   ['judgeTypefaces', judgeTypefaces],
   ['judgeTypeScale', judgeTypeScale],
   ['judgeNavRows', judgeNavRows],
+  ['judgeNavTopLevel', judgeNavTopLevel],
+  ['judgeHeadlineScale', judgeHeadlineScale],
+  ['judgeHeadlineTreatment', judgeHeadlineTreatment],
+  ['judgeHeaderCondense', judgeHeaderCondense],
   ['judgeWidthUse', judgeWidthUse],
   ['judgeActionAboveFold', judgeActionAboveFold],
   ['judgeHeadingAlignment', judgeHeadingAlignment],
 ];
 
 // ===========================================================================
-// The eleven contracts, measured on the rendered site.
+// The contracts, measured on the rendered site. Eleven were here before the
+// look pass; it adds four more, and each of the four names the number the
+// page measures TODAY so that number fails.
 // ===========================================================================
 
 test('design look: body prose in the main content column sets 60 to 75 characters per line, measured over real line boxes at 1440x900', async () => {
@@ -1213,6 +1665,30 @@ test('design look: the rendered type scale has a floor and a tier in use below b
 test('design look: the primary navigation wraps to no more than two rows at 1440x900', async () => {
   const snap = await snapshotAt(HOME, NARROW, HOME_LABEL);
   const verdict = judgeNavRows(snap);
+  assert.ok(verdict.ok, verdict.message);
+});
+
+test(`design look: the rendered headline sits at least ${MIN_H1_TO_BODY_RATIO.toFixed(1)} times body copy at 1440x900, so the page opens with a masthead rather than a larger paragraph`, async () => {
+  const snap = await snapshotAt(HOME, NARROW, HOME_LABEL);
+  const verdict = judgeHeadlineScale(snap.type, `at ${vpLabel(snap.viewport)} on ${snap.label}`);
+  assert.ok(verdict.ok, verdict.message);
+});
+
+test(`design look: every rendered h1 is SET as a display line at 1440x900, uppercase and with leading at or below ${MAX_H1_LEADING_RATIO.toFixed(2)} of its own font size`, async () => {
+  const snap = await snapshotAt(HOME, NARROW, HOME_LABEL);
+  const verdict = judgeHeadlineTreatment(snap.type, `at ${vpLabel(snap.viewport)} on ${snap.label}`);
+  assert.ok(verdict.ok, verdict.message);
+});
+
+test(`design look: the primary navigation offers at most ${MAX_NAV_TOP_LEVEL} top-level items at 1440x900, counted over the rendered nav with submenu entries excluded`, async () => {
+  const snap = await snapshotAt(HOME, NARROW, HOME_LABEL);
+  const verdict = judgeNavTopLevel(snap);
+  assert.ok(verdict.ok, verdict.message);
+});
+
+test('design look: the header proves BOTH states at 1440x900 - full and unmarked at the top of the page, condensed in class AND in height after a scroll, and full again on returning to the top', async () => {
+  const reading = await condenseReadingAt(HOME, NARROW, HOME_LABEL);
+  const verdict = judgeHeaderCondense(reading);
   assert.ok(verdict.ok, verdict.message);
 });
 
@@ -1627,6 +2103,374 @@ test('control rod: the nav-row check catches thirteen links across more than two
 
   const none = await snapshotAt(fixture('<header><p>a header with no navigation at all</p></header>'), NARROW, 'no-nav fixture');
   assert.equal(judgeNavRows(none).ok, false, 'a page with no navigation region at all must fail rather than pass on an empty measurement');
+});
+
+// ---------------------------------------------------------------------------
+// THE SUBMENU FIXTURES: a navigation in the shape WordPress really ships.
+//
+// Five top-level items on one row, the first three carrying a submenu whose
+// container is ABSOLUTELY POSITIONED AT A REAL SIZE, exactly as core's
+// navigation/style.min.css positions it. The four states below differ from
+// each other in the two properties that close a dropdown and in NOTHING else,
+// which is what makes the rod below a discrimination rather than an opinion.
+//
+//   closed          visibility:hidden AND opacity:0 - what core ships
+//   hiddenOnly      visibility:hidden alone
+//   transparentOnly opacity:0 alone
+//   open            the same container, on screen
+//
+// The arithmetic is fixed and stated here so the assertions below are counting
+// rather than guessing: 5 top-level links plus 3 submenus of 4 is 17 anchors.
+// Every one of the 17 has a real box. A reader of the closed page sees 5.
+const SUBMENU_STATES = {
+  closed: 'visibility:hidden;opacity:0',
+  hiddenOnly: 'visibility:hidden',
+  transparentOnly: 'opacity:0',
+  open: 'visibility:visible;opacity:1',
+};
+const SUBMENU_TOP_LEVEL = 5;
+const SUBMENU_CARRIERS = 3;
+const SUBMENU_PER_MENU = 4;
+const SUBMENU_TOTAL_LINKS = SUBMENU_TOP_LEVEL + (SUBMENU_CARRIERS * SUBMENU_PER_MENU);
+
+const submenuNavFixture = (state, options = {}) => {
+  const rebelIndex = Number.isInteger(options.rebelIndex) ? options.rebelIndex : -1;
+  const zeroSizeTop = options.zeroSizeTop === true;
+  const offsetPx = Number.isInteger(options.offsetPx) ? options.offsetPx : 0;
+  const items = Array.from({ length: SUBMENU_TOP_LEVEL }, (unused, i) => {
+    const sub = i < SUBMENU_CARRIERS
+      ? `<ul style="position:absolute;top:100%;left:0;width:220px;margin:0;padding:0;list-style:none;${SUBMENU_STATES[state]}">${Array.from({ length: SUBMENU_PER_MENU }, (u2, j) => {
+        const rebel = i === 0 && j === rebelIndex ? 'visibility:visible;' : '';
+        return `<li style="display:block;list-style:none"><a href="/p${i}-${j}/" style="display:block;height:24px;${rebel}">${NAV_LABELS[(i + j) % NAV_LABELS.length]}</a></li>`;
+      }).join('')}</ul>`
+      : '';
+    const anchorStyle = zeroSizeTop && i === SUBMENU_TOP_LEVEL - 1
+      ? 'display:inline-block;width:0;height:0;overflow:hidden'
+      : 'display:inline-block;height:24px';
+    return `<li style="position:relative;flex:0 0 auto;white-space:nowrap;list-style:none"><a href="/p${i}/" style="${anchorStyle}">${NAV_LABELS[i]}</a>${sub}</li>`;
+  }).join('');
+  return `<body style="margin:0"><header style="margin-top:${offsetPx}px"><nav style="width:1400px"><ul style="${NAV_ROW_STYLE}">${items}</ul></nav></header><main><p>copy</p></main>`;
+};
+
+test('control rod: the visibility predicate reads a closed dropdown as hidden, so a nav of five items carrying three submenus counts five links on one row where the rect-only predicate counted seventeen across five, while a nav that genuinely wraps, a dropdown that is really open, and a link scrolled below the fold are all still counted exactly as before', async () => {
+  // ONE. THE DEFECT THIS REPAIR EXISTS FOR, driven end to end.
+  //
+  // Measured on the served site before this repair: "header nav #1 carries 14
+  // visible link(s) across 8 row(s)". The navigation was correct. The predicate
+  // was not: it asked the rect whether an element had a box and called that
+  // visible, so every link in a closed dropdown counted as a row on the page.
+  // The fixture below is that shape, and BOTH measures are taken from it, so
+  // the disagreement between them is the proof rather than a claim.
+  const closed = await snapshotAt(fixture(submenuNavFixture('closed')), NARROW, 'closed-submenu nav fixture');
+  assert.equal(closed.navRegions.length, 1, `this control rod measures ONE navigation region and the fixture rendered ${closed.navRegions.length}; a rod that examined a different number of things than it believes has proved nothing`);
+  const region = closed.navRegions[0];
+
+  assert.equal(region.linksLaidOut, SUBMENU_TOTAL_LINKS, `the fixture must really lay out all ${SUBMENU_TOTAL_LINKS} anchors with real boxes, closed dropdown included, or it does not carry the defect shape at all; it laid out ${region.linksLaidOut}`);
+  assert.ok(region.rowsLaidOut > MAX_NAV_ROWS, `THE OLD PREDICATE ON THIS VERY FIXTURE: counting every laid-out box, this nav reads as ${region.rowsLaidOut} row(s), over the budget of ${MAX_NAV_ROWS}. That is the false red the served site printed as "14 visible link(s) across 8 row(s)". If this stops being over budget the fixture has stopped carrying the defect and every assertion below it proves nothing.`);
+
+  assert.equal(region.links, SUBMENU_TOP_LEVEL, `THE ASSERTION THAT FAILS AGAINST THE OLD HELPER, and the whole proof that this repair is real rather than decorative: a reader of this page sees ${SUBMENU_TOP_LEVEL} links, and the repaired predicate counts ${region.links}. Under the rect-only predicate this number was ${region.linksLaidOut}.`);
+  assert.equal(region.rows, 1, `and those ${SUBMENU_TOP_LEVEL} links sit on ONE row; the reading says ${region.rows} row(s) at tops ${region.rowTops.join(', ')}`);
+  assert.equal(region.hiddenLinks, SUBMENU_TOTAL_LINKS - SUBMENU_TOP_LEVEL, `and the ${SUBMENU_TOTAL_LINKS - SUBMENU_TOP_LEVEL} submenu links must be counted as excluded rather than silently dropped; the reading excluded ${region.hiddenLinks}`);
+
+  const rClosed = judgeNavRows(closed);
+  assert.equal(rClosed.ok, true, `a navigation of ${SUBMENU_TOP_LEVEL} items whose dropdowns are closed occupies one row and must PASS: ${rClosed.message}`);
+  assert.match(rClosed.message, /carries 5 visible link\(s\) across 1 row\(s\)/, 'the passing message must report what a reader is shown');
+  assert.match(rClosed.message, /lays out 17 link box\(es\) across \d+ row\(s\)/, 'and it must print the old measure beside it, so a reader can tell a real wrap from a closed dropdown being counted');
+  assert.match(rClosed.message, /12 link\(s\) were excluded as laid out but not painted/, 'and the exclusion must be counted out loud: an exemption that shrinks a denominator invisibly is the defect this file exists to catch');
+  assert.match(rClosed.message, /visibility:hidden/, 'and it must name WHY each excluded link was excluded, in the words of the property that hid it');
+
+  // The row rod and the top-level rod must still disagree about what they
+  // measure. A nav of five with three real submenus is edited, not an index.
+  assert.equal(judgeNavTopLevel(closed).ok, true, `and the TOP-LEVEL contract must pass on this same fixture: nesting is the intended fix and ${SUBMENU_TOP_LEVEL} top-level items are within the budget of ${MAX_NAV_TOP_LEVEL}: ${judgeNavTopLevel(closed).message}`);
+
+  // TWO. THE ROD MUST STILL CATCH A REAL WRAP. Built from plainly visible
+  // links, nothing hidden anywhere, at the width that makes them wrap. If this
+  // ever stops failing the repair has blinded the rod and must be reverted.
+  const wrapped = await snapshotAt(fixture(navFixture(400)), NARROW, 'genuinely wrapping nav fixture');
+  const rWrapped = judgeNavRows(wrapped);
+  assert.equal(rWrapped.ok, false, `THE ROD MUST STILL FIRE: thirteen plainly visible links wrapping into a block of rows is the defect this contract was written for, and no visibility repair may excuse it: ${rWrapped.message}`);
+  assert.equal(wrapped.navRegions[0].hiddenLinks, 0, `and not one of those thirteen links may be excused as hidden, or the fixture is proving something else; ${wrapped.navRegions[0].hiddenLinks} were excluded`);
+  assert.equal(wrapped.navRegions[0].links, wrapped.navRegions[0].linksLaidOut, 'on a nav with nothing hidden the two measures must agree exactly, which is what shows the repair changed nothing about an ordinary navigation');
+
+  // THREE. EACH PROPERTY ON ITS OWN. visibility:hidden and opacity:0 are two
+  // different mechanisms with two different inheritance rules, and a predicate
+  // that caught only one of them would pass half of what WordPress ships.
+  const hiddenOnly = await snapshotAt(fixture(submenuNavFixture('hiddenOnly')), NARROW, 'visibility-hidden submenu fixture');
+  assert.equal(hiddenOnly.navRegions[0].links, SUBMENU_TOP_LEVEL, `visibility:hidden alone must hide a submenu; ${hiddenOnly.navRegions[0].links} link(s) were counted`);
+  assert.equal(hiddenOnly.navRegions[0].linksLaidOut, SUBMENU_TOTAL_LINKS, 'and the hidden links must still have had real boxes, or this state is not the one being tested');
+
+  const transparentOnly = await snapshotAt(fixture(submenuNavFixture('transparentOnly')), NARROW, 'opacity-zero submenu fixture');
+  assert.equal(transparentOnly.navRegions[0].links, SUBMENU_TOP_LEVEL, `opacity:0 on the container must hide every link inside it even though opacity does NOT inherit, because its effect composites down the subtree and no descendant can undo it; ${transparentOnly.navRegions[0].links} link(s) were counted`);
+  assert.equal(transparentOnly.navRegions[0].linksLaidOut, SUBMENU_TOTAL_LINKS, 'and those links must still have had real boxes');
+
+  // And the inheritance rule stated the other way round: visibility DOES
+  // inherit, and a child that sets it back to visible on itself really is on
+  // screen and must be counted. A predicate that walked ancestors for
+  // visibility instead of reading the computed value would get this wrong.
+  const rebel = await snapshotAt(fixture(submenuNavFixture('hiddenOnly', { rebelIndex: 2 })), NARROW, 'visibility-visible child fixture');
+  assert.equal(rebel.navRegions[0].links, SUBMENU_TOP_LEVEL + 1, `a submenu link that sets visibility:visible on itself inside a hidden container IS painted and must be counted: expected ${SUBMENU_TOP_LEVEL + 1}, the reading counted ${rebel.navRegions[0].links}`);
+
+  // FOUR. A DROPDOWN THAT IS REALLY OPEN IS REALLY COUNTED. The repair must
+  // not make the rod blind to what is on the screen.
+  const open = await snapshotAt(fixture(submenuNavFixture('open')), NARROW, 'open-submenu nav fixture');
+  assert.equal(open.navRegions[0].links, SUBMENU_TOTAL_LINKS, `every one of the ${SUBMENU_TOTAL_LINKS} links of an OPEN navigation must be counted; ${open.navRegions[0].links} were`);
+  assert.equal(open.navRegions[0].hiddenLinks, 0, 'and nothing may be excused as hidden on a navigation that is entirely on screen');
+  assert.equal(judgeNavRows(open).ok, false, 'a navigation standing permanently open across five rows of the page IS a navigation that has become an index, and must be caught');
+
+  // FIVE. WHAT THE REPAIR DELIBERATELY DID NOT CHANGE.
+  //
+  // A zero sized link has no box and was excluded before this repair for that
+  // reason; it still is, and for the same reason.
+  const zeroSize = await snapshotAt(fixture(submenuNavFixture('closed', { zeroSizeTop: true })), NARROW, 'zero-size link fixture');
+  assert.equal(zeroSize.navRegions[0].links, SUBMENU_TOP_LEVEL - 1, `a link with no box at all must be excluded exactly as it was before this repair: expected ${SUBMENU_TOP_LEVEL - 1}, counted ${zeroSize.navRegions[0].links}`);
+  assert.equal(zeroSize.navRegions[0].linksLaidOut, SUBMENU_TOTAL_LINKS - 1, 'and it must be absent from the OLD measure too, which is what shows this exclusion predates the repair rather than arriving with it');
+
+  // A link scrolled out of view is painted, the reader reaches it by
+  // scrolling, and it is counted exactly as before. Position is judged by the
+  // above-the-fold contracts in this file and never by this predicate.
+  const belowFold = await snapshotAt(fixture(`<body style="margin:0"><div style="height:2000px"></div><header><nav style="width:400px">${NAV_LABELS.map((l, i) => `<a href="/p${i}/">${l}</a>`).join(' ')}</nav></header><main><p>copy</p></main>`), NARROW, 'below-the-fold nav fixture');
+  assert.equal(belowFold.navRegions[0].links, NAV_LABELS.length, `a navigation sitting 2000px down the document is painted and must still be counted in full: expected ${NAV_LABELS.length}, counted ${belowFold.navRegions[0].links}`);
+  assert.equal(belowFold.navRegions[0].hiddenLinks, 0, 'and none of it may be excused as hidden merely for being out of view');
+  assert.equal(judgeNavRows(belowFold).ok, false, 'and it must still be caught for wrapping, wherever on the page it sits');
+});
+
+test('control rod: every census the visibility predicate filters reports what it excluded, so a stricter predicate can never shrink a denominator in silence', async () => {
+  // The same page twice, identical but for the two properties that hide the
+  // second copy of everything. Each pair of readings is what proves the count
+  // moved AND that the movement is stated in the diagnostic a reader sees.
+  const shown = '<h1 style="font-size:115px;line-height:0.9;text-transform:uppercase">Groves</h1><h2>Service area</h2><p>The crew framed the whole house in eleven working days and the owner walked the deck each morning.</p><p><a href="tel:+17072950069">(707) 295-0069</a></p>';
+  const hiddenTwin = '<div style="visibility:hidden"><h1 style="font-size:40px">Hidden headline</h1><h2>Hidden section</h2><p>Hidden prose nobody is being shown at all.</p><p><a href="tel:+17075550000">(707) 555-0000</a></p></div>';
+
+  const plain = await snapshotAt(fixture(`<body style="font:17px/1.6 sans-serif;margin:0"><main>${shown}</main>`), NARROW, 'visible-census fixture');
+  const twinned = await snapshotAt(fixture(`<body style="font:17px/1.6 sans-serif;margin:0"><main>${shown}${hiddenTwin}</main>`), NARROW, 'hidden-twin census fixture');
+
+  assert.ok(twinned.type.hiddenTextElements > 0, `the hidden twin must really have been laid out and really have been excluded, or this rod is measuring nothing; ${twinned.type.hiddenTextElements} text element(s) were excluded`);
+  assert.equal(plain.type.hiddenTextElements, 0, 'and the page without the twin must exclude nothing, which is what shows the count tracks the page rather than a constant');
+  assert.equal(twinned.type.textElementCount, plain.type.textElementCount, 'the hidden twin must add NOTHING to the counted census, which is the repair; if this ever differs the predicate has stopped honouring visibility');
+  assert.equal(twinned.type.hiddenH1s, 1, `the hidden 40px h1 must be excluded and counted as excluded; ${twinned.type.hiddenH1s} were`);
+  assert.equal(twinned.headingScope.hidden, 2, `and both hidden section headings must be excluded from the spine and counted; ${twinned.headingScope.hidden} were`);
+  assert.equal(twinned.actionables.hiddenAnchors, 1, `and the hidden phone link must be excluded from what a reader can act on and counted; ${twinned.actionables.hiddenAnchors} were`);
+
+  // THE DIRECTION THIS MOVES EACH ROD, proven rather than argued. The hidden
+  // 40px h1 is SMALLER than the visible one, so under the old predicate it
+  // would have been the h1 the headline-scale contract judged - the rod judges
+  // the smallest - and it would have printed a ratio of 40/17 = 2.35 against a
+  // floor of 6.0 over a page whose real headline is 115px.
+  const rScale = judgeHeadlineScale(twinned.type, 'hidden-twin census fixture');
+  assert.equal(rScale.ok, true, `the headline this page really shows is 115px over 17px and must PASS; a hidden 40px h1 is not a headline anybody is reading: ${rScale.message}`);
+  assert.match(rScale.message, /1 further h1 carrying text laid out but NOT painted/, 'and the h1 it did not judge must be reported, or the exemption is silent');
+
+  const rAction = judgeActionAboveFold([twinned]);
+  assert.equal(rAction.ok, true, `the visible phone link is above the fold and must pass: ${rAction.message}`);
+  assert.match(rAction.message, /1 further anchor\(s\) laid out but NOT painted/, 'and the hidden phone link must be reported as excluded rather than counted as something the reader can act on');
+
+  const rAlign = judgeHeadingAlignment([twinned]);
+  assert.match(rAlign.message, /2 further heading\(s\) carrying text laid out but NOT painted/, 'and the heading spine must report the headings it did not compare');
+
+  const rFaces = judgeTypefaces(twinned.fonts, 'hidden-twin census fixture');
+  assert.match(rFaces.message, /further text element\(s\) laid out but NOT painted/, 'and the typeface census must report the elements it did not read a family from');
+
+  const rTiers = judgeTypeScale(twinned.type, 'hidden-twin census fixture');
+  assert.match(rTiers.message, /a tier or a family that renders ONLY inside a closed dropdown is not counted as a rendered tier/, 'and the type scale must say out loud that its census is what a reader is shown, because that is the one place this repair can make a rod more permissive rather than less');
+
+  // A reading assembled by hand carries no exclusion count at all. It must
+  // print zero rather than the word the seal refuses, or every control rod in
+  // this file that hands a judgement a literal would start throwing.
+  const byHand = judgeHeadlineScale({ bodyPx: 17, bodyChars: 400, sizes: [[17, 4], [115, 1]], h1Sizes: [115], textElementCount: 5 }, 'a hand-built reading');
+  assert.equal(byHand.ok, true, `a hand-built reading with no exclusion count must still produce a verdict: ${byHand.message}`);
+  assert.match(byHand.message, /0 further h1 carrying text laid out but NOT painted/, 'and a missing count must read as zero, never as an unresolved quantity the seal would refuse');
+});
+
+// Fixtures for the look pass's own rods. The nav ones are built as real
+// nested lists, because "top level" is a statement about nesting and a flat
+// row of anchors cannot exercise it.
+// A real nested list, laid out on one row, so the difference between "links",
+// "rows" and "top-level items" can be exercised independently of each other.
+const NAV_ROW_STYLE = 'display:flex;flex-wrap:nowrap;gap:8px;list-style:none;margin:0;padding:0';
+const navListFixture = (topLevel, submenuPer) => {
+  const items = Array.from({ length: topLevel }, (unused, i) => {
+    const sub = submenuPer === 0 ? '' : `<ul style="${NAV_ROW_STYLE}">${Array.from({ length: submenuPer }, (u2, j) => `<li><a href="/p${i}-${j}/">${NAV_LABELS[(i + j) % NAV_LABELS.length]}</a></li>`).join('')}</ul>`;
+    return `<li style="flex:0 0 auto;white-space:nowrap"><a href="/p${i}/">${NAV_LABELS[i % NAV_LABELS.length]}</a>${sub}</li>`;
+  }).join('');
+  return `<header><nav style="width:1400px"><ul style="${NAV_ROW_STYLE}">${items}</ul></nav></header><main><p>copy</p></main>`;
+};
+
+// A scrollable page carrying a header with a declared rest height and a
+// declared condensed height. `classOnly` deliberately declares no condensed
+// height at all, so the class can toggle while nothing moves.
+const condenseFixture = (mode) => {
+  const css = mode === 'classOnly'
+    ? 'header{min-height:96px}'
+    : 'header{min-height:96px} header.is-condensed{min-height:60px}';
+  return [
+    `<style>body{margin:0}${css}</style>`,
+    '<header><p style="margin:0">Groves Residential Framing</p></header>',
+    '<main style="height:3000px"><p>copy</p></main>',
+  ].join('');
+};
+
+// The scroll behaviour, installed into the fixture from here. Shaped like the
+// listener a theme ships: one class, toggled from a scroll event.
+const CONDENSE_INSTALL = (mode) => {
+  const header = document.querySelector('header');
+  if (header === null) return { installed: false, why: 'the fixture carries no header element' };
+  const apply = () => {
+    const past = window.scrollY > 24;
+    if (mode === 'working') header.classList.toggle('is-condensed', past);
+    else if (mode === 'stuck') header.classList.add('is-condensed');
+    else if (mode === 'oneway') { if (past) header.classList.add('is-condensed'); }
+    else if (mode === 'classOnly') header.classList.toggle('is-condensed-noop', past);
+  };
+  window.addEventListener('scroll', apply);
+  apply();
+  return { installed: true, mode };
+};
+
+const condenseBehaviour = (mode) => ({ fn: CONDENSE_INSTALL, args: [mode] });
+
+test(`control rod: the headline-scale check catches today's 3.3 ratio, passes a ${MIN_H1_TO_BODY_RATIO.toFixed(1)} one, and refuses a page with no headline or no body prose`, async () => {
+  const prose = 'The crew framed the whole house in eleven working days and the owner walked the deck each morning. ';
+  const defect = await snapshotAt(fixture(`<body style="font:17px/1.6 sans-serif"><main><h1 style="font-size:56px">Groves</h1><p>${prose}</p></main>`), NARROW, 'headline defect fixture');
+  const rDefect = judgeHeadlineScale(defect.type, 'headline defect fixture');
+  assert.equal(rDefect.ok, false, `TODAY'S REAL SHAPE, 56px over 17px: a ratio of 3.3 that every shape-only type contract in this file passes. It must be caught here: ${rDefect.message}`);
+  assert.match(rDefect.message, /a ratio of 3\.29 against a floor of 6\.0/, 'the failure must print the ratio it measured and the floor it measured against, both, or a reader cannot tell how far off the page is');
+
+  const fixed = await snapshotAt(fixture(`<body style="font:17px/1.6 sans-serif"><main><h1 style="font-size:115px">Groves</h1><p>${prose}</p></main>`), NARROW, 'headline fixed fixture');
+  const rFixed = judgeHeadlineScale(fixed.type, 'headline fixed fixture');
+  assert.equal(rFixed.ok, true, `115px over 17px is 6.76 and must PASS, or this rod can only ever print red: ${rFixed.message}`);
+
+  // The smallest h1 is judged, so a page cannot average its way through on
+  // one enormous hero.
+  const mixed = await snapshotAt(fixture(`<body style="font:17px/1.6 sans-serif"><main><h1 style="font-size:160px">Groves</h1><p>${prose}</p><h1 style="font-size:40px">Also a headline</h1></main>`), NARROW, 'headline mixed fixture');
+  assert.equal(judgeHeadlineScale(mixed.type, 'headline mixed fixture').ok, false, 'one enormous hero beside an ordinary h1 must NOT satisfy this contract: the smallest headline is the one judged');
+
+  const noH1 = await snapshotAt(fixture(`<body style="font:17px/1.6 sans-serif"><main><h2 style="font-size:115px">Groves</h2><p>${prose}</p></main>`), NARROW, 'headline-less fixture');
+  const rNone = judgeHeadlineScale(noH1.type, 'headline-less fixture');
+  assert.equal(rNone.ok, false, 'a page with no h1 at all must fail rather than pass on a ratio it could not form');
+  assert.match(rNone.message, /renders no visible h1 carrying text at all/, 'the failure must say the headline is missing rather than reporting a ratio problem');
+
+  assert.equal(judgeHeadlineScale({ bodyPx: null, bodyChars: 0, sizes: [[56, 1]], h1Sizes: [56], textElementCount: 1 }, 'no-prose reading').ok, false, 'a page with no main-column prose has no body tier and must fail rather than pass on a ratio against nothing');
+  assert.equal(judgeHeadlineScale({ bodyPx: null, bodyChars: 0, sizes: [], h1Sizes: [], textElementCount: 0 }, 'empty reading').ok, false, 'a page rendering no text at all must fail rather than pass on an empty scale');
+});
+
+test(`control rod: the headline-treatment check catches sentence case, catches 1.15 leading, catches an unset line-height, and passes a display line set in caps at ${MAX_H1_LEADING_RATIO.toFixed(2)} leading`, async () => {
+  const defect = await snapshotAt(fixture('<main><h1 style="font-size:56px;line-height:1.15">Groves Residential Framing</h1><p>copy</p></main>'), NARROW, 'treatment defect fixture');
+  const rDefect = judgeHeadlineTreatment(defect.type, 'treatment defect fixture');
+  assert.equal(rDefect.ok, false, `TODAY'S REAL SHAPE: no transform at all and body-copy leading of 1.15 applied to 56px type: ${rDefect.message}`);
+  assert.match(rDefect.message, /do not render in uppercase/, 'the failure must name the case limb');
+  assert.match(rDefect.message, /set with leading above 0\.95/, 'the failure must name the leading limb');
+  assert.match(rDefect.message, /1 of 3 limbs hold/, 'the failure must report how many of the three limbs held');
+
+  const capsOnly = await snapshotAt(fixture('<main><h1 style="font-size:56px;line-height:1.15;text-transform:uppercase">Groves Residential Framing</h1><p>copy</p></main>'), NARROW, 'caps-only fixture');
+  const rCaps = judgeHeadlineTreatment(capsOnly.type, 'caps-only fixture');
+  assert.equal(rCaps.ok, false, 'caps alone must not close this contract: an enormous line of capitals set at body leading still opens into two stacked sentences');
+  assert.match(rCaps.message, /2 of 3 limbs hold/, 'and the partial pass must be reported as a partial pass');
+
+  const leadingOnly = await snapshotAt(fixture('<main><h1 style="font-size:56px;line-height:0.9">Groves Residential Framing</h1><p>copy</p></main>'), NARROW, 'leading-only fixture');
+  assert.equal(judgeHeadlineTreatment(leadingOnly.type, 'leading-only fixture').ok, false, 'and tight leading alone must not close it either');
+
+  const unset = await snapshotAt(fixture('<main><h1 style="font-size:56px;text-transform:uppercase">Groves Residential Framing</h1><p>copy</p></main>'), NARROW, 'unset-leading fixture');
+  const rUnset = judgeHeadlineTreatment(unset.type, 'unset-leading fixture');
+  assert.equal(rUnset.ok, false, 'an h1 whose leading nothing sets must be caught rather than silently skipped: the browser keyword is body leading in disguise');
+  assert.match(rUnset.message, /resolve line-height to a keyword rather than a length/, 'the keyword state must be reported in words and never turned into a ratio');
+
+  const fixed = await snapshotAt(fixture('<main><h1 style="font-size:115px;line-height:0.9;text-transform:uppercase">Groves Residential Framing</h1><p>copy</p></main>'), NARROW, 'treatment fixed fixture');
+  const rFixed = judgeHeadlineTreatment(fixed.type, 'treatment fixed fixture');
+  assert.equal(rFixed.ok, true, `a display line set in caps at 0.9 leading must PASS, or this rod can only ever print red: ${rFixed.message}`);
+  assert.match(rFixed.message, /all 3 limbs hold/, 'the passing message must report the denominator it held over');
+
+  // Every h1 on the page is judged, so one correct hero cannot cover a second
+  // headline set as body copy.
+  const mixed = await snapshotAt(fixture('<main><h1 style="font-size:115px;line-height:0.9;text-transform:uppercase">Groves</h1><p>copy</p><h1 style="font-size:56px;line-height:1.4">Recent work</h1></main>'), NARROW, 'treatment mixed fixture');
+  assert.equal(judgeHeadlineTreatment(mixed.type, 'treatment mixed fixture').ok, false, 'a second h1 left at body leading must be caught: this contract is over ALL of them, and its denominator says so');
+
+  assert.equal(judgeHeadlineTreatment({ h1Treatments: [] }, 'empty reading').ok, false, 'a page with no h1 at all must fail rather than pass on an inspection of nothing');
+});
+
+test(`control rod: the nav top-level check catches today's thirteen items on ONE row, passes ${MAX_NAV_TOP_LEVEL} top-level items carrying a deep submenu, and refuses a nav with nothing in it`, async () => {
+  const defect = await snapshotAt(fixture(navListFixture(13, 0)), NARROW, 'nav top-level defect fixture');
+  const rDefect = judgeNavTopLevel(defect);
+  assert.equal(rDefect.ok, false, `THE DEFECT THE ROW CONTRACT CANNOT SEE: thirteen items laid out comfortably on one row. The row rod passes it; a reader still gets thirteen decisions at the door: ${rDefect.message}`);
+  assert.match(rDefect.message, /carries 13 top-level item\(s\)/, 'the failure must report the count it took from the rendered nav');
+  assert.equal(judgeNavRows(defect).ok, true, 'and the ROW contract must PASS on this same fixture, which is the whole reason this second contract exists: the two measure different things');
+
+  const nested = await snapshotAt(fixture(navListFixture(4, 6)), NARROW, 'nav nested fixture');
+  const rNested = judgeNavTopLevel(nested);
+  assert.equal(rNested.ok, true, `four top-level items carrying six submenu entries each is 28 links and must PASS: nesting is the intended fix and this rod must not forbid it: ${rNested.message}`);
+  assert.match(rNested.message, /carries 4 top-level item\(s\)/, 'and the passing message must show that the 24 submenu entries were excluded rather than silently counted');
+
+  const atBudget = await snapshotAt(fixture(navListFixture(MAX_NAV_TOP_LEVEL, 0)), NARROW, 'nav at-budget fixture');
+  assert.equal(judgeNavTopLevel(atBudget).ok, true, `exactly ${MAX_NAV_TOP_LEVEL} top-level items must pass, because the budget is stated as at most and a boundary that fails at its own value is a different contract`);
+  const overBudget = await snapshotAt(fixture(navListFixture(MAX_NAV_TOP_LEVEL + 1, 0)), NARROW, 'nav over-budget fixture');
+  assert.equal(judgeNavTopLevel(overBudget).ok, false, `and one more than ${MAX_NAV_TOP_LEVEL} must fail, which is what proves the boundary sits where this contract says it does`);
+
+  // A nav that hides its overflow behind display:none must not buy the budget.
+  const hidden = await snapshotAt(fixture(`<header><nav style="width:1400px"><ul>${Array.from({ length: 13 }, (unused, i) => `<li style="${i > 3 ? 'display:none' : ''}"><a href="/p${i}/">${NAV_LABELS[i]}</a></li>`).join('')}</ul></nav></header><main><p>copy</p></main>`), NARROW, 'nav hidden-overflow fixture');
+  const rHidden = judgeNavTopLevel(hidden);
+  assert.equal(rHidden.ok, false, 'hiding nine of thirteen items with display:none must NOT close this contract: they are still items, and a budget bought with a stylesheet is not an editing decision');
+  assert.match(rHidden.message, /4 of them visible/, 'and the visible count must be reported beside the counted one, so the exemption a reader might expect is visibly not being taken');
+
+  const flat = await snapshotAt(fixture(navFixture(1400)), NARROW, 'nav flat-anchor fixture');
+  assert.equal(judgeNavTopLevel(flat).ok, false, 'a navigation built from bare anchors with no list at all must still be counted, at thirteen, rather than fall through a list-shaped hole');
+
+  const empty = await snapshotAt(fixture('<header><nav></nav></header><main><p>copy</p></main>'), NARROW, 'nav empty fixture');
+  const rEmpty = judgeNavTopLevel(empty);
+  assert.equal(rEmpty.ok, false, 'a navigation carrying nothing must fail rather than pass on a count of zero');
+  assert.match(rEmpty.message, /every one carries 0 top-level item\(s\)/, 'the zero failure must say the count was zero rather than reporting the nav as edited');
+
+  const none = await snapshotAt(fixture('<header><p>a header with no navigation at all</p></header><main><p>copy</p></main>'), NARROW, 'nav absent fixture');
+  assert.equal(judgeNavTopLevel(none).ok, false, 'and a page with no navigation region at all must fail rather than pass on an empty measurement');
+});
+
+test('control rod: the header-condense check proves BOTH directions - it catches a header stuck condensed at the top, catches one that never condenses, catches one that condenses and never returns, catches a class that moves no height, and passes a header that really toggles', async () => {
+  const working = await condenseReadingAt(fixture(condenseFixture('working')), NARROW, 'condense working fixture', condenseBehaviour('working'));
+  const rWorking = judgeHeaderCondense(working);
+  assert.equal(rWorking.ok, true, `a header that stands full at the top, condenses on scroll and comes back must PASS, or this rod can only ever print red: ${rWorking.message}`);
+  assert.match(rWorking.message, /AT REST: scrollY=0, 0 element\(s\) carrying a class/, 'the passing message must state the rest reading it took');
+  // CONDUCTOR REPAIR (Catrina, 2026-08-06). This asserted the literal y=400, which is
+  // CONDENSE_SCROLL_PX -- the position the probe ASKS for, not the one it REACHES, and so it
+  // contradicted its own assertion text ("the scroll position it actually reached"). A working
+  // condense reaches 364, not 400, and the 36px gap is exactly the header's own condense delta
+  // (96px -> 60px): the condense shortens the document under the scroll, and the browser shifts
+  // the scroll position down to compensate. The tell is that the 'never condenses' fixture below
+  // still matches y=400 and always did -- a header that never shrinks never moves the document.
+  // Repaired to assert the reading is REAL and SELF-CONSISTENT rather than a chosen number: the
+  // reported target and the reported scrollY must be the same value. That is STRICTER than the
+  // literal it replaces (it now cross-checks two numbers agree, where before it checked one), so
+  // this narrows the control rod and does not soften it.
+  assert.match(rWorking.message, /SCROLLED to y=(\d+): scrollY=\1,/, 'and the scrolled reading must report the scroll position it ACTUALLY reached, with the reported target and the reported scrollY agreeing');
+
+  // THE FAIL-OPEN THIS ROD EXISTS FOR. A header carrying the condensed
+  // class permanently satisfies "after scrolling it is condensed" and is not
+  // a condense at all. A one-direction rod passes it; this one must not.
+  const stuck = await condenseReadingAt(fixture(condenseFixture('stuck')), NARROW, 'condense stuck fixture', condenseBehaviour('stuck'));
+  const rStuck = judgeHeaderCondense(stuck);
+  assert.equal(rStuck.ok, false, `a header stuck condensed from the first paint must be caught: it satisfies the scrolled half of this contract perfectly and satisfies nothing a reader cares about: ${rStuck.message}`);
+  assert.match(rStuck.message, /AT REST the header is ALREADY condensed/, 'the failure must name the REST state as the one that missed, not the scrolled one');
+
+  const never = await condenseReadingAt(fixture(condenseFixture('never')), NARROW, 'condense never fixture', condenseBehaviour('never'));
+  const rNever = judgeHeaderCondense(never);
+  assert.equal(rNever.ok, false, `TODAY'S REAL SHAPE: a header that never condenses at all: ${rNever.message}`);
+  assert.match(rNever.message, /SCROLLED to y=400 the header is still NOT condensed/, 'the failure must name the SCROLLED state as the one that missed');
+
+  const oneway = await condenseReadingAt(fixture(condenseFixture('oneway')), NARROW, 'condense one-way fixture', condenseBehaviour('oneway'));
+  const rOneway = judgeHeaderCondense(oneway);
+  assert.equal(rOneway.ok, false, 'a toggle that only goes one way must be caught: the reader returns to the top and the masthead has gone');
+  assert.match(rOneway.message, /BACK AT REST at scrollY=0 the header is still condensed/, 'the failure must name the return-to-rest state');
+
+  const classOnly = await condenseReadingAt(fixture(condenseFixture('classOnly')), NARROW, 'condense class-only fixture', condenseBehaviour('classOnly'));
+  const rClassOnly = judgeHeaderCondense(classOnly);
+  assert.equal(rClassOnly.ok, false, 'a class that toggles and paints nothing must be caught: the contract is about the height a reader gets back, and a class name is not a height');
+  assert.match(rClassOnly.message, /min-height does not shrink/, 'the failure must say the height did not move rather than reporting a missing class');
+
+  // And a page that cannot be scrolled proves nothing in either direction.
+  const unscrollable = await condenseReadingAt(fixture('<style>body{margin:0}header{min-height:96px}</style><header><p>Groves</p></header><main><p>a short page</p></main>'), NARROW, 'condense unscrollable fixture');
+  const rUnscrollable = judgeHeaderCondense(unscrollable);
+  assert.equal(rUnscrollable.ok, false, 'a document with no scroll in it must fail rather than pass on a condense that could never have been triggered');
+  assert.match(rUnscrollable.message, /of scroll against the 200px this probe needs/, 'the unprovable failure must say the probe could not run rather than reporting the header as broken');
+
+  const headerless = await condenseReadingAt(fixture('<main style="height:3000px"><p>a page with no header element at all</p></main>'), NARROW, 'condense headerless fixture');
+  assert.equal(judgeHeaderCondense(headerless).ok, false, 'a document with no header at all must fail rather than pass on a measurement of nothing');
 });
 
 test('control rod: the width-use check catches a fixed 352px band that is identical at both viewports and passes a band that grows with the viewport', async () => {
