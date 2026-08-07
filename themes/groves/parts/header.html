@@ -1,6 +1,10 @@
 <!-- One bar, three rows, and a hard height budget: the regulated facts on the
-     first row, the lockup and both telephone numbers on the second, the menu
-     on the third. The bar is sticky and it is opaque, which is a decision and
+     first row, the lockup and both telephone numbers on the second, the way
+     through the site on the third. The rows are stated in that order here and
+     only here; what a telephone-sized viewport rearranges them into is a
+     stylesheet's business and is written out in style.css, because markup has
+     no breakpoint and this arrangement is the approved one.
+     The bar is sticky and it is opaque, which is a decision and
      not a default: a translucent masthead sliding over photography leaves
      every run of text on it painted on a ground nothing can resolve, and text
      whose ground cannot be resolved cannot be graded for contrast at all.
@@ -100,6 +104,25 @@
 </div>
 <!-- /wp:group -->
 
+<!-- THE LOCKUP AND BOTH TELEPHONE NUMBERS SHARE ONE ROW: the mark at the left
+     edge, the numbers at the right, the group's own space-between doing the
+     work, and the navigation on the row under them. That is the masthead the
+     operator signed off on, and NOTHING IN THIS FILE MOVES TO SUIT A
+     VIEWPORT. Markup has no breakpoint: an element moved here to buy a
+     telephone a row is an element moved at every width, including the one
+     that is already approved, and the only contract any rod in this repo
+     states about this bar is its aggregate HEIGHT. A rearrangement made for a
+     phone would therefore have redrawn the desk masthead with nothing red to
+     say so.
+
+     WHAT THE TELEPHONE VIEWPORT DOES WITH THESE SAME THREE ROWS, stated here
+     so a reader of this file is not surprised by the rendering: on a phone the
+     menu button has to become a 44px target, and a 44px target given a row of
+     its own costs the bar a row it cannot afford. So at the one breakpoint
+     style.css already switches at, this group's own BOX is dissolved and the
+     bar's rows are re-laid: the mark and the menu button share the second
+     line, and both numbers take the third. That happens entirely in style.css,
+     which carries the whole arithmetic beside the rules that do it. -->
 <!-- wp:group {"className":"site-header__bar","style":{"spacing":{"blockGap":{"top":"var:preset|spacing|10","left":"var:preset|spacing|40"}}},"layout":{"type":"flex","flexWrap":"wrap","justifyContent":"space-between","verticalAlignment":"center"}} -->
 <div class="wp-block-group site-header__bar">
 

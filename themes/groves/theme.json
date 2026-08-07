@@ -322,6 +322,10 @@
 				"height": "7rem",
 				"ground": "var(--wp--preset--color--bg)"
 			},
+			"tap": {
+				"min": "2.75rem",
+				"pad": "0.625rem"
+			},
 			"heroLockup": {
 				"mark": "26rem",
 				"markPhone": "12rem",
