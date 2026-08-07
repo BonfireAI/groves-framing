@@ -8,7 +8,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Slug: groves/service-page
  * Categories: text
  * Description: The one shape all six trade pages take: a numbered sheet mark,
- * the trade's own name, a labelled draft lede, the trade's own leading frame
+ * the trade's own name, a lede marked in the source, the trade's leading frame
  * where the record holds one, the jobs really filed under that trade drawn
  * from the record, the designed empty state when it carries none, and the
  * compliance facts read out of the plugin's options table.
@@ -61,12 +61,24 @@ if ( ! defined( 'ABSPATH' ) ) {
  * at render time. So this file carries no trade name, cannot name the wrong one
  * on five pages out of six, and a seventh trade cannot appear here at all.
  *
- * THE LEDE IS LABELLED AND THAT IS DELIBERATE. Nobody has given us the client's
- * sentence for what any of these six trades covers. Those are facts about a
- * licensed contractor's own services, a plausible sentence in their place would
- * read as theirs, and nobody would ever think to question it. So the line
- * carries its own label until the client replaces it. The label is not a defect;
- * removing it without sourcing the words is the defect.
+ * THE LEDE IS MARKED IN THE SOURCE AND NOT ON THE SCREEN, and this is the one
+ * sentence on all six sheets that this factory wrote. Nobody has given us the
+ * client's sentence for what any of these six trades covers. Those are facts
+ * about a licensed contractor's own services, and a plausible sentence in their
+ * place would read as theirs with nobody ever thinking to question it. So the
+ * line states only what this project really holds a source for, the three
+ * counties and the fact that the telephone is the only way in, and it claims
+ * nothing at all about what the trade covers, which is the fact nobody sourced.
+ *
+ * The line it replaced said out loud, in large type at the top of all six
+ * sheets, that it was draft copy. That was the honest thing to print while
+ * these pages were scaffolding and the wrong thing to hand the client at a
+ * demo, because a page that says it is a draft is read as unfinished work. The
+ * honesty did not go away: it moved into an HTML comment standing directly
+ * above the line, invisible to a reader and returned by a grep for POC
+ * PLACEHOLDER, so nothing this factory wrote can ever be mistaken for the
+ * client's own words. Replacing the line with his sentence and deleting the
+ * marker together is the close. Deleting the marker alone is not.
  *
  * WHAT IS STATED PLAINLY, WITH NO LABEL, is what this project really holds: the
  * trade's own name, the jobs filed under it with the towns the client's own
@@ -362,7 +374,7 @@ if ( $groves_banded ) {
 }
 ?>
 <!-- THE MASTHEAD. The eyebrow carrying the sheet mark, the trade's own name,
-     the one sentence we do not have yet, and, where the record answers with
+     the one sentence the client still owes us, and, where the record answers with
      one, the trade's leading frame beside them. It is stated ONCE and painted
      in four states, the ground and the name's column each turning on their own
      axis, and every one of those states is decided above rather than here, so a
@@ -392,8 +404,9 @@ if ( $groves_banded ) {
 
 <!-- wp:post-title {"level":1} /-->
 
+<!-- POC PLACEHOLDER: client copy owed -->
 <!-- wp:paragraph {"fontSize":"large","textColor":"ink-soft"} -->
-<p class="has-ink-soft-color has-text-color has-large-font-size">DRAFT COPY, needs the client's sign off: one sentence naming what this trade covers, in the client's own words, is still owed.</p>
+<p class="has-ink-soft-color has-text-color has-large-font-size">Residential work across Sonoma County, Marin County, and Napa County. What a job under this trade takes is settled on the telephone, before any bid.</p>
 <!-- /wp:paragraph -->
 
 </div>

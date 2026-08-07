@@ -64,38 +64,26 @@
 <h2 class="wp-block-heading">The work</h2>
 <!-- /wp:heading -->
 
-<!-- The index states its own step under the heading rather than leaning on
-     the group's block gap, for the reason set out at length in
-     page-the-crew.html: the index class zeroes its own block margins and
-     outranks the layout rule, so without this the heading sits flush on the
-     first card at a measured gap of exactly 0px. -->
-<!-- wp:list {"className":"service-index","style":{"spacing":{"margin":{"top":"var:preset|spacing|30"}}}} -->
-<ul class="wp-block-list service-index" style="margin-top:var(--wp--preset--spacing--30)">
-<!-- wp:list-item -->
-<li><a href="/framing/">Framing</a></li>
-<!-- /wp:list-item -->
+<!-- THE SIX TRADES ARE NOT TYPED HERE ANY MORE. They were, in full, in the
+     client's own spelling, and so were the same six on the crew page and on
+     the hiring page: four files carrying one list, which is a list that gets
+     corrected three times and left wrong once. They are drawn by
+     groves/service-index, the one file that says what this business sells.
 
-<!-- wp:list-item -->
-<li><a href="/rough-carpentry/">Rough Carpentry</a></li>
-<!-- /wp:list-item -->
-
-<!-- wp:list-item -->
-<li><a href="/remodelling/">Remodelling</a></li>
-<!-- /wp:list-item -->
-
-<!-- wp:list-item -->
-<li><a href="/foundations/">Foundations</a></li>
-<!-- /wp:list-item -->
-
-<!-- wp:list-item -->
-<li><a href="/grading/">Grading</a></li>
-<!-- /wp:list-item -->
-
-<!-- wp:list-item -->
-<li><a href="/siding/">Siding</a></li>
-<!-- /wp:list-item -->
-</ul>
-<!-- /wp:list -->
+     THE WRAPPER IS WHAT CARRIES THE STEP. ul.service-index zeroes its own
+     block margins in style.css, because it is a grid whose gaps are the
+     grid's, and a class selector on the element beats the layout rule a
+     group's block gap is written as. The list alone would therefore sit flush
+     under the heading at a measured gap of exactly 0px, a defect that has
+     shipped on this site before. The wrapper group has no such override, so
+     the heading's own group gap reaches it, and .sheet-index-wrap restyles
+     the same six anchors into numbered index rows exactly as the front page
+     draws them. -->
+<!-- wp:group {"className":"sheet-index-wrap","layout":{"type":"default"}} -->
+<div class="wp-block-group sheet-index-wrap">
+<!-- wp:pattern {"slug":"groves/service-index"} /-->
+</div>
+<!-- /wp:group -->
 
 <!-- wp:paragraph {"className":"measure","fontSize":"small"} -->
 <p class="measure has-small-font-size">Or call <a href="tel:+17072950069">(707) 295-0069</a> or <a href="tel:+17076965582">(707) 696-5582</a>.</p>

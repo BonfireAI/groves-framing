@@ -114,6 +114,26 @@
 // stray one from reading as clean - a census that drops to zero REFUSES
 // rather than passing on an empty comparison.
 //
+// WHAT WAS REPAIRED ON 2026-08-06, and it is the same shape of repair as the
+// one above: an INSTRUMENT that refused on the wrong denominator. The
+// no-upscale rod has two limbs, srcset candidates and <img> width attributes,
+// and it returned on the FIRST going empty without ever running the second. It
+// then printed its own diagnosis - "found 0 srcset candidate(s) ... a
+// no-upscale check over zero candidates measures nothing" - over a tree where
+// the second limb was measuring a real photograph against its real pixels.
+//
+// The srcset limb is empty because THEME LAW 3 is being honoured: a photograph
+// reaches a page as a project post's featured image, never as a literal figure
+// naming a job, and WordPress generates the srcset AT RENDER. A static read of
+// theme source can never see one again. So the refusal moved to the terminal
+// guard, which fires when BOTH limbs are empty and nothing at all was
+// compared; the contract, both limbs and every assertion are unchanged; the
+// control rod proves the repaired rod still catches a genuine upscale with no
+// srcset in the markup at all, still passes an honest width, and still refuses
+// a set with neither. The whole argument, including what this rod can no
+// longer prove and when it must move to the live rod, is written out above
+// checkNoUpscale.
+//
 // No dependencies. node:test + node:assert/strict + node:fs + node:path +
 // node:url only.
 
@@ -675,12 +695,53 @@ function checkDeclaredDimensions(images) {
   return { ok: true, message: `${denominator} (${good.join('; ')})` };
 }
 
+// RE-CUT. THE GUARD THIS REPLACES, QUOTED VERBATIM:
+//
+//   if (candidates.length === 0) {
+//     return { ok: false, message: `examined ${refs.length} image reference(s)
+//     in themes/groves and found 0 srcset candidate(s) resolving to a file on
+//     disk - six of the eight photographs were vendored as a 720w and a large
+//     variant for exactly one purpose, to be offered as a srcset, and a
+//     no-upscale check over zero candidates measures nothing` };
+//   }
+//
+// IT WAS RIGHT TO REFUSE AND IT REFUSED ON THE WRONG DENOMINATOR. This rod has
+// TWO limbs, srcset candidates and <img> width attributes, and the guard above
+// killed BOTH of them the moment the FIRST one went empty. It never reached
+// the second, which on this tree is not empty at all.
+//
+// WHY THE FIRST LIMB IS EMPTY, AND WHY THAT IS A RUNG DOING THE RIGHT THING
+// RATHER THAN A REGRESSION: THEME LAW 3 says a photograph reaches a page as a
+// project post's featured image and never as a literal figure block naming a
+// job. As the theme has moved onto that law, the literal srcset attributes it
+// used to type have gone, and WORDPRESS GENERATES THE SRCSET AT RENDER out of
+// the media library. A STATIC READ OF THEME SOURCE CANNOT SEE ONE AGAIN, ever,
+// and no wording of this file can change that: the srcset a browser is offered
+// exists only on the served page. This file already says so in STATIC_CAVEAT
+// and already names the rod that can settle it, LIVE_ROD above.
+//
+// SO THE PURPOSE IS PRESERVED BY MOVING THE REFUSAL, NOT BY DROPPING IT. The
+// contract is unchanged: NOTHING declares a pixel width larger than the file it
+// points at really has. Both limbs still run, both still catch, and the rod
+// still REFUSES rather than passing when it compared nothing at all - that
+// terminal guard is at the bottom of this function, it is the one that now
+// carries the empty case, and its message still reports the zero.
+//
+// WHAT THIS RE-CUT DOES NOT DO, said out loud: it does not prove the SERVED
+// page offers no upscaled srcset. Nothing in tests/ can, and this file must
+// keep running cold on a box with no docker and no network, so importing a
+// fetch here would trade a rod that measures something real for one that is
+// red on every developer's machine. That measurement belongs to LIVE_ROD.
+//
+// AND THIS ROD IS MORTAL, WHICH IS ALSO SAID OUT LOUD: its remaining
+// denominator is the literal <img> elements in theme source that name a
+// vendored photograph. THEME LAW 3 is steadily removing those too. When the
+// last one goes, the terminal guard fires, this rod goes red again, and the
+// honest close at that point is to move the whole contract to LIVE_ROD rather
+// than to soften the guard a second time.
 function checkNoUpscale(refs, images) {
   const candidates = refs.filter((r) => r.attr === 'srcset' && r.resolution.kind === 'file' && r.resolution.exists);
   const widthDeclaringImages = images.filter((img) => img.resolution.kind === 'file' && img.resolution.exists && img.widthAttr !== null);
-  if (candidates.length === 0) {
-    return { ok: false, message: `examined ${refs.length} image reference(s) in themes/groves and found 0 srcset candidate(s) resolving to a file on disk - six of the eight photographs were vendored as a 720w and a large variant for exactly one purpose, to be offered as a srcset, and a no-upscale check over zero candidates measures nothing` };
-  }
   const problems = [];
   let checked = 0;
   for (const c of candidates) {
@@ -711,10 +772,15 @@ function checkNoUpscale(refs, images) {
   }
   const denominator = `examined ${candidates.length} srcset candidate(s) resolving to a file on disk (${checked} of them photographs whose real width was read from their own SOF marker) and ${widthDeclaringImages.length} <img> element(s) declaring a width (${imgChecked} of them photographs), out of ${refs.length} image reference(s) in themes/groves`;
   if (problems.length > 0) return { ok: false, message: `${denominator}; failures: ${problems.join('; ')}` };
+  // THE TERMINAL GUARD, AND IT NOW CARRIES THE EMPTY CASE FOR BOTH LIMBS. A
+  // no-upscale check that compared nothing is not a passed one, whichever of
+  // the two limbs is the one that emptied. It fires when the srcset limb and
+  // the <img> limb are BOTH empty, which is the only state in which this
+  // function compared no declared width against any real one.
   if (checked + imgChecked === 0) {
-    return { ok: false, message: `${denominator} - not one of them is a vendored photograph whose real width could be read, so nothing was compared and this must not read as a pass` };
+    return { ok: false, message: `${denominator} - not one of them is a vendored photograph whose real width could be read, so nothing was compared and this must not read as a pass. NOTE ON THE ZERO: a zero on the SRCSET limb alone is now an expected state of this theme rather than a defect, because a photograph reaches a page as a project post's featured image under THEME LAW 3 and WordPress builds the srcset at render, where only ${LIVE_ROD} can see it. A zero on BOTH limbs is this rod having nothing left to measure at all, and the close for it is to move this contract to ${LIVE_ROD} rather than to soften this guard` };
   }
-  return { ok: true, message: `${denominator}: every declared width is less than or equal to the real pixel width of the file it points at` };
+  return { ok: true, message: `${denominator}: every declared width is less than or equal to the real pixel width of the file it points at. The srcset limb is measured over whatever literal candidates theme source still types; WordPress builds the served srcset at render out of the media library and only ${LIVE_ROD} can grade that one` };
 }
 
 function checkPlaceholdersLabelled(images) {
@@ -769,6 +835,13 @@ test('imagery: every <img> referencing a vendored photograph declares width and 
   assert.ok(verdict.ok, withCaveat(verdict.message));
 });
 
+// THE CONTRACT IS UNCHANGED and the title it has always carried still states
+// it exactly. What was re-cut is WHERE THIS ROD REFUSES: it used to refuse the
+// whole contract the moment its srcset limb went empty, and that limb is
+// permanently empty on a theme whose photographs reach pages as featured
+// images under THEME LAW 3, because WordPress builds the srcset at render. It
+// now refuses only when it compared nothing at all. The reasoning, the cost
+// and this rod's own mortality are written out above checkNoUpscale.
 test('imagery: nothing is upscaled - no srcset candidate and no <img> width declares a pixel width larger than the file it points at really has', () => {
   const { refs, images } = collectAll();
   const verdict = checkNoUpscale(refs, images);
@@ -918,6 +991,32 @@ test('control rod: the extractor and the checkers catch a missing file, an exter
   const rOverWide = checkNoUpscale(overWideRefs, overWideImg);
   assert.equal(rOverWide.ok, false, 'an <img> declaring a width larger than its file must be caught even when every srcset candidate is honest');
   assert.match(rOverWide.message, /which is an upscale declared in the markup/, 'the failure must name the upscale');
+
+  // --- defect 3b: THE RE-CUT GUARD, PROVED IN BOTH DIRECTIONS -------------
+  // The guard this replaced returned on zero srcset candidates before the
+  // <img> limb ever ran, so on a theme whose photographs reach pages as
+  // featured images it reported "a no-upscale check over zero candidates
+  // measures nothing" and NEVER LOOKED at the width attributes it could still
+  // read. These four assertions are the whole argument for the re-cut: with no
+  // srcset anywhere in the markup, a genuine upscale is still CAUGHT, an
+  // honest width still PASSES, and a set with neither limb still REFUSES.
+  const srcsetlessUpscale = `<img src="${uri(small.name)}" width="${smallDim.width + 1}" height="${smallDim.height}" alt="A framing job on the record, photographed on site"/>`;
+  const rSrcsetlessUpscale = checkNoUpscale(extractReferences(srcsetlessUpscale, 'fixture-no-srcset-upscale.html'), extractImages(srcsetlessUpscale, 'fixture-no-srcset-upscale.html'));
+  assert.equal(rSrcsetlessUpscale.ok, false, `THIS IS THE ARGUMENT FOR THE RE-CUT: with not one srcset candidate in the markup, a declared width larger than the real pixels is a genuine upscale and the old guard returned before it could ever be seen: ${rSrcsetlessUpscale.message}`);
+  assert.match(rSrcsetlessUpscale.message, /which is an upscale declared in the markup/, 'the repaired rod must still name the upscale it caught, and not merely refuse the set');
+  assert.match(rSrcsetlessUpscale.message, /examined 0 srcset candidate\(s\)/, 'and it must still report the empty srcset limb out loud, because a limb that measured nothing must never hide inside a verdict about the other one');
+
+  const srcsetlessHonest = `<img src="${uri(small.name)}" width="${smallDim.width}" height="${smallDim.height}" alt="A framing job on the record, photographed on site"/>`;
+  const rSrcsetlessHonest = checkNoUpscale(extractReferences(srcsetlessHonest, 'fixture-no-srcset-honest.html'), extractImages(srcsetlessHonest, 'fixture-no-srcset-honest.html'));
+  assert.equal(rSrcsetlessHonest.ok, true, `and the same set with an honest width must PASS rather than be refused for want of a srcset the theme no longer types: ${rSrcsetlessHonest.message}`);
+  assert.match(rSrcsetlessHonest.message, /1 <img> element\(s\) declaring a width \(1 of them photographs\)/, 'the pass must report the limb it really measured, so nobody reads it as a statement about srcset');
+  assert.match(rSrcsetlessHonest.message, new RegExp(LIVE_ROD.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), 'and it must name the rod that CAN grade the served srcset, because a pass that quietly drops half a contract is how a rung loses one');
+
+  // Both limbs empty is still a refusal, and it is the only state that is.
+  const svgOnly = '<img src="/wp-content/themes/groves/assets/placeholder-hero.svg" alt="Placeholder: photo needed"/>';
+  const rSvgOnly = checkNoUpscale(extractReferences(svgOnly, 'fixture-svg-only.html'), extractImages(svgOnly, 'fixture-svg-only.html'));
+  assert.equal(rSvgOnly.ok, false, `a theme whose only image reference is a placeholder compares no declared width against any real one, and that must refuse rather than pass: ${rSvgOnly.message}`);
+  assert.match(rSvgOnly.message, /nothing was compared and this must not read as a pass/, 'the refusal must say it compared nothing');
 
   // --- defect 4: a mismatched declared dimension --------------------------
   const mismatched = extractImages(`<img src="${uri(large.name)}" width="${largeDim.width}" height="${largeDim.height + 7}" alt="x"/>`, 'fixture-mismatch.html');

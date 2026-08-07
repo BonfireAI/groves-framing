@@ -90,13 +90,43 @@
 // rendered instance of one must be painted by the theme rather than by the
 // browser. That number cannot be shrunk by the site rendering less.
 //
-// SIX: DRAFT COPY IS DELIBERATE AND MUST STAY VISIBLE. We do not have the
-// client's words for two of these pages. The design bundle labelled its own
-// unsourced lines and that labelling is correct: nothing is deployed, the
-// client reads this repository directly, and a visible gap he can act on beats
-// a plausible sentence he would never question. A contract below pins that
-// label so it cannot be silently polished away and forgotten. It is an honest
-// gap, not a defect.
+// SIX: THE UNSOURCED LEDE IS STILL MARKED, AND THE MARK MOVED MEDIUM. What
+// this section used to say, kept verbatim because the reasoning was right and
+// only the medium was traded:
+//
+//   "SIX: DRAFT COPY IS DELIBERATE AND MUST STAY VISIBLE. We do not have the
+//   client's words for two of these pages. The design bundle labelled its own
+//   unsourced lines and that labelling is correct: nothing is deployed, the
+//   client reads this repository directly, and a visible gap he can act on
+//   beats a plausible sentence he would never question. A contract below pins
+//   that label so it cannot be silently polished away and forgotten. It is an
+//   honest gap, not a defect."
+//
+// THE OPERATOR TRADED IT ON 2026-08-06, IN HIS OWN WORDS: "we are not breaking
+// any rules on client or truth because this is all a POC and not being
+// published so this is not to be considered as production but the POC for
+// Darren". The premise the paragraph above rests on, "nothing is deployed and
+// the client reads this repository directly", was traded for a demo the client
+// READS as finished. So the visible label is replaced with natural prose and
+// the honesty moves into the template source as the HTML comment
+// "<!-- POC PLACEHOLDER: client copy owed -->", sitting with the lede it
+// labels.
+//
+// WHAT THE EXCHANGE BOUGHT: a demo that reads finished, because a page that
+// says it is a draft is read as draft work by everybody who sees it, and this
+// one is being shown rather than deployed.
+//
+// WHAT IT COST, stated plainly so nobody has to reconstruct it: a reader of
+// the SCREEN can no longer tell our sentence from the client's. Only a reader
+// of the SOURCE can, by grepping POC PLACEHOLDER. The day this stops being a
+// POC and starts being published, that cost is real and this trade must be
+// re-argued rather than inherited.
+//
+// The contract below therefore holds BOTH halves at once, which is the whole
+// point: the marker is in the TEMPLATE SOURCE beside the lede it labels, and
+// the SERVED page renders that same sentence as prose with neither the retired
+// label nor the marker visible anywhere on it. Deleting the ledes does not
+// satisfy it and deleting the marker does not satisfy it.
 //
 // WHAT THIS ROD STILL CANNOT SETTLE. It measures geometry, paint, text and
 // contrast. It does not measure taste, and it cannot tell a true sentence from
@@ -172,11 +202,33 @@ const PAGE_SET_SIZE = 6;
 // through to templates/index.html rather than being designed.
 const INDEX_FALLBACK_MARK = 'Nothing on the record matches this';
 
-// The label the design bundle put on its own unsourced lines, verbatim. Two of
-// these pages carry copy nobody sourced from the client, and they must say so
-// where the client can see it.
+// The label the design bundle put on its own unsourced lines, verbatim. It is
+// RETIRED by the operator's ruling of 2026-08-06 and it is kept here because a
+// retired label is only retired if something still looks for it: the contract
+// below now requires it to appear NEITHER in the template source NOR as
+// visible text on the served page.
 const DRAFT_MARKER = "DRAFT COPY, needs the client's sign off:";
+
+// The operator's own marker, verbatim, and an HTML comment on purpose:
+// invisible to the client reading the demo, greppable by anybody asking which
+// sentences on this site the client has not signed off.
+const POC_MARKER = '<!-- POC PLACEHOLDER: client copy owed -->';
+
 const UNSOURCED_PAGES = [MERCH_PATH, WORK_PATH];
+
+// WHICH FILE DRAWS WHICH PAGE'S LEDE. Held as a declaration rather than
+// discovered, for the reason every other constant in this section is held that
+// way: a check that goes looking for whichever file happens to carry the
+// marker accepts a marker moved anywhere at all, and this rod's whole subject
+// is a marker standing beside the sentence it belongs to on the page it
+// belongs to. tests-live/routes-and-duplication.test.mjs already scans the
+// THEME AS A SET and fails closed on an empty union; it never asks whether the
+// merch page's own template marks the merch page's own lede, nor whether that
+// sentence is the one a reader is really served. That per-page limb is this.
+const LEDE_SOURCES = [
+  { path: MERCH_PATH, rel: 'themes/groves/templates/page-merch.html' },
+  { path: WORK_PATH, rel: 'themes/groves/templates/page-work-with-us.html' },
+];
 
 // A regional nickname that appears in NO source this project holds. The
 // client's own phrasing names three counties, and those are what the site says.
@@ -203,6 +255,22 @@ const AA_NORMAL = 4.5;            // WCAG AA, normal text
 const AA_LARGE = 3;               // WCAG AA, large text
 const LARGE_PX = 24;              // at or above this, text is large
 const LARGE_BOLD_PX = 18.66;      // at or above this AND bold, text is large
+
+// The three numbers the marked-lede contract is stated at, together so none of
+// them can be softened quietly somewhere in the middle.
+const MARKER_LINE_WINDOW = 3;     // a marker further than this above the paragraph it labels
+                                  // is a marker sitting somewhere in the file rather than
+                                  // beside its own sentence. It is the same number
+                                  // tests-live/routes-and-duplication.test.mjs states, and the
+                                  // agreement is deliberate: two rods disagreeing about how
+                                  // close "beside" is would leave a marker that passes one and
+                                  // fails the other.
+const LEDE_TAIL_LINES = 8;        // how far under the marker the closing </p> of the paragraph
+                                  // it opened may stand before this rod says it cannot read the
+                                  // sentence rather than guessing at it
+const MIN_LEDE_CHARS = 40;        // a labelled lede shorter than this, counted over letters and
+                                  // digits only, is a stub or a label rather than a sentence a
+                                  // reader takes as the opening line of the page
 
 // The first family of each of the three faces this theme declares. A form
 // control does NOT inherit a font family, so an unstyled search field renders
@@ -1955,44 +2023,221 @@ function judgeContrastRaw(readings) {
 }
 const judgeContrast = sealed('judgeContrast', judgeContrastRaw);
 
-// --- the deliberate honest gap, and the claims that must stay true ----------
+// --- the honest gap, RE-CUT, and the claims that must stay true -------------
 //
-// We do NOT have the client's words for two of these pages. The design bundle
-// labelled its own unsourced lines and R4 keeps that label. Nothing is
-// deployed, the client reads this repository directly, and a visible gap he
-// can act on beats a plausible sentence he would never question. This
-// judgement exists so the label cannot be silently polished away by anybody
-// who mistakes it for a defect.
+// THE CONTRACT THIS REPLACES, QUOTED VERBATIM so the exchange is visible in
+// the diff and nobody has to go and find it:
+//
+//   "CONTRACT: every page carrying copy we did not source renders the marker
+//   "DRAFT COPY, needs the client's sign off:" as VISIBLE TEXT inside <main>,
+//   on the line it labels. THIS IS A DELIBERATE HONEST GAP AND NOT A DEFECT:
+//   the client reads this repository directly, and an unsourced sentence that
+//   says it is unsourced is worth more than a plausible one he would never
+//   think to question. Removing the label without sourcing the words is the
+//   failure."
+//
+// and the prose that stood over it:
+//
+//   "We do NOT have the client's words for two of these pages. The design
+//   bundle labelled its own unsourced lines and R4 keeps that label. Nothing
+//   is deployed, the client reads this repository directly, and a visible gap
+//   he can act on beats a plausible sentence he would never question. This
+//   judgement exists so the label cannot be silently polished away by anybody
+//   who mistakes it for a defect."
+//
+// THAT REASONING WAS RIGHT AND AN OPERATOR RULING TRADED IT, on 2026-08-06, in
+// his own words: "we are not breaking any rules on client or truth because
+// this is all a POC and not being published so this is not to be considered as
+// production but the POC for Darren". The premise the old contract rested on,
+// that nothing is deployed and the client reads the repository rather than the
+// screen, was traded for a demo he reads as finished.
+//
+// THE PURPOSE SURVIVES AND ONLY THE MEDIUM MOVED. Nothing this factory wrote
+// may ever be mistaken for the client's own words, and the mark that says so
+// is now an HTML COMMENT in the template source sitting with the lede it
+// labels, rather than visible text under <main>.
+//
+//   WHAT THE EXCHANGE BOUGHT: the demo reads finished, which is the only thing
+//   it is for.
+//   WHAT IT COST: a reader of the SCREEN can no longer tell our sentence from
+//   the client's; only a reader of the SOURCE can, with one grep. That cost is
+//   priced against "not published". The day this is published the trade must
+//   be re-argued and not inherited.
+//
+// SO THE RE-CUT KEEPS EVERY LIMB THE OLD ONE HAD AND MOVES EACH TO WHERE IT IS
+// NOW TRUE, and it is stated over the SOURCE and the SCREEN at once, per page:
+//
+//   the old "the page renders the marker"     -> the page's own template
+//                                                carries the marker
+//   the old "in one single run of text"       -> the labelled sentence is
+//                                                rendered as one run of text
+//   the old "with copy after it, not a label  -> the labelled paragraph is a
+//   with nothing to label"                       real sentence, and it is the
+//                                                one the reader is served
+//   NEW, because the medium moved              -> neither the retired label nor
+//                                                the marker itself is visible
+//                                                anywhere under <main>
+//
+// A page whose lede nobody sourced and which carries NO mark of any kind fails
+// exactly as it did before. Deleting the lede does not satisfy this rod, and
+// deleting the marker does not satisfy it.
 
-function judgeDraftMarkerRaw(readings, marker, minTail) {
-  if (readings.length === 0) return { ok: false, message: 'a draft marker check handed 0 reading(s) examined nothing, and an empty measurement is not a pass' };
-  const failures = [];
-  let examined = 0;
-  for (const reading of readings) {
-    viewportOf(reading);
-    examined += 1;
-    const mainText = String(reading.mainText || '');
-    if (!mainText.includes(marker)) {
-      failures.push(`${at(reading)} renders ${mainText.length} character(s) under <main> and none of them is the marker ${JSON.stringify(marker)}: ${JSON.stringify(mainText.slice(0, 160))}`);
-      continue;
-    }
-    const runs = Array.isArray(reading.runs) ? reading.runs : [];
-    const carrier = runs.find((r) => r.text.includes(marker));
-    if (carrier === undefined) {
-      failures.push(`${at(reading)} carries the marker somewhere in the page text but in no single run of text a reader sees as one line, so it may be assembled out of fragments rather than read as a label`);
-      continue;
-    }
-    if (carrier.text.length < marker.length + minTail) {
-      failures.push(`${at(reading)} renders the marker in a <${carrier.tag}> carrying ${carrier.text.length} character(s), which is the label and nothing to label: ${JSON.stringify(carrier.text)}`);
-    }
+// Letters and digits only, lowercased. BOTH sides of every sentence comparison
+// below go through this, and the reason is measured rather than stylistic:
+// WordPress texturises a straight apostrophe into a curly one, renders an
+// entity as a character, and collapses the whitespace of a template into the
+// whitespace of a paragraph. A comparison carrying punctuation fails on
+// typography while the sentence under contract sits in plain sight on the page,
+// which is the exact instrument failure this suite has already paid for once.
+const flatten = (s) => String(s === null || s === undefined ? '' : s)
+  .toLowerCase()
+  .replace(/&[a-z0-9#]+;/g, ' ')
+  .replace(/[^a-z0-9]+/g, ' ')
+  .trim();
+
+// One door onto a template file, reporting whether it could be read rather
+// than throwing: a file this rod cannot open must fail the contract loudly and
+// not abort the run before the other page is judged.
+function readTemplateSource(rel) {
+  const abs = resolve(fileURLToPath(new URL(`../${rel}`, import.meta.url)));
+  try {
+    return { rel, abs, text: fs.readFileSync(abs, 'utf8'), read: true, why: '' };
+  } catch (err) {
+    return { rel, abs, text: '', read: false, why: err && err.message ? err.message : 'no reason was given' };
   }
-  const denominator = `examined ${examined} reading(s) over ${new Set(readings.map((r) => r.label)).size} distinct page(s) whose lede nobody sourced from the client`;
-  if (failures.length > 0) {
-    return { ok: false, message: `CONTRACT: every page carrying copy we did not source renders the marker ${JSON.stringify(marker)} as VISIBLE TEXT inside <main>, on the line it labels. THIS IS A DELIBERATE HONEST GAP AND NOT A DEFECT: the client reads this repository directly, and an unsourced sentence that says it is unsourced is worth more than a plausible one he would never think to question. Removing the label without sourcing the words is the failure. WORLD: ${denominator}. FAILURE: ${failures.length} problem(s): ${cap(failures, 8)}.` };
-  }
-  return { ok: true, message: `${denominator}: every one renders the marker as visible text on a line that carries copy after it` };
 }
-const judgeDraftMarker = sealed('judgeDraftMarker', judgeDraftMarkerRaw);
+
+// THE LEDE A MARKER LABELS, read out of template source. Pure, so a control rod
+// can drive it over markup it wrote itself. It returns one entry per marker in
+// the file, saying what that marker labels or why it labels nothing at all: a
+// marker at the top of a four hundred line file labels the file rather than a
+// sentence, and a marker with nothing under it labels nothing.
+function ledesUnderMarker(text, marker, window, tail) {
+  const lines = String(text).split('\n');
+  const found = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    if (!lines[i].includes(marker)) continue;
+    const line = i + 1;
+    let opener = null;
+    for (let j = i + 1; j < Math.min(lines.length, i + 1 + window); j += 1) {
+      const t = lines[j].trim();
+      if (t === '') continue;
+      opener = t;
+      break;
+    }
+    if (opener === null || !(/^<!--\s*wp:paragraph\b/.test(opener) || /^<p[\s>]/.test(opener))) {
+      const what = opener === null ? 'nothing at all stands under it before the end of the file' : `what stands there is ${JSON.stringify(opener.slice(0, 120))}`;
+      found.push({ line, ok: false, why: `the first non empty line within ${window} line(s) below it opens no paragraph block, so it labels no sentence: ${what}`, text: '' });
+      continue;
+    }
+    const slice = lines.slice(i, Math.min(lines.length, i + tail)).join('\n');
+    const paragraph = /<p\b[^>]*>([\s\S]*?)<\/p>/.exec(slice);
+    if (paragraph === null) {
+      found.push({ line, ok: false, why: `it opens a paragraph block and no closing paragraph tag stands within the ${tail} line(s) under it, so this rod cannot read the sentence it is supposed to be labelling and refuses to guess at one`, text: '' });
+      continue;
+    }
+    if (paragraph[1].includes('<?php') || paragraph[1].includes('<?=')) {
+      found.push({ line, ok: false, why: 'the paragraph it labels is assembled by PHP, so the sentence a reader is served cannot be read out of this file and any comparison against the page would be a comparison against a template fragment', text: '' });
+      continue;
+    }
+    found.push({ line, ok: true, why: '', text: paragraph[1].replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim() });
+  }
+  return found;
+}
+
+function judgeMarkedLedeRaw(readings, sources, marker, retired, window, tail, minChars) {
+  if (!Array.isArray(readings) || readings.length === 0) {
+    return { ok: false, message: `CONTRACT: the marked lede is judged on the pages a reader is really served. WORLD: ${Array.isArray(readings) ? readings.length : 0} reading(s) were handed to this check. FAILURE: a page nobody read cannot carry a lede and cannot fail, and an untaken measurement is not a passed one.` };
+  }
+  if (!Array.isArray(sources) || sources.length === 0) {
+    return { ok: false, message: `CONTRACT: every page whose lede nobody sourced is paired here with the template file that draws it. WORLD: ${Array.isArray(sources) ? sources.length : 0} source file(s) were handed to this check. FAILURE: this rod FAILS CLOSED. A scan over no source file finds no unmarked lede and cannot fail, which is indistinguishable from a tree where every marker was deleted.` };
+  }
+  if (typeof marker !== 'string' || marker.length === 0 || typeof retired !== 'string' || retired.length === 0) {
+    return { ok: false, message: 'CONTRACT: this rod looks for a real marker and a real retired label. WORLD: one of the two was handed to it empty or as something that is not a string. FAILURE: a scan for an empty needle matches everything, which is a failure that means nothing, or nothing, which is a pass that means nothing.' };
+  }
+
+  const flatRetired = flatten(retired);
+  const flatMarker = flatten(marker);
+  const failures = [];
+  const evidence = [];
+  let markersRead = 0;
+  let ledesRead = 0;
+  let readingsExamined = 0;
+
+  for (const source of sources) {
+    if (source.read !== true) {
+      failures.push(`${source.rel} draws the lede of ${source.paths.join(' and ')} and could not be read: ${source.why}`);
+      continue;
+    }
+    const mine = readings.filter((r) => source.paths.includes(r.path));
+    if (mine.length === 0) {
+      failures.push(`${source.rel} is declared to draw the lede of ${source.paths.join(' and ')} and not one reading of those path(s) reached this check, so whatever it marks was never looked at on a page`);
+      continue;
+    }
+    if (source.text.includes(retired)) {
+      const where = source.text.split('\n').map((l, i) => (l.includes(retired) ? i + 1 : 0)).filter((n) => n > 0);
+      failures.push(`${source.rel} still types the retired visible label at line(s) ${where.join(', ')}, which the operator's ruling replaced with prose plus a source comment`);
+    }
+    const marks = ledesUnderMarker(source.text, marker, window, tail);
+    if (marks.length === 0) {
+      failures.push(`${source.rel} draws the lede of ${source.paths.join(' and ')} and carries NO marker of any kind, so the sentence it opens with is indistinguishable from the client's own words to everybody who did not write it`);
+      continue;
+    }
+    for (const mark of marks) {
+      markersRead += 1;
+      if (mark.ok !== true) {
+        failures.push(`${source.rel} line ${mark.line} carries the marker and ${mark.why}`);
+        continue;
+      }
+      const flatLede = flatten(mark.text);
+      if (flatLede.length < minChars) {
+        failures.push(`${source.rel} line ${mark.line} labels a paragraph carrying ${flatLede.length} letter(s) and digit(s) against a floor of ${minChars}, which is a stub rather than a sentence: ${JSON.stringify(mark.text.slice(0, 120))}. A marker that labels nothing labels nothing`);
+        continue;
+      }
+      if (flatLede.includes(flatRetired)) {
+        failures.push(`${source.rel} line ${mark.line} labels a paragraph that is itself the retired visible label: ${JSON.stringify(mark.text.slice(0, 120))}`);
+        continue;
+      }
+      ledesRead += 1;
+      for (const reading of mine) {
+        viewportOf(reading);
+        const flatMain = flatten(reading.mainText);
+        if (!flatMain.includes(flatLede)) {
+          failures.push(`${at(reading)} renders ${String(reading.mainText || '').length} character(s) under <main> and the sentence ${source.rel} line ${mark.line} marks as ours is not among them: ${JSON.stringify(mark.text.slice(0, 90))}. A marker beside a sentence nobody is served labels nothing a reader ever reads`);
+          continue;
+        }
+        const runs = Array.isArray(reading.runs) ? reading.runs : [];
+        const carrier = runs.find((r) => flatten(r.text).includes(flatLede));
+        if (carrier === null || carrier === undefined) {
+          failures.push(`${at(reading)} carries the marked sentence somewhere in the page text but in no single run of text a reader sees as one line, so it is assembled out of fragments rather than read as the page's opening line`);
+          continue;
+        }
+        evidence.push(`${source.rel} line ${mark.line} marks the sentence ${at(reading)} renders in a <${carrier.tag}>`);
+      }
+    }
+
+    for (const reading of mine) {
+      readingsExamined += 1;
+      const flatMain = flatten(reading.mainText);
+      if (flatMain.includes(flatRetired)) {
+        failures.push(`${at(reading)} still renders the RETIRED label as visible text under <main>, which is the thing the ruling traded away: ${JSON.stringify(String(reading.mainText || '').slice(0, 160))}`);
+      }
+      if (flatMain.includes(flatMarker)) {
+        failures.push(`${at(reading)} renders the MARKER itself as visible text under <main>. It is an HTML comment precisely so that it is invisible on screen, and a marker a reader can see is the retired label wearing new words`);
+      }
+    }
+  }
+
+  const denominator = `examined ${readingsExamined} reading(s) over ${new Set(readings.map((r) => r.label)).size} distinct page(s) whose lede nobody sourced from the client, against ${sources.length} template source file(s) carrying ${markersRead} marker(s), ${ledesRead} of which label a readable sentence`;
+  if (failures.length > 0) {
+    return { ok: false, message: `CONTRACT: for every page whose lede nobody sourced, the marker ${JSON.stringify(marker)} stands in that page's OWN TEMPLATE SOURCE within ${window} line(s) above the paragraph it labels, that paragraph is a real sentence of at least ${minChars} letters and digits, the served page renders exactly that sentence as one run of text under <main>, and NEITHER the retired label ${JSON.stringify(retired)} NOR the marker itself is visible anywhere on it. THIS REPLACES A VISIBLE LABEL BY AN OPERATOR RULING OF 2026-08-06, quoted at the head of this file: it bought a demo that reads finished and it cost the reader of the SCREEN the ability to tell our sentence from the client's, leaving only the reader of the SOURCE, one grep away. WORLD: ${denominator}. FAILURE: ${failures.length} problem(s): ${cap(failures, 8)}.` };
+  }
+  if (ledesRead === 0) {
+    return { ok: false, message: `CONTRACT: a marked lede contract is stated over at least one marker labelling at least one real sentence. WORLD: ${denominator}. FAILURE: this rod FAILS CLOSED rather than passing over a set in which nothing was actually compared.` };
+  }
+  return { ok: true, message: `${denominator}: ${cap(evidence, 6)}, and no reading shows the retired label or the marker as visible text` };
+}
+const judgeMarkedLede = sealed('judgeMarkedLede', judgeMarkedLedeRaw);
 
 // The licence is RECENT and the trade experience is thirty years. Fusing them
 // into "thirty years licensed" is a false claim about a regulated credential,
@@ -2045,7 +2290,7 @@ const SEALED_JUDGEMENTS = [
   ['judgeEdges', judgeEdges],
   ['judgeMeasure', judgeMeasure],
   ['judgeContrast', judgeContrast],
-  ['judgeDraftMarker', judgeDraftMarker],
+  ['judgeMarkedLede', judgeMarkedLede],
   ['judgeClaims', judgeClaims],
 ];
 
@@ -2196,12 +2441,23 @@ test('pages and blocks: the licence page renders the contractor licence number a
   assert.ok(!source.includes(LICENCE_NUMBER), `CONTRACT: the licence number is not typed into the template. WORLD: ${templatePath} is ${source.length} byte(s) and contains the literal ${LICENCE_NUMBER}. FAILURE: a second copy of a legally load bearing number is a second thing to forget when it changes, and the plugin's options table exists precisely so there is one.`);
 });
 
-test('pages and blocks: the two pages whose lede nobody sourced carry the client draft copy marker as visible text, which is a deliberate honest gap and not a defect', async () => {
+// RE-CUT against the operator's ruling of 2026-08-06. The title it replaces,
+// verbatim: "pages and blocks: the two pages whose lede nobody sourced carry
+// the client draft copy marker as visible text, which is a deliberate honest
+// gap and not a defect".
+test('pages and blocks: for each of the two pages whose lede nobody sourced, that page own template marks the lede with the POC source comment and the page serves that same sentence as prose, with neither the retired label nor the marker visible on it', async () => {
   const readings = await readPageSet();
   assertSetShape(readings);
   const subjects = UNSOURCED_PAGES.flatMap((p) => readingsFor(readings, p));
   assert.equal(subjects.length, UNSOURCED_PAGES.length * VIEWPORTS.length, `CONTRACT: both unsourced pages are read at both viewports. WORLD: ${subjects.length} reading(s) were taken of ${UNSOURCED_PAGES.join(' and ')}. FAILURE: a page that was never read cannot fail.`);
-  const verdict = judgeDraftMarker(subjects, DRAFT_MARKER, 12);
+
+  // The pairing is declared and the FILES are read here, at measurement time,
+  // so a template deleted or renamed out from under this contract is a loud
+  // failure rather than a set that quietly shrank to nothing.
+  const sources = LEDE_SOURCES.map((entry) => ({ ...readTemplateSource(entry.rel), paths: [entry.path] }));
+  assert.equal(sources.length, UNSOURCED_PAGES.length, `CONTRACT: every page whose lede nobody sourced is paired with exactly one template file that draws it. WORLD: ${UNSOURCED_PAGES.length} unsourced page(s) are declared and ${sources.length} source pairing(s) exist. FAILURE: an unpaired page is a page whose marker nothing looks for.`);
+
+  const verdict = judgeMarkedLede(subjects, sources, POC_MARKER, DRAFT_MARKER, MARKER_LINE_WINDOW, LEDE_TAIL_LINES, MIN_LEDE_CHARS);
   assert.ok(verdict.ok, verdict.message);
 });
 
@@ -2959,28 +3215,110 @@ test('control rod: the contrast check catches text painted on its own colour at 
   assert.equal(judgeContrast([]).ok, false, 'a contrast check handed zero readings must fail rather than pass quietly');
 });
 
-test('control rod: the draft copy marker check catches a page that dropped the label, catches a label with nothing labelled, and passes the marker as WordPress really renders it after texturising the apostrophe', async () => {
+// RE-CUT alongside the contract it drives. The title it replaces, verbatim:
+// "control rod: the draft copy marker check catches a page that dropped the
+// label, catches a label with nothing labelled, and passes the marker as
+// WordPress really renders it after texturising the apostrophe". Its three
+// defect shapes survive the move of medium and are all here: a lede with no
+// mark at all, a mark with nothing under it, and a mark over an empty line.
+test('control rod: the marked lede check passes a source comment standing over a real sentence the page serves, and catches a lede with no marker at all, a marker with nothing under it, a marker over a stub, the retired label left in the source, the retired label still visible on the page, the marker itself visible on the page, and a marked sentence the page never serves', async () => {
+  const PATH = '/merch/';
   // WordPress runs template markup through wptexturize, so the straight
-  // apostrophe an author types renders as a curly one. The fixture below
-  // carries the curly form ON PURPOSE: a rod comparing the rendered page
-  // against a straight quoted constant would fail on typography while the
-  // label it is guarding is sitting there in plain sight.
-  const labelled = await readFixture(page('<h1>Merch</h1><p>DRAFT COPY, needs the client’s sign off: shirts and hats carrying the mark, ordered by telephone.</p>'), NARROW, 'labelled-draft fixture');
-  const rLabelled = judgeDraftMarker([labelled], DRAFT_MARKER, 12);
-  assert.equal(rLabelled.ok, true, `the marker as WordPress actually renders it, with a curly apostrophe, must pass: ${rLabelled.message}`);
-  assert.match(rLabelled.message, /examined 1 reading\(s\)/, 'the passing message must report its own denominator');
+  // apostrophe an author TYPES renders as a curly one on the page. These two
+  // constants are the same sentence in the two spellings on purpose, and the
+  // fixture is served the curly one: a rod comparing the served page against
+  // the template's own bytes must compare sentences and not typography, or it
+  // prints a confident red over a page that is perfectly correct. This suite
+  // has already paid for that instrument failure once.
+  const LEDE = "Shirts and hats carrying the business's own mark, put aside by telephone.";
+  const RENDERED_LEDE = 'Shirts and hats carrying the business’s own mark, put aside by telephone.';
 
-  const polished = await readFixture(page('<h1>Merch</h1><p>Shirts and hats carrying the mark, ordered by telephone.</p>'), NARROW, 'polished-draft fixture');
-  const rPolished = judgeDraftMarker([polished], DRAFT_MARKER, 12);
-  assert.equal(rPolished.ok, false, `THIS IS THE POINT OF THE CONTRACT: an unsourced sentence with its label quietly polished away reads as the client's own words and nobody would ever think to question it: ${rPolished.message}`);
-  assert.match(rPolished.message, /and none of them is the marker/, 'the failure must name the marker it could not find');
+  const src = (body) => ({ rel: 'themes/groves/templates/page-merch.html', abs: 'fixture', text: body, read: true, why: '', paths: [PATH] });
+  const good = `<!-- wp:post-title {"level":1} /-->\n\n${POC_MARKER}\n<!-- wp:paragraph {"fontSize":"large"} -->\n<p class="has-large-font-size">${LEDE}</p>\n<!-- /wp:paragraph -->\n`;
 
-  const bare = await readFixture(page('<h1>Merch</h1><p>DRAFT COPY, needs the client’s sign off:</p>'), NARROW, 'bare-label fixture');
-  const rBare = judgeDraftMarker([bare], DRAFT_MARKER, 12);
-  assert.equal(rBare.ok, false, `a label with nothing after it labels nothing, and a reader learns only that something is missing: ${rBare.message}`);
-  assert.match(rBare.message, /which is the label and nothing to label/, 'the failure must say the line carried no copy after the marker');
+  const served = await readFixture(page(`<h1>Merch</h1><p>${RENDERED_LEDE}</p><p>Call with a size and we will put one aside.</p>`), NARROW, 'marked-lede fixture', { path: PATH });
 
-  assert.equal(judgeDraftMarker([], DRAFT_MARKER, 12).ok, false, 'a draft marker check handed zero readings must fail rather than pass quietly');
+  // --- the shape this rung ships must PASS -------------------------------
+  const rGood = judgeMarkedLede([served], [src(good)], POC_MARKER, DRAFT_MARKER, MARKER_LINE_WINDOW, LEDE_TAIL_LINES, MIN_LEDE_CHARS);
+  assert.equal(rGood.ok, true, `a source comment standing over the sentence the page really serves is the whole shape of the ruling and must pass: ${rGood.message}`);
+  assert.match(rGood.message, /examined 1 reading\(s\)/, 'the passing message must report its own denominator');
+  assert.match(rGood.message, /1 marker\(s\), 1 of which label a readable sentence/, 'the passing message must say how many markers it read and how many labelled a sentence, because a pass over zero of either is the vacuous shape this rod refuses');
+
+  // --- THE POINT OF THE CONTRACT: no mark of any kind --------------------
+  const unmarked = `<!-- wp:post-title {"level":1} /-->\n\n<!-- wp:paragraph {"fontSize":"large"} -->\n<p class="has-large-font-size">${LEDE}</p>\n<!-- /wp:paragraph -->\n`;
+  const rUnmarked = judgeMarkedLede([served], [src(unmarked)], POC_MARKER, DRAFT_MARKER, MARKER_LINE_WINDOW, LEDE_TAIL_LINES, MIN_LEDE_CHARS);
+  assert.equal(rUnmarked.ok, false, `THIS IS THE POINT OF THE CONTRACT AND IT SURVIVED THE MOVE OF MEDIUM: a sentence this factory wrote, carrying no mark of any kind, reads as the client's own words and nobody would ever think to question it: ${rUnmarked.message}`);
+  assert.match(rUnmarked.message, /carries NO marker of any kind/, 'the failure must say the mark is missing entirely rather than merely that something was wrong');
+
+  // --- a marker that labels nothing labels nothing ------------------------
+  const stranded = `${POC_MARKER}\n\n<!-- wp:group -->\n<div class="wp-block-group">\n<!-- wp:heading -->\n<h2>Ordering</h2>\n<!-- /wp:heading -->\n<!-- wp:paragraph -->\n<p>${LEDE}</p>\n<!-- /wp:paragraph -->\n</div>\n`;
+  const rStranded = judgeMarkedLede([served], [src(stranded)], POC_MARKER, DRAFT_MARKER, MARKER_LINE_WINDOW, LEDE_TAIL_LINES, MIN_LEDE_CHARS);
+  assert.equal(rStranded.ok, false, `a marker sitting at the top of a file labels the file rather than a sentence, and a marker that labels nothing labels nothing: ${rStranded.message}`);
+  assert.match(rStranded.message, /opens no paragraph block/, 'the failure must say what stood under the marker instead of a sentence');
+
+  const stub = `${POC_MARKER}\n<!-- wp:paragraph -->\n<p>Shirts.</p>\n<!-- /wp:paragraph -->\n`;
+  const rStub = judgeMarkedLede([served], [src(stub)], POC_MARKER, DRAFT_MARKER, MARKER_LINE_WINDOW, LEDE_TAIL_LINES, MIN_LEDE_CHARS);
+  assert.equal(rStub.ok, false, `a marker over a one word line is the old bare label in a new medium: the reader learns only that something is missing: ${rStub.message}`);
+  assert.match(rStub.message, /which is a stub rather than a sentence/, 'the failure must say the labelled paragraph carried no sentence');
+
+  // --- the retired label, on both sides ----------------------------------
+  const kept = `${POC_MARKER}\n<!-- wp:paragraph -->\n<p>${DRAFT_MARKER} shirts and hats carrying the mark, ordered by telephone.</p>\n<!-- /wp:paragraph -->\n`;
+  const rKept = judgeMarkedLede([served], [src(kept)], POC_MARKER, DRAFT_MARKER, MARKER_LINE_WINDOW, LEDE_TAIL_LINES, MIN_LEDE_CHARS);
+  assert.equal(rKept.ok, false, `adding the comment while leaving the visible label typed in the template is not the exchange the operator ruled for: ${rKept.message}`);
+  assert.match(rKept.message, /still types the retired visible label/, 'the failure must name the retired label it found in the source');
+
+  const stale = await readFixture(page(`<h1>Merch</h1><p>DRAFT COPY, needs the client’s sign off: shirts and hats carrying the mark.</p><p>${RENDERED_LEDE}</p>`), NARROW, 'stale-label fixture', { path: PATH });
+  const rStale = judgeMarkedLede([stale], [src(good)], POC_MARKER, DRAFT_MARKER, MARKER_LINE_WINDOW, LEDE_TAIL_LINES, MIN_LEDE_CHARS);
+  assert.equal(rStale.ok, false, `the label as WordPress really renders it, with a curly apostrophe, must be caught on the served page even when the template is correct: ${rStale.message}`);
+  assert.match(rStale.message, /still renders the RETIRED label as visible text/, 'the failure must say the retired label reached the screen');
+
+  // --- and the marker must never reach the screen ------------------------
+  const leaked = await readFixture(page(`<h1>Merch</h1><p>POC PLACEHOLDER: client copy owed</p><p>${RENDERED_LEDE}</p>`), NARROW, 'leaked-marker fixture', { path: PATH });
+  const rLeaked = judgeMarkedLede([leaked], [src(good)], POC_MARKER, DRAFT_MARKER, MARKER_LINE_WINDOW, LEDE_TAIL_LINES, MIN_LEDE_CHARS);
+  assert.equal(rLeaked.ok, false, `a marker a reader can see is the retired label wearing new words, and the whole exchange was that the demo READS finished: ${rLeaked.message}`);
+  assert.match(rLeaked.message, /renders the MARKER itself as visible text/, 'the failure must say the comment escaped onto the page');
+
+  // --- a mark beside a sentence nobody is served -------------------------
+  const drifted = `${POC_MARKER}\n<!-- wp:paragraph -->\n<p>A sentence that stands in this template and on no page any reader will ever open.</p>\n<!-- /wp:paragraph -->\n`;
+  const rDrifted = judgeMarkedLede([served], [src(drifted)], POC_MARKER, DRAFT_MARKER, MARKER_LINE_WINDOW, LEDE_TAIL_LINES, MIN_LEDE_CHARS);
+  assert.equal(rDrifted.ok, false, `THIS IS THE LIMB THE THEME-WIDE SCAN DOES NOT HAVE: a marker correctly placed beside a sentence the page never serves marks nothing a reader ever reads: ${rDrifted.message}`);
+  assert.match(rDrifted.message, /is not among them/, 'the failure must say the marked sentence never reached the page');
+
+  // --- and it must refuse rather than pass on nothing ---------------------
+  assert.equal(judgeMarkedLede([], [src(good)], POC_MARKER, DRAFT_MARKER, MARKER_LINE_WINDOW, LEDE_TAIL_LINES, MIN_LEDE_CHARS).ok, false, 'a marked lede check handed zero readings must fail rather than pass quietly');
+  assert.equal(judgeMarkedLede([served], [], POC_MARKER, DRAFT_MARKER, MARKER_LINE_WINDOW, LEDE_TAIL_LINES, MIN_LEDE_CHARS).ok, false, 'a marked lede check handed zero source files must FAIL CLOSED: an empty set of files finds no unmarked lede and is indistinguishable from a tree where every marker was deleted');
+  const unreadable = judgeMarkedLede([served], [{ rel: 'themes/groves/templates/page-merch.html', abs: 'fixture', text: '', read: false, why: 'no such file or directory', paths: [PATH] }], POC_MARKER, DRAFT_MARKER, MARKER_LINE_WINDOW, LEDE_TAIL_LINES, MIN_LEDE_CHARS);
+  assert.equal(unreadable.ok, false, 'a template this rod cannot open must fail the contract loudly rather than be skipped past');
+  assert.match(unreadable.message, /could not be read/, 'the failure must say the file could not be opened');
+  const unread = judgeMarkedLede([served], [{ ...src(good), paths: ['/a-path-no-reading-was-taken-of/'] }], POC_MARKER, DRAFT_MARKER, MARKER_LINE_WINDOW, LEDE_TAIL_LINES, MIN_LEDE_CHARS);
+  assert.equal(unread.ok, false, 'a source paired with a page nobody read must fail: an untaken measurement is not a passed one');
+  assert.match(unread.message, /never looked at on a page/, 'the failure must say the pairing was never measured');
+});
+
+test('control rod: the lede extractor reads the sentence a marker labels out of real block markup, and says why it read none rather than reporting an empty one', () => {
+  const marked = `${POC_MARKER}\n<!-- wp:paragraph {"fontSize":"large","textColor":"ink-soft"} -->\n<p class="has-ink-soft-color has-text-color has-large-font-size">Wall and roof framing across Sonoma, Marin and Napa.</p>\n<!-- /wp:paragraph -->\n`;
+  const one = ledesUnderMarker(marked, POC_MARKER, MARKER_LINE_WINDOW, LEDE_TAIL_LINES);
+  assert.equal(one.length, 1, `one marker in the file is one entry out of the extractor, got ${one.length}`);
+  assert.equal(one[0].ok, true, `the sentence under a marker in real block markup must be readable: ${one[0].why}`);
+  assert.equal(one[0].text, 'Wall and roof framing across Sonoma, Marin and Napa.', 'the extractor must return the sentence a reader sees and none of the markup around it');
+  assert.equal(one[0].line, 1, 'the extractor must report the line the marker stands on, because a diagnostic nobody can go and look at is not actionable');
+
+  const two = ledesUnderMarker(`${marked}\n${marked}`, POC_MARKER, MARKER_LINE_WINDOW, LEDE_TAIL_LINES);
+  assert.equal(two.length, 2, `two markers in one file are two entries, got ${two.length} - a marker this extractor never saw can never fail`);
+
+  const none = ledesUnderMarker('<!-- wp:paragraph -->\n<p>A sentence nobody marked.</p>\n<!-- /wp:paragraph -->\n', POC_MARKER, MARKER_LINE_WINDOW, LEDE_TAIL_LINES);
+  assert.deepEqual(none, [], 'a file with no marker yields no entry, and the judgement above is what turns that into a failure rather than the extractor');
+
+  const php = `${POC_MARKER}\n<!-- wp:paragraph -->\n<p><?php echo esc_html( $groves_lede ); ?></p>\n<!-- /wp:paragraph -->\n`;
+  const rPhp = ledesUnderMarker(php, POC_MARKER, MARKER_LINE_WINDOW, LEDE_TAIL_LINES);
+  assert.equal(rPhp.length, 1, 'a PHP built lede is still one marker and must be reported, not dropped');
+  assert.equal(rPhp[0].ok, false, 'a sentence assembled by PHP cannot be read statically, and this rod refuses it rather than comparing the served page against a template fragment');
+  assert.match(rPhp[0].why, /assembled by PHP/, 'the refusal must say why the sentence could not be read');
+
+  const unclosed = `${POC_MARKER}\n<!-- wp:paragraph -->\n<p>A sentence whose closing tag is far below\n\n\n\n\n\n\n\n\n\n</p>\n`;
+  const rUnclosed = ledesUnderMarker(unclosed, POC_MARKER, MARKER_LINE_WINDOW, LEDE_TAIL_LINES);
+  assert.equal(rUnclosed[0].ok, false, `a paragraph this rod cannot see the end of must be refused rather than guessed at: ${rUnclosed[0].why}`);
+  assert.match(rUnclosed[0].why, /no closing paragraph tag/, 'the refusal must say the paragraph never closed within reach');
 });
 
 test('control rod: the claims check catches the fused years and licence claim in both word orders and the unsourced nickname, and passes the two facts stated as two separate lines', async () => {
@@ -3026,6 +3364,21 @@ test('control rod: the page set is exactly six distinct pages, covers the four m
   assert.equal(UNSOURCED_PAGES.length, 2, `CONTRACT: exactly two of these pages carry copy nobody sourced from the client. WORLD: ${UNSOURCED_PAGES.length} are declared. FAILURE: labelling a sourced page is as dishonest as not labelling an unsourced one.`);
   for (const sourced of [CREW_PATH, LICENCE_PATH]) {
     assert.ok(!UNSOURCED_PAGES.includes(sourced), `CONTRACT: ${sourced} states facts this project holds: thirty years in the trade, the licence number and the counties. WORLD: it is listed as unsourced. FAILURE: a draft label on a sourced page teaches the client to ignore the label.`);
+  }
+
+  // ADDED WITH THE RE-CUT. The marker now lives in a FILE rather than on the
+  // screen, so the pairing of page to file is load bearing: an unsourced page
+  // with no file paired to it is a page whose marker nothing ever looks for,
+  // and a file paired to a page nobody reads is a measurement nobody takes.
+  assert.deepEqual(
+    LEDE_SOURCES.map((s) => s.path).sort(),
+    [...UNSOURCED_PAGES].sort(),
+    `CONTRACT: the pages whose lede nobody sourced and the template files paired to them are the SAME set. WORLD: ${UNSOURCED_PAGES.length} unsourced page(s) are declared and ${LEDE_SOURCES.length} pairing(s) exist, covering ${LEDE_SOURCES.map((s) => s.path).join(', ')}. FAILURE: a page in one list and not the other is either a marker nobody looks for or a file nobody reads, and both print exactly like a pass.`,
+  );
+  for (const entry of LEDE_SOURCES) {
+    const source = readTemplateSource(entry.rel);
+    assert.ok(source.read, `CONTRACT: every paired template really exists on disk, checked here rather than assumed by the contract that reads it. WORLD: ${entry.rel} could not be read: ${source.why}. FAILURE: the marked lede contract would report a file it could not open, which is a red about a path rather than about the page.`);
+    assert.ok(source.text.includes(POC_MARKER), `CONTRACT: ${entry.rel} carries the operator's marker, spelled exactly as he wrote it. WORLD: it holds ${source.text.length} byte(s) and none of them spell ${JSON.stringify(POC_MARKER)}. FAILURE: a marker written differently from the ruling is the exact drift the marker exists to prevent, and it looks identical to a page that never needed one.`);
   }
 });
 
