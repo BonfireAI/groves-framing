@@ -1,0 +1,56 @@
+<!-- wp:template-part {"slug":"header","tagName":"div","className":"site-header-outer"} /-->
+
+<!-- THE OFFER THEME.JSON WAS ALREADY MAKING, AND HAD NOTHING BEHIND IT.
+     theme.json declares a custom template named page-wide, titled "Page, wide
+     measure", for the page post type. An editor opening any page in this site
+     has therefore been offered it in the template dropdown since the day that
+     declaration landed, and there was no templates/page-wide.html. WordPress
+     does not say so: it silently serves templates/page.html instead, and the
+     client gets a page drawn at the reading measure after choosing the one
+     width the dropdown let him choose. An offer with nothing behind it is
+     worse than no offer at all, because the reader of it has no way to tell.
+
+     WHAT IT IS FOR. page.html sets its main at the reading measure theme.json
+     declares, which is the right frame for prose and the wrong one for a page
+     whose body is a table, a wide plate, a run of columns or a set of drawings
+     laid out side by side. This template is the same page, the same title over
+     the same body, opened up to the wide measure so that anything alignwide or
+     alignfull inside the post body has the room the design intends. It is the
+     catch-all for that one decision and it holds nothing else: a template that
+     started deciding what a page says would stop being a width.
+
+     THE WIDE MEASURE IS QUOTED, AND IT HAS TO BE. A block's layout contentSize
+     is a serialised block attribute rather than a css declaration, so it cannot
+     resolve through a custom property and the number is retyped here. It is
+     89rem, the same wide measure theme.json declares and the same one
+     archive-project.html, single-project.html, taxonomy-trade.html and
+     groves/contact-close quote. A near miss here would render and would look
+     deliberate, which is the reason the value is pinned by a rod rather than
+     left to be read off a diff.
+
+     THE LANDMARK IS THE GROUP'S OWN tagName. main is the constrained group, so
+     theme.json's measure applies to what is inside it; the bars above and below
+     are the two template parts, each drawing its own landmark once. A part
+     asked for a landmark tag of its own here would nest one inside another and
+     the site would answer with two headers.
+
+     IT ENDS ON THE CALL, like every page on this site that does not already
+     end on the numbers. The close is groves/contact-close, stated once as a
+     pattern, so a page reached by this template is never a dead end. -->
+<!-- wp:group {"tagName":"main","style":{"spacing":{"blockGap":"var:preset|spacing|60"}},"layout":{"type":"constrained","contentSize":"89rem"}} -->
+<main class="wp-block-group">
+
+<!-- The heading is the page's own title, never typed here: the client renames
+     the page in one place and the site follows. -->
+<!-- wp:post-title {"level":1} /-->
+
+<!-- The whole of what this page says is the client's, written in the editor,
+     changed without a developer and without a deploy. -->
+<!-- wp:post-content /-->
+
+</main>
+<!-- /wp:group -->
+
+<!-- wp:pattern {"slug":"groves/contact-close"} /-->
+
+<!-- wp:template-part {"slug":"footer","tagName":"div"} /-->

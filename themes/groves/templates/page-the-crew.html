@@ -1,4 +1,4 @@
-<!-- wp:template-part {"slug":"header","tagName":"header"} /-->
+<!-- wp:template-part {"slug":"header","tagName":"div","className":"site-header-outer"} /-->
 
 <!-- THE PAGE A HOMEOWNER OPENS BEFORE HANDING OVER A SET OF PLANS.
 
@@ -46,32 +46,92 @@
 </div>
 <!-- /wp:group -->
 
-<!-- The plate and the line naming it are one block, so the caption can never
-     drift away from the photograph it belongs to. The name is the client's
-     own title for that job, taken off the record rather than written here,
-     and the frame is one of the six the client has cleared for publication.
-     The two frames that carry identifiable crew are not on this page and not
-     anywhere else on the site: they sit at draft on the record until the
-     people in them say otherwise. -->
-<!-- wp:group {"style":{"spacing":{"blockGap":"var:preset|spacing|10"}},"layout":{"type":"default"}} -->
+<!-- THE PLATE ON THIS PAGE IS DRAWN OFF THE RECORD AND IS NOT TYPED HERE.
+
+     What stood here was a literal wp:image block: a src, a srcset, an alt and
+     a caption, all four of them naming one particular job in one particular
+     place, sitting inside a template file. That is the third law of this theme
+     broken in the exact way the law names. A photograph of a job is a project
+     post carrying a featured image, a trade term and bound meta; it is never a
+     figure block in a template. The cost of the literal is not theoretical:
+     the client could not change the photograph on their own page about
+     themselves without a developer, the alt text and the caption were a second
+     copy of two facts the record already holds, and on the day that job came
+     off the record this page would have gone on serving it.
+
+     So the slot is a query of one. It asks the record for the most recent
+     published job and draws it as groves/project-card, which is the same card
+     the project archive, the six trade archives, the front page and every
+     service sheet already draw a job with. The plate is the post's own
+     featured image, the line under it is the post's own title, and the stamps
+     beneath that are bindings over the plugin's own keys. Nothing in this file
+     names a job, a town, a trade or a file.
+
+     IT IS THE SAME JOB THE COVER LEADS WITH, and that is the honest answer
+     rather than a defect. The alternative is an offset chosen so that two
+     pages happen to differ, which is a number with no reason behind it that
+     empties this slot the moment the record is one job shorter. What a reader
+     meets here is the last thing this crew finished, on the cover and here,
+     and the two surfaces draw it differently: the cover is a full bleed cover
+     crop with no title on it, this is a framed plate with the job's name and
+     its stamped facts under it.
+
+     LAW 6 HOLDS HERE BY THE MECHANISM THAT HOLDS IT EVERYWHERE ELSE. The two
+     frames that carry identifiable crew sit at draft on the record, this query
+     asks only for published posts, and a draft is not a post a query returns.
+     Withholding is therefore not a decision this file makes and cannot be a
+     decision this file gets wrong: it is the post status, enforced once, by
+     the platform, on every surface at the same time.
+
+     There is still no photograph of the crew on this page, and the section
+     below says so out loud rather than leaving a reader to work it out.
+
+     The overline takes the same tight step above what it introduces that the
+     overline at the head of this page takes, so the two read as one device
+     rather than as two accidents. -->
+<!-- wp:group {"style":{"spacing":{"blockGap":"var:preset|spacing|20"}},"layout":{"type":"default"}} -->
 <div class="wp-block-group">
 
-<!-- wp:image {"sizeSlug":"large","className":"photo-plate photo-plate-wide"} -->
-<figure class="wp-block-image size-large photo-plate photo-plate-wide"><img src="/wp-content/themes/groves/assets/images/frame-trusses-northwood-golf-course-1440w.jpg" srcset="/wp-content/themes/groves/assets/images/frame-trusses-northwood-golf-course-720w.jpg 720w, /wp-content/themes/groves/assets/images/frame-trusses-northwood-golf-course-1440w.jpg 1440w" sizes="(max-width: 781px) 100vw, 38rem" width="1440" height="1440" loading="lazy" decoding="async" alt="The inside of a house under frame, looking up through engineered roof trusses toward the evening sky."/></figure>
-<!-- /wp:image -->
-
 <!-- wp:paragraph {"className":"measure","fontSize":"small","textColor":"ink-soft"} -->
-<p class="measure has-ink-soft-color has-text-color has-small-font-size">Roof trusses, Northwood Golf Course</p>
+<p class="measure has-ink-soft-color has-text-color has-small-font-size">The last job on the record</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:query {"queryId":40,"query":{"perPage":1,"pages":1,"offset":0,"postType":"project","order":"desc","orderBy":"date","author":"","search":"","exclude":[],"sticky":"","inherit":false},"layout":{"type":"default"}} -->
+<div class="wp-block-query">
+
+<!-- wp:post-template {"layout":{"type":"default"}} -->
+<!-- wp:pattern {"slug":"groves/project-card"} /-->
+<!-- /wp:post-template -->
+
+<!-- The empty branch names no job, no town, no count and no year, so it stays
+     true of the record whatever the record holds. It repeats no telephone
+     number and no road to the work: the contact band at the foot of this page
+     carries the one way in, and the section below already links the record. -->
+<!-- wp:query-no-results -->
+<!-- wp:group {"style":{"spacing":{"blockGap":"var:preset|spacing|20","padding":{"top":"var:preset|spacing|50","right":"var:preset|spacing|50","bottom":"var:preset|spacing|50","left":"var:preset|spacing|50"}}},"backgroundColor":"surface","layout":{"type":"default"}} -->
+<div class="wp-block-group has-surface-background-color has-background" style="padding-top:var(--wp--preset--spacing--50);padding-right:var(--wp--preset--spacing--50);padding-bottom:var(--wp--preset--spacing--50);padding-left:var(--wp--preset--spacing--50)">
+
+<!-- wp:paragraph -->
+<p>Photographs are added as the client supplies them, and nothing on the record carries one yet.</p>
 <!-- /wp:paragraph -->
 
 </div>
 <!-- /wp:group -->
+<!-- /wp:query-no-results -->
 
-<!-- THE SIX TRADES, DRAWN AS THE SIX CARDS THE FRONT PAGE ALREADY CARRIES.
-     The list is the core list block wearing the theme's own index class, so
-     the cards here and the cards on the home page are one drawing and cannot
-     disagree. A reader who lands on this page first still leaves it on a road
-     to the work. -->
+</div>
+<!-- /wp:query -->
+
+</div>
+<!-- /wp:group -->
+
+<!-- THE SIX TRADES, DRAWN BY THE ONE FILE THAT SAYS WHAT THIS BUSINESS SELLS.
+     They used to be typed out here as well, which meant the crew page, the
+     404, the hiring page and groves/service-index each held a full copy of
+     the client's own six names in the client's own spelling. A name typed
+     four times is a name that gets corrected three times. A reader who lands
+     on this page first still leaves it on a road to the work, and the road is
+     now the same drawing the front page and the 404 put them on. -->
 <!-- wp:group {"style":{"spacing":{"blockGap":"var:preset|spacing|30"}},"layout":{"type":"default"}} -->
 <div class="wp-block-group">
 
@@ -79,42 +139,21 @@
 <h2 class="wp-block-heading">The work</h2>
 <!-- /wp:heading -->
 
-<!-- THE INDEX STATES ITS OWN STEP UNDER THE HEADING and does not lean on the
-     group's block gap to supply it. ul.service-index zeroes its own block
-     margins in style.css, because it is a grid and the gap between the cards
-     is the grid's, and a class selector on the element beats the layout rule
-     the group's block gap is written as. Left to the group alone this heading
-     would sit flush on the first card at a measured gap of exactly 0px, which
-     is a defect that has shipped on this site before and is invisible to
-     every structural check. The step is the same spacing preset the group
-     declares, so the two cannot drift apart. -->
-<!-- wp:list {"className":"service-index","style":{"spacing":{"margin":{"top":"var:preset|spacing|30"}}}} -->
-<ul class="wp-block-list service-index" style="margin-top:var(--wp--preset--spacing--30)">
-<!-- wp:list-item -->
-<li><a href="/framing/">Framing</a></li>
-<!-- /wp:list-item -->
-
-<!-- wp:list-item -->
-<li><a href="/rough-carpentry/">Rough Carpentry</a></li>
-<!-- /wp:list-item -->
-
-<!-- wp:list-item -->
-<li><a href="/remodelling/">Remodelling</a></li>
-<!-- /wp:list-item -->
-
-<!-- wp:list-item -->
-<li><a href="/foundations/">Foundations</a></li>
-<!-- /wp:list-item -->
-
-<!-- wp:list-item -->
-<li><a href="/grading/">Grading</a></li>
-<!-- /wp:list-item -->
-
-<!-- wp:list-item -->
-<li><a href="/siding/">Siding</a></li>
-<!-- /wp:list-item -->
-</ul>
-<!-- /wp:list -->
+<!-- THE WRAPPER IS WHAT CARRIES THE STEP UNDER THE HEADING, and it has to.
+     ul.service-index zeroes its own block margins in style.css, because it is
+     a grid and the gap between the rows is the grid's, and a class selector on
+     the element beats the layout rule the group's block gap is written as.
+     Left to reach the list directly, this heading would sit flush on the first
+     row at a measured gap of exactly 0px, which is a defect that has shipped
+     on this site before and is invisible to every structural check. The
+     wrapper group carries no such override, so the group gap declared above
+     reaches it, and .sheet-index-wrap is the same restyle the front page puts
+     the same list under. -->
+<!-- wp:group {"className":"sheet-index-wrap","layout":{"type":"default"}} -->
+<div class="wp-block-group sheet-index-wrap">
+<!-- wp:pattern {"slug":"groves/service-index"} /-->
+</div>
+<!-- /wp:group -->
 
 </div>
 <!-- /wp:group -->
@@ -153,6 +192,6 @@
 </main>
 <!-- /wp:group -->
 
-<!-- wp:pattern {"slug":"groves/cta-contact"} /-->
+<!-- wp:pattern {"slug":"groves/contact-close"} /-->
 
-<!-- wp:template-part {"slug":"footer","tagName":"footer"} /-->
+<!-- wp:template-part {"slug":"footer","tagName":"div"} /-->

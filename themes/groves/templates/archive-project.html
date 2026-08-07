@@ -1,4 +1,4 @@
-<!-- wp:template-part {"slug":"header","tagName":"header"} /-->
+<!-- wp:template-part {"slug":"header","tagName":"div","className":"site-header-outer"} /-->
 
 <!-- THE GRID. This is the one surface where a finished job appears because the
      client filled a form and not because a developer edited a template, so
@@ -19,8 +19,20 @@
      the spacing scale, so no heading on this page touches the plate under it.
      The band is the wide measure theme.json already declares, quoted here the
      way the header bar and the colophon already quote it, and nothing on this
-     page states a size of its own. -->
-<!-- wp:group {"tagName":"main","style":{"spacing":{"blockGap":"var:preset|spacing|60"}},"layout":{"type":"constrained","contentSize":"76rem"}} -->
+     page states a size of its own.
+
+     THE NUMBER IS 89rem AND IT HAS TO BE RETYPED, which is a platform
+     constraint and is worth writing down because it looks like carelessness.
+     A block's layout contentSize is a serialised block ATTRIBUTE, not a css
+     declaration, so it cannot be var(--wp--custom--...): whatever is typed
+     here is what WordPress parses. The measure is stated once as
+     settings.layout.wideSize in theme.json and quoted verbatim in exactly four
+     authored files - parts/header.html, parts/footer.html,
+     patterns/trust-band.php and patterns/contact-close.php - plus this main
+     and its two siblings. It read 76rem here after the frame widened, which
+     put the content column 13rem inside the masthead above it on every project
+     page. Any rung that retunes the frame changes all of them together. -->
+<!-- wp:group {"tagName":"main","style":{"spacing":{"blockGap":"var:preset|spacing|60"}},"layout":{"type":"constrained","contentSize":"89rem"}} -->
 <main class="wp-block-group">
 
 <!-- wp:group {"style":{"spacing":{"blockGap":"var:preset|spacing|20"}},"layout":{"type":"default"}} -->
@@ -38,12 +50,20 @@
 <p>Framing, remodelling, and foundation work across Sonoma County, Marin County, and Napa County.</p>
 <!-- /wp:paragraph -->
 
-<!-- Six trades, six archives, and the two that carry no photograph yet are
-     linked with the four that do. A trade a reader cannot reach from the
-     record is a page nobody visits. -->
-<!-- wp:paragraph {"className":"measure","fontSize":"small","textColor":"ink-soft"} -->
-<p class="measure has-ink-soft-color has-text-color has-small-font-size">By trade: <a href="/trade/framing/">Framing</a>, <a href="/trade/rough-carpentry/">Rough Carpentry</a>, <a href="/trade/remodelling/">Remodelling</a>, <a href="/trade/foundations/">Foundations</a>, <a href="/trade/grading/">Grading</a>, <a href="/trade/siding/">Siding</a>.</p>
-<!-- /wp:paragraph -->
+<!-- One archive per kind of work, every one of them linked from here, and the
+     two that carry no photograph yet linked beside the four that do. An
+     archive a reader cannot reach from the record is a page nobody visits.
+
+     THE ROW IS GENERATED AND THIS TEMPLATE TYPES NONE OF IT. What stood here
+     was a hand written row of anchors: one url and one displayed name for each
+     term, spelled out. That row was a second copy of a list the plugin already
+     owns, and a second copy is a list that cannot grow, cannot shrink and
+     cannot notice a respelling. The client adding a seventh kind of work to
+     their own taxonomy would have seen it on the editor screen, on the post,
+     and nowhere on the page that indexes their work. groves/trade-filter reads
+     the terms at render, in the order the taxonomy assigned them, and asks the
+     platform for each url instead of assembling one. -->
+<!-- wp:pattern {"slug":"groves/trade-filter"} /-->
 
 </div>
 <!-- /wp:group -->
@@ -108,6 +128,6 @@
 </main>
 <!-- /wp:group -->
 
-<!-- wp:pattern {"slug":"groves/cta-contact"} /-->
+<!-- wp:pattern {"slug":"groves/contact-close"} /-->
 
-<!-- wp:template-part {"slug":"footer","tagName":"footer"} /-->
+<!-- wp:template-part {"slug":"footer","tagName":"div"} /-->

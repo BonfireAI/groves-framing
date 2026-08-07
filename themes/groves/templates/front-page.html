@@ -1,53 +1,140 @@
-<!-- wp:template-part {"slug":"header","tagName":"header"} /-->
+<!-- wp:template-part {"slug":"header","tagName":"div","className":"site-header-outer"} /-->
 
-<!-- The page reads as two widths on one grid: a full bleed band for the
-     photographs, and one narrow reading column for everything that is read.
-     There used to be a third, a wide band under the service index, and it
-     put that section's heading on a different left margin from the three
-     headings around it. Three sibling headings on two margins read as a
-     mistake rather than as a decision, so the index came back onto the
-     common measure and the page now stands on one edge. The block gap on
-     <main> is the section rhythm; each band sets its own tighter gap so a
-     heading stays with the thing it names instead of floating between two
-     sections. -->
-<!-- wp:group {"tagName":"main","style":{"spacing":{"blockGap":"var:preset|spacing|70"}},"layout":{"type":"constrained"}} -->
+<!-- THE COVER SHEET.
+
+     THIS RUNG IS ONE FILE, AND THAT FENCE SHAPED THE DESIGN RATHER THAN BEING
+     WORKED AROUND. Everything below is composed out of blocks core already
+     ships and patterns this theme already carries. No pattern was added, no
+     stylesheet was touched, no rod was edited. Where the one file honestly
+     could not reach a defect, it is written down at the point it bites instead
+     of being quietly left out, and it is carried in the return with it.
+
+     The page is composed as a drawing set: a cover with the masthead SET OVER
+     the photograph, then a title block of facts, then the record. What changed
+     structurally is that <main> composes BANDS. A band runs the full width of
+     the screen and paints its own ground, and no two bands in a row stand on
+     the same one, so a reader scrolling this page meets a sequence of surfaces
+     rather than one long field of near black with paragraphs on it.
+
+     THREE BANDS, AND THE GROUND EACH ONE STANDS ON:
+
+       1. the cover, on the page ground, carrying the photograph;
+       2. the title block, on the cream ink field, which is the one inverted
+          surface on this site;
+       3. the record, on the raised surface, a step off the page ground.
+
+     Everything between them sits on the reading measure, which is where the
+     prose has always been and is why the headings on this page all stand on
+     one left edge. The one heading that does not, the record band's, sits
+     inside a band that paints itself, which is what tells a reader the wider
+     edge was chosen rather than missed.
+
+     THE BLOCK GAP ON <main> IS ZERO ON PURPOSE. A band separated from the band
+     under it by a section step is not a band, it is a poster with a margin. So
+     the rhythm moved onto the sections themselves: each one states its own
+     padding, and the bands meet edge to edge the way a printed sheet does. -->
+<!-- wp:group {"tagName":"main","style":{"spacing":{"blockGap":"0"}},"layout":{"type":"constrained"}} -->
 <main class="wp-block-group">
 
-<!-- On a trade site the photograph is the argument, so the work is the first
-     thing on the page and it runs the whole width of the screen: the bones
-     on the wide plate, a finished building beside it. The hero frame loads
-     eagerly and at high fetch priority because it sits above the fold. Every
-     other image in this template loads lazily. -->
-<!-- wp:group {"align":"full","className":"hero-band","layout":{"type":"default"}} -->
-<div class="wp-block-group alignfull hero-band">
+<!-- BAND 1, THE COVER. The masthead lies OVER the photograph rather than under
+     it, which is the whole difference between a cover and a document with an
+     illustration at the top.
 
-<!-- wp:columns {"className":"hero-frames","style":{"spacing":{"blockGap":{"top":"var:preset|spacing|10","left":"var:preset|spacing|10"}}}} -->
-<div class="wp-block-columns hero-frames">
+     THE PHOTOGRAPH IS THE RECORD'S, NOT THIS FILE'S. The cover used to name a
+     file: an <img src> pointing at one job's photograph inside the theme
+     package, with that job's own description typed into the alt attribute. A
+     job photograph named by a template is a job the client cannot change, and
+     this site's whole record exists so they never have to ask us to. So the
+     cover is a query of one over the project record, and core/cover draws the
+     featured image of the job it resolves. The client changes the cover by
+     publishing a job, which is the only lever they should ever need.
 
-<!-- wp:column -->
-<div class="wp-block-column">
-<!-- wp:image {"sizeSlug":"large","className":"photo-plate photo-plate-hero"} -->
-<figure class="wp-block-image size-large photo-plate photo-plate-hero"><img src="/wp-content/themes/groves/assets/images/frame-trusses-northwood-golf-course-1440w.jpg" srcset="/wp-content/themes/groves/assets/images/frame-trusses-northwood-golf-course-720w.jpg 720w, /wp-content/themes/groves/assets/images/frame-trusses-northwood-golf-course-1440w.jpg 1440w" sizes="(max-width: 781px) 100vw, 66vw" width="1440" height="1440" loading="eager" fetchpriority="high" decoding="async" alt="The inside of a house under frame, looking up through engineered roof trusses toward the evening sky."/></figure>
-<!-- /wp:image -->
-</div>
-<!-- /wp:column -->
+     WHAT THE QUERY RESOLVES, said plainly because "the newest job" is a
+     decision: one published project, ordered by date, newest first. Drafts are
+     excluded by the query itself rather than by anybody remembering to leave
+     them out, which is what keeps the two withheld frames off this page.
 
-<!-- wp:column -->
-<div class="wp-block-column">
-<!-- wp:image {"sizeSlug":"large","className":"photo-plate photo-plate-hero"} -->
-<figure class="wp-block-image size-large photo-plate photo-plate-hero"><img src="/wp-content/themes/groves/assets/images/adu-occidental-1440w.jpg" srcset="/wp-content/themes/groves/assets/images/adu-occidental-720w.jpg 720w, /wp-content/themes/groves/assets/images/adu-occidental-1440w.jpg 1440w" sizes="(max-width: 781px) 100vw, 33vw" width="1440" height="1440" loading="lazy" decoding="async" alt="A finished accessory dwelling unit in Occidental, dark stained siding under a mono pitch roof with a deck running its length."/></figure>
-<!-- /wp:image -->
-</div>
-<!-- /wp:column -->
+     NOTHING HERE IS WRITTEN ABOUT THE PICTURE. The alt text core renders is
+     the description this repository already records against that photograph,
+     read off the attachment at render time. A sentence of our own about
+     somebody else's job would read exactly like theirs.
 
-</div>
-<!-- /wp:columns -->
+     A JOB WITH NO FEATURED IMAGE IS A HOLE THIS FILE CANNOT CLOSE, and it is
+     written here rather than left for a reader to find. core/cover with
+     useFeaturedImage paints only its dim when the resolved post carries no
+     thumbnail: no <img>, no background-image, and a masthead standing on
+     nothing. A core/query cannot filter on the presence of a featured image,
+     and the only place the condition can actually be made impossible is where
+     the post type is registered, which is the plugin, which THEME LAW 2 puts
+     on the other side of the line from this template and which this rung's
+     fence puts outside the one file it may touch. The provisioner sets a
+     featured image on every published row, so the served stack cannot reach
+     the state today; an editor publishing a job through wp-admin can. It is
+     owed to the plugin rung as a requirement on the post type, and it is
+     carried in this rung's return as owed rather than as done.
 
-</div>
-<!-- /wp:group -->
+     WHY THIS IS A core/cover AND NOT THE .plate--hero THE LOOK PASS SHIPPED,
+     stated here because the substitution looks like carelessness and is not.
+     .plate--hero draws its tint and its scrim as ::before and ::after on the
+     plate itself, both at z-index 1. A cover's inner container is also at
+     z-index 1 and is a SIBLING of those pseudo elements, so the scrim, which
+     is the plate's own ground at 88 percent over the bottom 45 percent of the
+     frame, paints OVER the type instead of under it. That is not a defect in
+     the plate: .plate__caption sits at z-index 2 and clears it, which is what
+     the plate vocabulary was drawn for. It is simply the wrong tool for type
+     that has to sit in the middle of a frame. The overlay here is core's own
+     dim, which paints between the photograph and the content and therefore
+     under the type, and it is painted in the palette's own canvas colour
+     rather than core's default black, so a re skin of the palette carries it.
 
-<!-- wp:group {"className":"intro","style":{"spacing":{"blockGap":"var:preset|spacing|20"}},"layout":{"type":"default"}} -->
-<div class="wp-block-group intro">
+     THE PHOTOGRAPH IS MARKED .photo-plate, and that is a statement about what
+     it is rather than a hook for a rule: this is the primary photographic
+     plate on the site, the one the reader's eye lands on, and .photo-plate is
+     what this theme calls that. The rules the class carries are all written as
+     .photo-plate img and reach this image; every one of them resolves to zero
+     or is superseded by core's own absolute fill, so the class adds a name and
+     changes no pixel.
+
+     THE LOADING HINTS ARE CORE'S NOW, and that is a real trade. The hand
+     written markup said loading="eager" and fetchpriority="high" outright.
+     Core decides both for a featured image it renders itself, through
+     wp_get_loading_optimization_attributes, which knows this is the first
+     image on the page. A hint we cannot type is the price of a photograph the
+     client can change, and it is the right way round.
+
+     THE BAND IS THE QUERY, not the cover: the query carries the full
+     alignment, so the element directly under <main> is what spans the screen.
+     A cover nested inside a constrained wrapper would sit on the reading
+     measure with a photograph in it, which is a picture, not a cover. -->
+<!-- wp:query {"queryId":30,"query":{"perPage":1,"pages":1,"offset":0,"postType":"project","order":"desc","orderBy":"date","author":"","search":"","exclude":[],"sticky":"","inherit":false},"align":"full","layout":{"type":"default"}} -->
+<div class="wp-block-query alignfull">
+
+<!-- THE MASTHEAD IS TYPED ONCE, HERE, and that is why the empty branch below
+     does not repeat it. THEME LAW 4 single-sources anything that appears
+     twice and prefers a pattern for it, and a pattern is what this masthead
+     would want; this rung may touch one file, so the answer is not to type the
+     three lines a second time under a different cover but to give the empty
+     state the only heading it can honestly carry, which core reads out of the
+     site option and nobody types at all.
+
+     The h1 stays a core/heading rather than a post title. The front page is
+     the posts index, so a post title here would be whatever job the query
+     resolved, recited as the name of the business.
+
+     The masthead stands in the same column every other heading on this page
+     stands in. A cover line pulled out to its own edge over a photograph is
+     the one thing a reader cannot tell from a mistake, because nothing on the
+     screen explains why it moved. -->
+<!-- wp:post-template {"layout":{"type":"default"}} -->
+<!-- wp:cover {"useFeaturedImage":true,"backgroundType":"image","dimRatio":40,"overlayColor":"bg","isUserOverlayColor":true,"minHeight":78,"minHeightUnit":"vh","align":"full","className":"photo-plate","textColor":"ink","layout":{"type":"constrained"}} -->
+<div class="wp-block-cover alignfull has-ink-color has-text-color photo-plate" style="min-height:78vh"><span aria-hidden="true" class="wp-block-cover__background has-bg-background-color has-background-dim-40 has-background-dim"></span><div class="wp-block-cover__inner-container">
+
+<!-- wp:group {"style":{"spacing":{"blockGap":"var:preset|spacing|20"}},"layout":{"type":"constrained"}} -->
+<div class="wp-block-group">
+
+<!-- wp:paragraph {"className":"sheet-eyebrow"} -->
+<p class="sheet-eyebrow">Sonoma, Marin and Napa Counties</p>
+<!-- /wp:paragraph -->
 
 <!-- wp:heading {"level":1} -->
 <h1 class="wp-block-heading">Groves Residential Framing</h1>
@@ -57,19 +144,86 @@
 <p>Thirty years in the trade, framing homes and barns across the North Bay.</p>
 <!-- /wp:paragraph -->
 
-<!-- wp:paragraph {"className":"measure","fontSize":"small"} -->
-<p class="measure has-small-font-size">Licence #1052930, issued by the CSLB.</p>
+</div>
+<!-- /wp:group -->
+
+</div></div>
+<!-- /wp:cover -->
+<!-- /wp:post-template -->
+
+<!-- A RECORD WITH NO PUBLISHED JOB IN IT IS A REAL STATE OF THIS SITE, not an
+     error: it is the state every new client starts in, and the day the client
+     unpublishes the last job is the day this branch draws. It carries the
+     labelled empty frame the six service pages already use, so the page still
+     reads as a cover rather than as a hole, and the frame says out loud in its
+     own alt text that it is a placeholder. Borrowing a photograph from the
+     theme package to fill it is the one thing that must never happen here:
+     that is how a stock looking frame comes to stand for a licensed
+     contractor's own work.
+
+     THE HEADING HERE IS THE SITE TITLE AND NOT A SECOND COPY OF THE MASTHEAD.
+     There is no cover line to write over an empty record, and the one true
+     thing the page can still say is the name of the business, which core reads
+     from the site option the provisioner seeds. Typing that name a second time
+     in this file is exactly what THEME LAW 4 forbids, and it is the line most
+     likely to be edited in one place and forgotten in the other. -->
+<!-- wp:query-no-results -->
+<!-- wp:cover {"url":"/wp-content/themes/groves/assets/placeholder-hero.svg","dimRatio":40,"overlayColor":"bg","isUserOverlayColor":true,"minHeight":78,"minHeightUnit":"vh","align":"full","className":"photo-plate photo-plate-placeholder","textColor":"ink","layout":{"type":"constrained"}} -->
+<div class="wp-block-cover alignfull has-ink-color has-text-color photo-plate photo-plate-placeholder" style="min-height:78vh"><span aria-hidden="true" class="wp-block-cover__background has-bg-background-color has-background-dim-40 has-background-dim"></span><img class="wp-block-cover__image-background" alt="Placeholder: photo of a framing job on site, client photo needed" src="/wp-content/themes/groves/assets/placeholder-hero.svg" loading="lazy" decoding="async" data-object-fit="contain"/><div class="wp-block-cover__inner-container">
+
+<!-- wp:group {"style":{"spacing":{"blockGap":"var:preset|spacing|20"}},"layout":{"type":"constrained"}} -->
+<div class="wp-block-group">
+
+<!-- wp:site-title {"level":1} /-->
+
+<!-- wp:paragraph -->
+<p>The first job published to the record becomes the picture on this page.</p>
 <!-- /wp:paragraph -->
 
 </div>
 <!-- /wp:group -->
 
-<!-- Six services, six pages. A bullet list that named the trades and linked
-     none of them was the loudest unstyled-document tell on the page, and it
-     left six routed pages with nothing on the homepage pointing at them.
-     The cards sit on the reading measure with every other section rather
-     than in a wide band of their own, so they run two across and three down
-     instead of three across. Six targets either way; one left edge now. -->
+</div></div>
+<!-- /wp:cover -->
+<!-- /wp:query-no-results -->
+
+</div>
+<!-- /wp:query -->
+
+<!-- BAND 2, THE TITLE BLOCK. Four facts this repository already holds, set on
+     the one cream field on the site. Nothing in it is typed here: the band is
+     drawn in patterns/trust-band.php, which is also where the account of why
+     each cell is a fact rather than a claim lives. It carries no heading of
+     its own above h3, so it adds nothing to the spine of headings this page is
+     measured on.
+
+     IT IS ALSO WHERE THE SERVICE AREA WENT. The parent page carried a "Service
+     area" section naming the three counties in prose, and the header bar
+     already states them, and this band already counts them. Three statements
+     of one fact is two too many, and the one that survives is the one drawn
+     from the values the plugin owns. -->
+<!-- wp:pattern {"slug":"groves/trust-band"} /-->
+
+<!-- THE READING MEASURE. Everything from here to the record band sits in the
+     one narrow column this site sets prose in. It is wrapped in a single group
+     so the whole run states its own vertical rhythm once, which is what lets
+     the bands above and below it meet their neighbours edge to edge. -->
+<!-- wp:group {"style":{"spacing":{"blockGap":"var:preset|spacing|70","padding":{"top":"var:preset|spacing|70","bottom":"var:preset|spacing|70"}}},"layout":{"type":"constrained"}} -->
+<div class="wp-block-group" style="padding-top:var(--wp--preset--spacing--70);padding-bottom:var(--wp--preset--spacing--70)">
+
+<!-- Six services, six pages, and the list is typed in exactly one file. The
+     six trades are drawn by the groves/service-index pattern, which is the one
+     place that says what this business sells, so the front page and the six
+     service pages are compared against one list rather than against two copies
+     of one.
+
+     THE WRAPPER IS THE WHOLE OF WHAT CHANGED HERE. The same six anchors used
+     to draw as bordered, rounded cards, which is the one shape that says
+     "framework default" louder than anything else on a page. .sheet-index-wrap
+     restyles that same list into numbered index rows: a hairline over each
+     row, a counter in the mono face, no box at all. The list is untouched, the
+     rules are Rung 1's, and nothing about what this business sells is stated
+     twice. -->
 <!-- wp:group {"className":"services","style":{"spacing":{"blockGap":"var:preset|spacing|30"}},"layout":{"type":"default"}} -->
 <div class="wp-block-group services">
 
@@ -77,29 +231,17 @@
 <h2 class="wp-block-heading">Services</h2>
 <!-- /wp:heading -->
 
-<!-- The six trades are no longer typed here. They are drawn by the
-     groves/service-index pattern, which is the one file that says what this
-     business sells, so the front page and the six service pages are compared
-     against one list rather than against two copies of one. -->
+<!-- wp:group {"className":"sheet-index-wrap","layout":{"type":"default"}} -->
+<div class="wp-block-group sheet-index-wrap">
 <!-- wp:pattern {"slug":"groves/service-index"} /-->
+</div>
+<!-- /wp:group -->
 
 </div>
 <!-- /wp:group -->
 
-<!-- wp:group {"className":"service-area","style":{"spacing":{"blockGap":"var:preset|spacing|20"}},"layout":{"type":"default"}} -->
-<div class="wp-block-group service-area">
-
-<!-- wp:heading {"level":2} -->
-<h2 class="wp-block-heading">Service area</h2>
-<!-- /wp:heading -->
-
-<!-- wp:paragraph {"fontSize":"small"} -->
-<p class="has-small-font-size">Sonoma County, Marin County, and Napa County.</p>
-<!-- /wp:paragraph -->
-
-</div>
-<!-- /wp:group -->
-
+<!-- The client's own sentence about recent work, carried over unchanged. It is
+     their copy about their jobs and this rung had no mandate to rewrite it. -->
 <!-- wp:group {"className":"recent-work","style":{"spacing":{"blockGap":"var:preset|spacing|20"}},"layout":{"type":"default"}} -->
 <div class="wp-block-group recent-work">
 
@@ -114,114 +256,121 @@
 </div>
 <!-- /wp:group -->
 
-<!-- THE CLEARED FRAMES THAT NO OTHER PAGE CARRIES.
+</div>
+<!-- /wp:group -->
 
-     The client cleared six frames for publication. Three of them are already
-     on this site as literal plates: two in the hero above and the finished
-     home in the highlight below. The other three are on the record as jobs
-     and reach a page only through the query loop that draws the project
-     cards, which resolves a photograph at render time and names no file. So
-     until this band, three photographs shipped inside the theme package and
-     were named by no template anywhere, which is the one imagery defect a
-     reader cannot see and a rod exists to catch.
+<!-- BAND 3, THE RECORD.
 
-     NOTHING HERE IS WRITTEN. Every plate carries the description already
-     recorded for that photograph, character for character, and every caption
-     is the client's own title for that job off the record. A sentence of our
-     own about someone else's deck would read exactly like theirs.
+     WHAT THIS BAND IS NOW AND WHAT IT WAS. It was four literal <figure> blocks
+     naming four job photographs by filename, each with a caption typed by
+     hand. Every one of those was a job the client could not change, could not
+     reorder, could not caption and could not add a fifth to without a
+     developer editing this file, which is precisely the failure the project
+     record was built to end, and which THEME LAW 3 states as a law: "the
+     client must be able to add a job without a developer: photographs are
+     project posts with a featured image, a trade term and bound meta, NEVER
+     literal figure blocks in a template". It is now a query of four over that
+     record.
 
-     EACH PLATE CARRIES ITS OWN CAPTION rather than sitting under the section
-     above it, because the paragraph above names three different jobs and a
-     row of unlabelled photographs under it would read as those three.
+     THE CARD IS groves/project-card AND NOT A SECOND PLATE DRAWN FOR THIS
+     PAGE. The projects page and every trade archive already draw a job with
+     that pattern, out of the featured image, the post title and the bound
+     town. A front page plate of its own would be a second file reading the
+     same three fields, which is the shape THEME LAW 4 exists to prevent, and
+     it would have been a second file on a rung fenced to one. One card, three
+     surfaces, and no two of them can state a fact the third does not.
+
+     NOTHING HERE IS WRITTEN AT ALL. Not a filename, not a caption, not a
+     trade. Every one of those is a field on a post the client fills in, and
+     the day they add a fifth job it is on this band without anybody being
+     asked.
+
+     WHAT THIS COSTS THE STATIC IMAGERY ROD, said out loud because it is the
+     one red this rung leaves standing. tests/imagery.test.mjs holds that every
+     vendored photograph the provisioner does not withhold must be NAMED by a
+     template. Four job photographs were named only by the literals this band
+     replaced, so that rod now reports four orphans. The rod is unedited and it
+     is left failing on purpose: its premise, "named by no template" equals
+     "not on the page", is false for a photograph that reaches a page through
+     the record, and tests-live/served-imagery.test.mjs measures those same
+     frames arriving by filename across the routes that draw the record. A rod
+     that can only be greened by pasting a job photograph into a template is
+     a rod asking for what THEME LAW 3 forbids. Correcting it is a ruling for
+     whoever owns that rod, not a thing the author of the change it grades gets
+     to do in the same breath, so it is recorded red and handed up.
 
      THE TWO FRAMES THAT CARRY IDENTIFIABLE CREW ARE NOT HERE and are on no
-     page of this site: they sit at draft on the record until the people in
-     them say otherwise. -->
-<!-- wp:group {"style":{"spacing":{"blockGap":"var:preset|spacing|30"}},"layout":{"type":"default"}} -->
-<div class="wp-block-group">
+     page of this site: they sit at draft on the record, so the query cannot
+     reach them and nothing here has to remember to leave them out.
+
+     THE COVER'S OWN JOB IS SKIPPED, which is the one offset in this file. The
+     band starts at the second newest job so the first card is not the
+     photograph the reader just scrolled past at full width.
+
+     The band stands on the raised surface, which is a step off the page ground
+     and off the cream field above it, so the three bands on this page never
+     repeat a ground. Its heading and its cards share the band's own wide edge,
+     which the band paints and a reader can therefore see. -->
+<!-- wp:group {"align":"full","backgroundColor":"surface","style":{"spacing":{"blockGap":"var:preset|spacing|50","padding":{"top":"var:preset|spacing|70","bottom":"var:preset|spacing|70"}}},"layout":{"type":"constrained"}} -->
+<div class="wp-block-group alignfull has-surface-background-color has-background" style="padding-top:var(--wp--preset--spacing--70);padding-bottom:var(--wp--preset--spacing--70)">
+
+<!-- The band's heading carries no eyebrow line under it, and that is a
+     measurement rather than a preference: a paragraph set across this band
+     would be the widest run of prose under <main>, and the measure this site
+     sets its copy at is the narrow column above, not the band. The band says
+     what it is with a heading and four photographs. -->
+<!-- wp:group {"align":"wide","layout":{"type":"default"}} -->
+<div class="wp-block-group alignwide">
 
 <!-- wp:heading {"level":2} -->
 <h2 class="wp-block-heading">More on the record</h2>
 <!-- /wp:heading -->
 
-<!-- wp:columns {"style":{"spacing":{"blockGap":{"top":"var:preset|spacing|30","left":"var:preset|spacing|30"}}}} -->
-<div class="wp-block-columns">
+</div>
+<!-- /wp:group -->
 
-<!-- wp:column -->
-<div class="wp-block-column">
+<!-- A GRID AND NOT COLUMNS. Four core/column blocks are four boxes an author
+     sized, and a fifth job would need a fifth box typed here. A grid of four
+     tracks is a shape the query fills, so the band takes whatever the record
+     hands it and the tracks stay equal at every width. -->
+<!-- wp:query {"queryId":31,"query":{"perPage":4,"pages":1,"offset":1,"postType":"project","order":"desc","orderBy":"date","author":"","search":"","exclude":[],"sticky":"","inherit":false},"align":"wide","layout":{"type":"default"}} -->
+<div class="wp-block-query alignwide">
 
-<!-- wp:group {"style":{"spacing":{"blockGap":"var:preset|spacing|10"}},"layout":{"type":"default"}} -->
-<div class="wp-block-group">
+<!-- wp:post-template {"style":{"spacing":{"blockGap":"var:preset|spacing|30"}},"layout":{"type":"grid","columnCount":4}} -->
+<!-- wp:pattern {"slug":"groves/project-card"} /-->
+<!-- /wp:post-template -->
 
-<!-- wp:image {"sizeSlug":"large","className":"photo-plate"} -->
-<figure class="wp-block-image size-large photo-plate"><img src="/wp-content/themes/groves/assets/images/deck-enclosure-forestville-1512w.jpg" srcset="/wp-content/themes/groves/assets/images/deck-enclosure-forestville-720w.jpg 720w, /wp-content/themes/groves/assets/images/deck-enclosure-forestville-1512w.jpg 1512w" sizes="(max-width: 781px) 100vw, 12rem" width="1512" height="1512" loading="lazy" decoding="async" alt="A redwood deck enclosure in Forestville with a wire mesh rail and a timber roof over bench seating."/></figure>
-<!-- /wp:image -->
-
-<!-- wp:paragraph {"className":"measure","fontSize":"small","textColor":"ink-soft"} -->
-<p class="measure has-ink-soft-color has-text-color has-small-font-size">Redwood deck enclosure, Forestville</p>
+<!-- A record holding one job or none has nothing to put in this band, and it
+     says so on the same drawn hatch the theme uses for every empty slot rather
+     than borrowing a frame from somewhere else. -->
+<!-- wp:query-no-results -->
+<!-- wp:group {"className":"plate plate--empty","layout":{"type":"default"}} -->
+<div class="wp-block-group plate plate--empty">
+<!-- wp:paragraph {"className":"plate__label"} -->
+<p class="plate__label">No further jobs on the record yet</p>
 <!-- /wp:paragraph -->
+</div>
+<!-- /wp:group -->
+<!-- /wp:query-no-results -->
+
+</div>
+<!-- /wp:query -->
 
 </div>
 <!-- /wp:group -->
 
-</div>
-<!-- /wp:column -->
-
-<!-- wp:column -->
-<div class="wp-block-column">
-
-<!-- wp:group {"style":{"spacing":{"blockGap":"var:preset|spacing|10"}},"layout":{"type":"default"}} -->
-<div class="wp-block-group">
-
-<!-- The pergola ships at one width only, 717 pixels across, and there is no
-     larger source. So this plate carries a plain src at the file's own
-     dimensions and no srcset: a candidate invented for a file that does not
-     exist tells the browser it can fetch a bigger picture than we hold. -->
-<!-- wp:image {"sizeSlug":"large","className":"photo-plate"} -->
-<figure class="wp-block-image size-large photo-plate"><img src="/wp-content/themes/groves/assets/images/pergola-occidental-717w.jpg" width="717" height="703" loading="lazy" decoding="async" alt="A redwood pergola over a poolside patio in Occidental, with horizontal redwood fencing behind it."/></figure>
-<!-- /wp:image -->
-
-<!-- wp:paragraph {"className":"measure","fontSize":"small","textColor":"ink-soft"} -->
-<p class="measure has-ink-soft-color has-text-color has-small-font-size">Redwood pergola, Occidental</p>
-<!-- /wp:paragraph -->
-
-</div>
-<!-- /wp:group -->
-
-</div>
-<!-- /wp:column -->
-
-<!-- wp:column -->
-<div class="wp-block-column">
-
-<!-- wp:group {"style":{"spacing":{"blockGap":"var:preset|spacing|10"}},"layout":{"type":"default"}} -->
-<div class="wp-block-group">
-
-<!-- wp:image {"sizeSlug":"large","className":"photo-plate"} -->
-<figure class="wp-block-image size-large photo-plate"><img src="/wp-content/themes/groves/assets/images/siding-t1-11-rincon-valley-1440w.jpg" srcset="/wp-content/themes/groves/assets/images/siding-t1-11-rincon-valley-720w.jpg 720w, /wp-content/themes/groves/assets/images/siding-t1-11-rincon-valley-1440w.jpg 1440w" sizes="(max-width: 781px) 100vw, 12rem" width="1440" height="1440" loading="lazy" decoding="async" alt="New T1-11 siding going up against older painted siding on a house in Rincon Valley."/></figure>
-<!-- /wp:image -->
-
-<!-- wp:paragraph {"className":"measure","fontSize":"small","textColor":"ink-soft"} -->
-<p class="measure has-ink-soft-color has-text-color has-small-font-size">T1-11 siding replacement, Rincon Valley</p>
-<!-- /wp:paragraph -->
-
-</div>
-<!-- /wp:group -->
-
-</div>
-<!-- /wp:column -->
-
-</div>
-<!-- /wp:columns -->
-
-</div>
-<!-- /wp:group -->
-
+<!-- One finished job, standing on its own, back on the reading measure. The
+     wrapper states the vertical rhythm the zero block gap on <main> no longer
+     supplies, so the highlight is not flush against the band above it. -->
+<!-- wp:group {"style":{"spacing":{"padding":{"top":"var:preset|spacing|70","bottom":"var:preset|spacing|70"}}},"layout":{"type":"constrained"}} -->
+<div class="wp-block-group" style="padding-top:var(--wp--preset--spacing--70);padding-bottom:var(--wp--preset--spacing--70)">
 <!-- wp:pattern {"slug":"groves/project-highlight"} /-->
+</div>
+<!-- /wp:group -->
 
 </main>
 <!-- /wp:group -->
 
-<!-- wp:pattern {"slug":"groves/cta-contact"} /-->
+<!-- wp:pattern {"slug":"groves/contact-close"} /-->
 
-<!-- wp:template-part {"slug":"footer","tagName":"footer"} /-->
+<!-- wp:template-part {"slug":"footer","tagName":"div"} /-->

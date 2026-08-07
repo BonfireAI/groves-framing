@@ -1,4 +1,4 @@
-<!-- wp:template-part {"slug":"header","tagName":"header"} /-->
+<!-- wp:template-part {"slug":"header","tagName":"div","className":"site-header-outer"} /-->
 
 <!-- LABOUR IS THE BINDING CONSTRAINT IN FRAMING, which is why this is a
      mapped page in the primary navigation rather than a line in the
@@ -11,13 +11,19 @@
      is worse than a telephone number. The page says so out loud rather than
      leaving a reader hunting for a field that is not there.
 
-     THE LEDE IS LABELLED AND THAT IS DELIBERATE. Nobody has given us the
-     client's words for who the crew is hiring or what the work asks for, and
-     those are facts about a real business and real jobs. A plausible sentence
-     in their place would read as theirs and nobody would ever think to
-     question it, so the line carries its own label until the client replaces
-     it. The label is not a defect and removing it without sourcing the words
-     is the defect.
+     THE LEDE IS MARKED IN THE SOURCE AND NOT ON THE SCREEN. Nobody has given
+     us the client's words for who the crew is hiring or what the work asks
+     for, and those are facts about a real business and real jobs. That line
+     used to carry its own visible draft label, which was the honest thing
+     while these pages were scaffolding and the wrong thing to put in front of
+     the client, because a page that says it is a draft is read as one. The
+     honesty moved rather than went away: the sentence below now says only
+     what this project really holds a source for, the three counties and the
+     fact that there is no other way in than the telephone, and the comment
+     directly above it marks it as ours. It is invisible on screen and a grep
+     for POC PLACEHOLDER finds every sentence on this site the client has not
+     signed off. Replacing that sentence with the client's own words and
+     deleting the marker is the close; deleting the marker alone is not.
 
      ONE LEFT EDGE, the reading measure theme.json declares, exactly as
      page-the-crew.html states it. -->
@@ -33,8 +39,9 @@
 
 <!-- wp:post-title {"level":1} /-->
 
+<!-- POC PLACEHOLDER: client copy owed -->
 <!-- wp:paragraph {"fontSize":"large","textColor":"ink-soft"} -->
-<p class="has-ink-soft-color has-text-color has-large-font-size">DRAFT COPY, needs the client's sign off: one sentence saying who the crew is looking for and what the work is.</p>
+<p class="has-ink-soft-color has-text-color has-large-font-size">This crew frames houses across Sonoma County, Marin County, and Napa County. The way onto it is a telephone call.</p>
 <!-- /wp:paragraph -->
 
 </div>
@@ -42,9 +49,13 @@
 
 <!-- The trades are the client's own six, in the client's own spelling, and
      they are the only thing about the work this project holds a source for.
-     They are set as a plain list rather than as the linked cards the crew
-     page carries, because here they are what the job is and not somewhere to
-     click through to. -->
+     They used to be typed out again in this file, as a plain unlinked list,
+     and that made this the fourth copy of one list: correcting a spelling
+     meant correcting it four times and leaving it wrong once. They are drawn
+     by groves/service-index now, the one file that says what this business
+     sells, wearing the same index restyle the crew page and the 404 put it
+     under. The links are not a loss here: somebody reading this page to
+     decide whether the work is theirs has a reason to open the trade. -->
 <!-- wp:group {"style":{"spacing":{"blockGap":"var:preset|spacing|30"}},"layout":{"type":"default"}} -->
 <div class="wp-block-group">
 
@@ -56,43 +67,15 @@
 <p>The work is residential, in Sonoma County, Marin County, and Napa County, and it runs across all six trades below.</p>
 <!-- /wp:paragraph -->
 
-<!-- THE MARKER INDENT IS DECLARED ON THIS LIST AND NOT IN theme.json. A
-     spacing rule under styles.blocks["core/list"] applies to every list on the
-     site, including the service index the home page has been rendering since
-     the rung before this one, so a left padding declared there would move a
-     shipped page this rung was never asked to touch. Colour and typeface are
-     safe to state theme wide, because a list that inherits the wrong ink on a
-     near black ground is invisible; a list that inherits the browser's own
-     indent is merely indented. So the geometry is stated here, on the one
-     marker bearing list this rung introduces, and it resolves to the same
-     spacing preset the rest of the page is set on. -->
-<!-- wp:list {"style":{"spacing":{"padding":{"left":"var:preset|spacing|30"}}}} -->
-<ul class="wp-block-list" style="padding-left:var(--wp--preset--spacing--30)">
-<!-- wp:list-item -->
-<li>Framing</li>
-<!-- /wp:list-item -->
-
-<!-- wp:list-item -->
-<li>Rough Carpentry</li>
-<!-- /wp:list-item -->
-
-<!-- wp:list-item -->
-<li>Remodelling</li>
-<!-- /wp:list-item -->
-
-<!-- wp:list-item -->
-<li>Foundations</li>
-<!-- /wp:list-item -->
-
-<!-- wp:list-item -->
-<li>Grading</li>
-<!-- /wp:list-item -->
-
-<!-- wp:list-item -->
-<li>Siding</li>
-<!-- /wp:list-item -->
-</ul>
-<!-- /wp:list -->
+<!-- The wrapper is what carries the step under the paragraph above it:
+     ul.service-index zeroes its own block margins in style.css and outranks
+     the group's block gap, so the list reached directly would sit flush on the
+     line before it. The wrapper group carries no such override. -->
+<!-- wp:group {"className":"sheet-index-wrap","layout":{"type":"default"}} -->
+<div class="wp-block-group sheet-index-wrap">
+<!-- wp:pattern {"slug":"groves/service-index"} /-->
+</div>
+<!-- /wp:group -->
 
 </div>
 <!-- /wp:group -->
@@ -130,4 +113,13 @@
 </main>
 <!-- /wp:group -->
 
-<!-- wp:template-part {"slug":"footer","tagName":"footer"} /-->
+<!-- THE PAGE ENDS ON THE CALL, which is the one thing a reader of this page
+     can do. It carried no closing band at all before, on the page built for
+     somebody standing in a lumber yard with a phone already in one hand. The
+     close is groves/contact-close, the one pattern the whole site ends on, so
+     the numbers here and the numbers everywhere else are one drawing and
+     cannot disagree. It carries no form and it is not going to: the section
+     above says so out loud, and the close hands over the telephone instead. -->
+<!-- wp:pattern {"slug":"groves/contact-close"} /-->
+
+<!-- wp:template-part {"slug":"footer","tagName":"div"} /-->

@@ -1,22 +1,40 @@
-<!-- A colophon, not a second masthead. The business name is not spelled out
-     again here: it is already carried twice above (the header lockup and the
-     page heading), and a third recital of it reads as filler rather than as
-     identity. What the footer keeps is the mark, quiet and small, and what a
-     licensed contractor's footer is actually for: where the crew works, how
-     to reach it, and the licence number.
+<!-- A colophon, not a second masthead. This is the one place on the site where
+     the business name is stated as TEXT rather than drawn: the masthead
+     carries the lockup, and a lockup is artwork, so a reader who wants to know
+     whose site this is in words finds it here, in the title block, where a
+     drawing set puts it.
 
      The mark is not drawn here either. Both bars reference the groves/mark
-     pattern, which is the only file in the theme that carries the drawing,
-     so replacing it with a different mark is a one file change with no build
-     step and the two bars can never disagree. It inherits fill from
-     currentColor, which is why it sits in the footer's softer ink without a
-     second colour being declared anywhere, and it carries the business name
-     as its accessible name so a screen reader still learns whose site this
-     is at the foot of the page. -->
-<!-- wp:group {"tagName":"footer","className":"site-footer","style":{"spacing":{"blockGap":"var:preset|spacing|10","padding":{"top":"var:preset|spacing|50","bottom":"var:preset|spacing|50"}}},"layout":{"type":"constrained","contentSize":"76rem"}} -->
+     pattern, which is the only file in the theme that carries the drawing, so
+     replacing it with a different mark is a one file change with no build step
+     and the two bars can never disagree. It inherits fill from currentColor,
+     which is why it sits in the footer's softer ink without a second colour
+     being declared anywhere, and it carries the business name as its
+     accessible name so a screen reader still learns whose site this is at the
+     foot of the page.
+
+     IT IS ALSO A LINK HOME, and so is the site title under it, which is two
+     ways home in one bar and is accepted rather than overlooked. The mark is
+     one pattern inlined into both bars, so it cannot be clickable in the
+     masthead and inert here without becoming two patterns, and two patterns is
+     the single sourcing above given up. A logo and a name that both go home is
+     the ordinary shape of a colophon; the alternative on offer was a masthead
+     with no way home at all.
+
+     This group is the only <footer> in the document: the templates reference
+     this part with tagName "div", so WordPress's wrapper is not a second
+     footer around this one. The reason is written out in parts/header.html,
+     where the same wrapper mattered more.
+
+     What the rest of the colophon carries is what a licensed contractor's
+     footer is actually for: where the crew works, how to reach it, and the
+     licence number. -->
+<!-- wp:group {"tagName":"footer","className":"site-footer","style":{"spacing":{"blockGap":"var:preset|spacing|20","padding":{"top":"var:preset|spacing|50","bottom":"var:preset|spacing|50"}}},"layout":{"type":"constrained","contentSize":"89rem"}} -->
 <footer class="wp-block-group site-footer">
 
 <!-- wp:pattern {"slug":"groves/mark"} /-->
+
+<!-- wp:site-title {"level":2} /-->
 
 <!-- wp:paragraph {"fontSize":"small"} -->
 <p class="has-small-font-size">Sonoma County, Marin County, and Napa County.</p>

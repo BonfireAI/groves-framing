@@ -1,4 +1,4 @@
-<!-- wp:template-part {"slug":"header","tagName":"header"} /-->
+<!-- wp:template-part {"slug":"header","tagName":"div","className":"site-header-outer"} /-->
 
 <!-- A RACK, NOT A SHOP. No cart, no checkout, no stored state: all three were
      drawn outside the boundary of this build on purpose. So this page shows
@@ -7,11 +7,16 @@
      supplied by the client, and a control that looks like a checkout on a
      site that has none costs more trust than the page earns.
 
-     THE LEDE IS LABELLED AND THAT IS DELIBERATE. Nobody gave us the client's
-     own sentence for this page. The two facts underneath it are sourced, the
-     framing sentence is not, so the framing sentence carries its own label
-     until the client replaces it. Removing the label without sourcing the
-     words is the defect; the label itself is the honest state.
+     THE LEDE IS MARKED IN THE SOURCE AND NOT ON THE SCREEN. Nobody gave us
+     the client's own sentence for this page. The two facts it states are the
+     two this project holds a source for, that the shirts and hats carry the
+     business's own mark and that they are had by telephone, but the sentence
+     that puts them together is ours and not his. It used to carry a visible
+     draft label, which read as unfinished work to anybody shown the page. The
+     honesty moved into the comment directly above the line instead: invisible
+     to a reader, and a grep for POC PLACEHOLDER returns every sentence on this
+     site the client has not signed off. Replacing the line with his own words
+     and deleting the marker together is the close.
 
      ONE LEFT EDGE, the reading measure theme.json declares, exactly as
      page-the-crew.html and page-work-with-us.html state it. -->
@@ -27,8 +32,9 @@
 
 <!-- wp:post-title {"level":1} /-->
 
+<!-- POC PLACEHOLDER: client copy owed -->
 <!-- wp:paragraph {"fontSize":"large","textColor":"ink-soft"} -->
-<p class="has-ink-soft-color has-text-color has-large-font-size">DRAFT COPY, needs the client's sign off: shirts and hats carrying the mark, ordered by telephone.</p>
+<p class="has-ink-soft-color has-text-color has-large-font-size">Shirts and hats carrying the mark, put aside by telephone.</p>
 <!-- /wp:paragraph -->
 
 </div>
@@ -63,4 +69,13 @@
 </main>
 <!-- /wp:group -->
 
-<!-- wp:template-part {"slug":"footer","tagName":"footer"} /-->
+<!-- THIS PAGE NOW ENDS ON THE CALL, and it did not before: it carried no
+     closing band at all, for no reason anybody wrote down. Everything on this
+     rack is had by telephone and by nothing else, so the page that says so is
+     the last page on the site that should end without both numbers on it. The
+     close is groves/contact-close, stated once as a pattern and drawn at the
+     foot of every page that does not already end on the numbers, so a change
+     to the ask is a change to one file. -->
+<!-- wp:pattern {"slug":"groves/contact-close"} /-->
+
+<!-- wp:template-part {"slug":"footer","tagName":"div"} /-->

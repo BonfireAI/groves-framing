@@ -12,14 +12,65 @@ Text Domain: groves
 
 /* Minimal CSS only. Colour, family, size and spacing all come from theme.json
    presets via wp--preset custom properties; nothing here writes a literal
-   hex, font family or type size, so the one hex re skin keeps working and the
-   rendered type scale stays exactly the five tiers the theme declares.
+   hex, font family or pixel measure, so the one hex re skin keeps working and
+   the rendered type scale stays exactly the tiers the theme declares. The
+   look pass added two of those tiers, a caption step under the old floor and
+   a display step over the old ceiling, and it took the last literal pixel
+   measure out of this file: the one breakpoint that was left is now a clamp,
+   because a media query cannot read a custom property and a number a re skin
+   cannot reach is a decision taken somewhere nobody looks.
 
    What is here is the part a block attribute cannot express: proportions
-   between two elements, a grid, and a crop. */
+   between two elements, a grid, a crop, and one piece of state. */
 
 .measure {
 	font-family: var(--wp--preset--font-family--mono);
+}
+
+/* ------------------------------------------------------------------- type
+   The size, the leading and the tracking of every heading are declared in
+   theme.json, where they belong. This one declaration is not, and the reason
+   is worth stating because it looks like the exception it is.
+
+   A heading a page AUTHOR wrote is set in caps: that is the drawing-set voice
+   the whole design is in. A heading WordPress renders from a record is not,
+   because it is the client's own title for a job or the name of a trade, and
+   a title recited back in capitals is no longer the string the client typed.
+
+   Telling those two apart means selecting the heading BLOCK and nothing else,
+   and the selector a theme.json block rule compiles to is decided by
+   WordPress rather than by this theme. So the rule is written here, where the
+   selector is ours: tag plus class, which reaches every core heading block
+   and reaches no post title, no query title and no site title. Nothing about
+   it is a literal; the law this file lives under is untouched.
+
+   A FENCE FOR THE RUNGS AFTER THIS ONE, stated because the alternative is
+   leaving it implicit and finding out later. The driving contract is "every
+   rendered h1 is SET as a display line ... uppercase", and it is measured on
+   the HOMEPAGE. This rule satisfies it there and only there, because
+   front-page.html's single h1 happens to be a core/heading block. On
+   templates/page.html, single-project.html, taxonomy-trade.html and
+   patterns/service-page.php the h1 is a post title or a query title, and on
+   those pages the contract is FALSE and this rule does not reach it.
+
+   That is not an oversight to be closed by widening the selector: uppercasing
+   a post title recites the client's own name for a job back at them in
+   capitals, and the rods that compare rendered text against the record are
+   case sensitive. It is a real conflict between two contracts, and it is
+   RULED, not hidden: author headings are drawn, record titles are quoted.
+
+   So: any rung that rewrites templates/front-page.html must keep that page's
+   h1 a core/heading block. If it becomes a post title or a query title the
+   headline-treatment assertion turns red with no change to this file, and the
+   red will point here rather than at the template that caused it. */
+
+h1.wp-block-heading,
+h2.wp-block-heading,
+h3.wp-block-heading,
+h4.wp-block-heading,
+h5.wp-block-heading,
+h6.wp-block-heading {
+	text-transform: uppercase;
 }
 
 a:focus-visible,
@@ -33,13 +84,108 @@ button:focus-visible {
 }
 
 /* ------------------------------------------------------------------ header
-   One bar under a hard height budget. The mark is locked to a deliberate
-   proportion against the wordmark beside it rather than left to whatever
-   size the type happened to be, and the whole header is separated from the
-   photography below it by a hairline instead of by empty space. */
+   Three rows under a hard height budget: the regulated facts, the lockup and
+   the phones, then the menu. The whole bar is sticky, so it has to be opaque:
+   a translucent masthead sliding over photography is a band of text whose
+   contrast against its own ground cannot be resolved by anybody, reader or
+   instrument.
+
+   TWO ELEMENTS, AND WHICH ONE CARRIES WHAT IS THE WHOLE OF THIS SECTION.
+   WordPress renders a template part inside a wrapper of its own, so the bar
+   arrives as .site-header inside .site-header-outer. The wrapper carries the
+   STICK and nothing else; .site-header carries every declared height, the
+   ground and the hairline.
+
+   That split is not a preference. Sticky positioning is bounded by the
+   element's own containing block, so a sticky bar whose parent is exactly its
+   own height has no distance to travel and scrolls away like anything else:
+   the stick has to sit on the wrapper. The heights have to sit on the bar,
+   because the bar is the only <header> in the document now that the wrapper
+   is a div, and the live condense contract reads min-height off the outermost
+   <header> it can find. Painting is on the bar as well, so the worst a lost
+   wrapper class can cost is the stick, never a masthead with no ground under
+   its text.
+
+   BOTH NUMBERS WERE CHOSEN FROM THE BAR'S OWN CONTENT, and they are written
+   down here because a declared floor that never binds is a declaration that
+   governs nothing. The rest bar carries 0.5rem of padding top and bottom (8px
+   + 8px), two 0.5rem row gaps (8px + 8px), the utility strip at the x-small
+   tier on body leading (12 x 1.6 = 19.2px), the lockup row at the height
+   style.css gives the mark (2rem = 32px) and the menu at the small tier
+   (14 x 1.6 = 22.4px): 105.6px in total, plus its own padding and the 1px
+   hairline, which the declared height NOW INCLUDES because the height moved
+   onto the padded element from the bare wrapper above it. So 106.6px against
+   the 7rem = 112px theme.json declares: the floor BINDS with 5.4px of slack
+   rather than sitting under the content and doing nothing. Condensed the strip
+   and one gap leave, which is 79.4px, and theme.json declares 5.5rem = 88px,
+   which binds too. The two states therefore differ by a declared 24px as well
+   as by a rendered one.
+
+   That arithmetic is why box-sizing is stated on the rule rather than left to
+   WordPress: the block library does set a group to border-box, but the whole
+   budget above is only true while it does, and a height that quietly starts
+   excluding its own padding grows the bar by its padding and its hairline
+   with nothing in this theme having changed.
+
+   The bar is a centred column rather than a plain block, because a min-height
+   that binds leaves slack, and slack that all falls under the last row reads
+   as the menu having come loose from the bar. */
+
+.site-header-outer {
+	position: sticky;
+	top: 0;
+	z-index: 20;
+}
 
 .site-header {
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	min-height: var(--wp--custom--header--rest);
+	background-color: var(--wp--custom--header--ground);
 	border-block-end: var(--wp--custom--stroke--hair) solid var(--wp--preset--color--border);
+}
+
+/* The condensed state, toggled on the document element by
+   assets/header-condense.js. The class carries no height of its own: the
+   utility strip leaves, and the bar loses exactly the row it was carrying,
+   which is what gives the reader the screen space back.
+
+   The change is deliberately NOT animated. A height that eases over a third
+   of a second is a height that is neither of its two values while it eases,
+   and a bar whose measured height depends on when you looked at it is a bar
+   nothing can hold to a budget. The strip is there or it is not. */
+
+:root.is-condensed .site-header {
+	min-height: var(--wp--custom--header--condensed);
+}
+
+:root.is-condensed .utility-strip {
+	display: none;
+}
+
+/* The regulated facts, quietest tier, quietest ink: the licence number a
+   California contractor has to carry in advertising and the counties the crew
+   works, on every page, above everything else.
+
+   The tier is declared once, on the strip, and inherited. The licence line is
+   no longer typed in the bar at all: it is rendered by the plugin's
+   groves-details/licence-details block out of the option that owns it, so the
+   run of text that arrives has no font-size class of its own and takes the
+   strip's. */
+
+.utility-strip {
+	margin: 0;
+	color: var(--wp--preset--color--ink-soft);
+	font-family: var(--wp--preset--font-family--mono);
+	font-size: var(--wp--preset--font-size--x-small);
+	letter-spacing: var(--wp--custom--track--caps);
+	text-transform: uppercase;
+}
+
+.utility-strip p {
+	margin: 0;
 }
 
 .groves-mark {
@@ -47,9 +193,33 @@ button:focus-visible {
 	flex-shrink: 0;
 }
 
-.site-lockup .groves-mark svg {
+/* The lockup is the way home from every page, which is the job wp:site-title
+   did in the masthead before the lockup replaced it. The anchor is drawn in
+   the mark pattern, so both bars inherit it; these three declarations are what
+   keep it from looking like a link.
+
+   colour: inherit is the load bearing one. The drawing paints in currentColor,
+   so an anchor sitting at the link colour would repaint the entire lockup in
+   the accent, in the masthead and in the colophon both. display: block takes
+   the inline box's leading out from under the svg, which would otherwise add a
+   few pixels of descender space to a bar that is measured against a declared
+   height. The focus ring is deliberately NOT removed: the rule at the top of
+   this file gives every anchor a visible outline on keyboard focus, and the
+   first link on the page is exactly where a keyboard reader lands. */
+
+.groves-mark a {
+	display: block;
+	color: inherit;
+	text-decoration: none;
+}
+
+/* The lockup states a viewBox of 236 by 48 and no width or height at all, so
+   the box is stated here, once per bar. Height is set and width follows the
+   drawing's own proportion: a square box would squash the wordmark. */
+
+.site-header .groves-mark svg {
 	height: var(--wp--preset--spacing--40);
-	width: var(--wp--preset--spacing--40);
+	width: auto;
 }
 
 .wp-block-site-title a {
@@ -62,13 +232,26 @@ button:focus-visible {
 }
 
 /* The phone is the conversion on a framing job, so it is set in the mono
-   face that carries every other number on this site and it never wraps. */
+   face that carries every other number on this site and it never wraps.
+
+   The numbers themselves are not typed in the bar either. The plugin block
+   renders one paragraph per number out of the options that own them, so the
+   row is laid out here rather than by a block attribute: the block's own
+   wrapper is the flex line and each paragraph is an item on it. */
 
 .header-phones {
 	margin: 0;
+	font-size: var(--wp--preset--font-size--small);
+}
+
+.header-phones .wp-block-groves-details-licence-details {
 	display: flex;
 	flex-wrap: wrap;
 	gap: var(--wp--preset--spacing--20);
+}
+
+.header-phones .groves-details__phone {
+	margin: 0;
 }
 
 .header-phones a {
@@ -82,9 +265,15 @@ button:focus-visible {
 	color: var(--wp--preset--color--ink);
 }
 
+/* The nav's tracking is declared ONCE, in theme.json, on core/navigation. It
+   used to be declared here too, at a different value, and a class selector
+   beats the single-class rule WordPress compiles a block style into: the token
+   said 0.18em and the reader got 0.02em. The declaration is gone from this
+   file rather than corrected in it, because two files stating one property is
+   the defect and agreeing on a value only hides it. */
+
 .wp-block-navigation.site-nav {
 	font-family: var(--wp--preset--font-family--display);
-	letter-spacing: 0.02em;
 }
 
 .wp-block-navigation.site-nav a {
@@ -112,18 +301,18 @@ button:focus-visible {
 	display: block;
 	width: 100%;
 	height: auto;
-	aspect-ratio: 4 / 3;
+	aspect-ratio: var(--wp--custom--plate--ratio-plate);
 	object-fit: cover;
 	object-position: center;
-	border: var(--wp--custom--stroke--hair) solid var(--wp--preset--color--border);
-	border-radius: var(--wp--custom--radius--md);
+	border: 0;
+	border-radius: var(--wp--custom--plate--radius);
 }
 
 /* A single plate running the full content measure reads better a little
    wider than the paired plates, which are already narrow columns. */
 
 .photo-plate-wide img {
-	aspect-ratio: 3 / 2;
+	aspect-ratio: var(--wp--custom--plate--ratio-detail);
 }
 
 /* A slot with no photograph behind it yet. The placeholder is a drawing, not
@@ -131,7 +320,7 @@ button:focus-visible {
    cut the very words that say the slot is unfilled. */
 
 .photo-plate-placeholder img {
-	aspect-ratio: 16 / 9;
+	aspect-ratio: var(--wp--custom--plate--ratio-placeholder);
 	object-fit: contain;
 }
 
@@ -149,17 +338,29 @@ button:focus-visible {
 	flex-grow: 2;
 }
 
+/* The band height used to be a fixed 28rem with a media query pulling it to
+   15rem on a narrow screen, and that breakpoint was the one literal pixel
+   measure left in this file. A clamp says it in one declaration and in the
+   type scale's own units: never shorter than the 15rem the media query gave a
+   phone, never taller than the 28rem it gave a monitor, and a share of the
+   viewport in between.
+
+   THE PREFERRED TERM IS 50vh AND THE NUMBER IS NOT ARBITRARY. An earlier draft
+   of this rule wrote 45vh and claimed in this comment that nothing about the
+   rendered band had changed, which was false and unmeasured: at the 1440x900
+   the rods read, 45vh is 405px where the old fixed rule drew 448px, so the
+   desktop band had quietly lost 43px. 50vh reaches 450px at that height, which
+   the 28rem ceiling clamps back to exactly the 448px the fixed rule drew, and
+   the ceiling holds for every viewport 896px tall or more. What the clamp
+   changes, and this is the part that is deliberate, is the middle: between
+   480px and 896px of viewport height the band is now a share of the screen
+   rather than a fixed slab taller than the phone it is drawn on. */
+
 .wp-block-image.photo-plate-hero img {
 	aspect-ratio: auto;
-	height: 28rem;
+	height: var(--wp--custom--plate--band-hero);
 	border: 0;
-	border-radius: 0;
-}
-
-@media (max-width: 781px) {
-	.wp-block-image.photo-plate-hero img {
-		height: 15rem;
-	}
+	border-radius: var(--wp--custom--plate--radius);
 }
 
 /* The statement under the photographs belongs to them, not to the section
@@ -207,8 +408,8 @@ ul.service-index {
 	color: var(--wp--preset--color--ink);
 	font-family: var(--wp--preset--font-family--display);
 	font-size: var(--wp--preset--font-size--large);
-	font-weight: 600;
-	line-height: 1.15;
+	font-weight: var(--wp--custom--weight--semibold);
+	line-height: var(--wp--custom--leading--snug);
 	text-decoration: none;
 }
 
@@ -251,7 +452,11 @@ ul.service-index {
    ink through currentColor. */
 .site-footer .groves-mark svg {
 	height: var(--wp--preset--spacing--30);
-	width: var(--wp--preset--spacing--30);
+	width: auto;
+}
+
+.site-footer .wp-block-site-title {
+	margin-block: 0;
 }
 
 /* ------------------------------------------------------------------- cta
@@ -264,4 +469,618 @@ ul.service-index {
 
 .cta-band .wp-block-buttons {
 	margin-block-start: var(--wp--preset--spacing--50);
+}
+
+/* ==========================================================================
+   THE LOOK PASS VOCABULARY.
+
+   Everything below is the drawing-set language the rungs above this one draw
+   with: the plate, the sheet furniture, the record card, the title block and
+   the closing band. It lands here, in one rung, for the same reason the mark
+   lives in one file: a plate that is defined twice is a plate that will be
+   defined two ways.
+
+   THE LAW DOES NOT CHANGE AT THIS LINE, AND NEITHER DOES WHAT IT COVERS.
+   An earlier draft of this block claimed that "every one resolves through a
+   preset or through a custom token theme.json declares", and that was not
+   true: it was written to the rod, whose literal scan matches `px` alone, and
+   it left a hatch angle, two scrim depths, a stamp rotation, an opacity, a
+   hover scale, three aspect ratios, a leading and every font weight sitting in
+   this file as bare numbers. Those are now declared in theme.json under
+   `plate`, `stamp`, `leading` and `weight` and referenced here, which is what
+   those vocabularies were opened for in the first place.
+
+   What remains a bare number in this file, stated so nobody has to guess
+   whether it was missed, is GEOMETRY rather than scale - a value a re-skin of
+   the design tokens has no opinion about and could not carry:
+
+     - proportions, counts and the two ends of a range: `flex-grow: 2`,
+       `repeat(2, ...)`, `100%`, the mat's `56%`, `opacity: 1`, every `0`.
+       A share of a parent is a proportion, not a measure off the scale;
+     - stacking order: every `z-index`;
+     - `content: ""` and counter formats;
+     - ONE breakpoint, `@media (max-width: 38rem)`. A media query cannot read
+       a custom property - that is a platform fact, not a choice - so this one
+       measure cannot be tokenised. It is the reading measure theme.json states
+       as settings.layout.contentSize, and the paragraph above the rule says
+       what sets it.
+
+   No hex, no font family and no pixel measure appears below at all.
+   ========================================================================== */
+
+/* ------------------------------------------------------------------ plates
+   A plate is a crop, a tint and a caption, never a frame. The photography on
+   this record is a working contractor's own phone photography, so the tint is
+   doing real work: it knocks the ground back far enough that type set over it
+   stays readable without anything being retouched. The frame itself never
+   moves on hover, only the image inside it. */
+
+.plate {
+	position: relative;
+	overflow: hidden;
+	margin-block: 0;
+}
+
+.plate img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	border: 0;
+	border-radius: var(--wp--custom--plate--radius);
+	box-shadow: none;
+	transition: transform var(--wp--custom--motion--duration) var(--wp--custom--motion--easing);
+}
+
+.plate:hover img,
+.plate:focus-within img {
+	transform: scale(var(--wp--custom--plate--hover-scale));
+}
+
+.plate--card img {
+	aspect-ratio: var(--wp--custom--plate--ratio-card);
+}
+
+.plate--square img {
+	aspect-ratio: var(--wp--custom--plate--ratio-square);
+}
+
+.plate--detail img {
+	aspect-ratio: var(--wp--custom--plate--ratio-detail);
+}
+
+.plate--hero {
+	height: var(--wp--custom--plate--band-hero);
+}
+
+.plate--hero img {
+	height: 100%;
+	aspect-ratio: auto;
+}
+
+/* THE TINT AND THE SCRIM ARE THE PALETTE'S OWN CANVAS COLOUR, HELD BACK BY AN
+   OPACITY. They used to be three rgba() values in theme.json spelling out
+   19, 17, 16 - which is exactly #131110, the palette's `bg` role, retyped in
+   the one drawer no literal scan reads. A re-skin of the palette would have
+   moved every ground on the site and left every hero scrim and tint painted in
+   the old canvas colour.
+
+   The alpha now lives on the ELEMENT rather than inside the colour, which is
+   what lets the colour itself be nothing but var(--wp--preset--color--bg). The
+   two are equivalent: these boxes carry no content of their own, so an opacity
+   on the box multiplies exactly the one layer the alpha used to sit in. The
+   gradient runs to `transparent`, and CSS interpolates gradients in
+   premultiplied alpha, so there is no grey midpoint to avoid. */
+
+.plate--hero::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	background: var(--wp--preset--color--bg);
+	opacity: var(--wp--custom--plate--tint-strength);
+}
+
+.plate--hero::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	background: var(--wp--custom--plate--scrim);
+	opacity: var(--wp--custom--plate--scrim-strength);
+}
+
+.plate__caption {
+	position: absolute;
+	z-index: 2;
+	inset-inline-start: var(--wp--custom--plate--caption-inset);
+	inset-block-end: var(--wp--custom--plate--caption-inset);
+	color: var(--wp--preset--color--ink);
+}
+
+.plate__caption::before {
+	content: "";
+	position: absolute;
+	inset: auto var(--wp--custom--plate--caption-bleed) var(--wp--custom--plate--caption-drop);
+	height: var(--wp--custom--plate--caption-scrim-depth);
+	z-index: -1;
+	background: var(--wp--custom--plate--caption-scrim);
+	opacity: var(--wp--custom--plate--caption-scrim-strength);
+}
+
+.plate__caption .caption-town {
+	display: block;
+	font-family: var(--wp--preset--font-family--mono);
+	font-size: var(--wp--preset--font-size--x-small);
+	letter-spacing: var(--wp--custom--track--caps);
+	text-transform: uppercase;
+	opacity: var(--wp--custom--plate--caption-rest-opacity);
+	margin-block-start: var(--wp--preset--spacing--10);
+	transition: opacity var(--wp--custom--motion--duration) var(--wp--custom--motion--easing);
+}
+
+.plate:hover .caption-town {
+	opacity: 1;
+}
+
+/* The labelled slot. A trade with no photograph gets a drawn hatch that says
+   so, never a frame borrowed from another trade. */
+
+.plate--empty {
+	aspect-ratio: var(--wp--custom--plate--ratio-card);
+	display: grid;
+	place-items: center;
+	background-color: var(--wp--preset--color--ink);
+	background-image: repeating-linear-gradient(var(--wp--custom--plate--hatch-angle),
+		transparent 0 var(--wp--custom--plate--hatch-step),
+		var(--wp--custom--border--ink) var(--wp--custom--plate--hatch-step)
+		calc(var(--wp--custom--plate--hatch-step) + var(--wp--custom--stroke--hair)));
+	border: var(--wp--custom--stroke--hair) solid var(--wp--custom--border--ink);
+}
+
+.plate--empty .plate__label {
+	background: var(--wp--preset--color--ink);
+	color: var(--wp--preset--color--accent);
+	font-family: var(--wp--preset--font-family--mono);
+	font-size: var(--wp--preset--font-size--x-small);
+	letter-spacing: var(--wp--custom--track--caps);
+	text-transform: uppercase;
+	padding: var(--wp--preset--spacing--30) var(--wp--preset--spacing--40);
+	text-align: center;
+}
+
+/* --------------------------------------------------------- sheet furniture
+   The section head, drawn one way everywhere: an eyebrow behind a short rule,
+   the heading on solid leading, the sheet number at the right edge. */
+
+.sheet-eyebrow {
+	display: flex;
+	align-items: center;
+	gap: var(--wp--preset--spacing--20);
+	margin: 0;
+	font-family: var(--wp--preset--font-family--mono);
+	font-size: var(--wp--preset--font-size--x-small);
+	letter-spacing: var(--wp--custom--track--eyebrow);
+	text-transform: uppercase;
+	color: var(--wp--preset--color--ink-soft);
+}
+
+.sheet-eyebrow::before {
+	content: "";
+	width: var(--wp--custom--rule--eyebrow);
+	height: var(--wp--custom--stroke--hair);
+	background: var(--wp--preset--color--accent);
+}
+
+.sheet-no {
+	font-family: var(--wp--preset--font-family--mono);
+	font-size: var(--wp--preset--font-size--x-small);
+	letter-spacing: var(--wp--custom--track--caps);
+	color: var(--wp--preset--color--ink-soft);
+}
+
+.sheet-rule {
+	height: var(--wp--custom--stroke--hair);
+	background: var(--wp--preset--color--border);
+	border: 0;
+	margin: 0;
+}
+
+/* ------------------------------------------------------------- sheet index
+   The six trades as index rows rather than as cards. The numbering is a CSS
+   counter over the one list groves/service-index draws, so a seventh trade is
+   still one edit in one file and nothing here is typed. */
+
+.sheet-index-wrap ul.service-index {
+	display: block;
+	counter-reset: trade;
+}
+
+.sheet-index-wrap .service-index li {
+	counter-increment: trade;
+}
+
+.sheet-index-wrap .service-index a {
+	display: grid;
+	grid-template-columns: var(--wp--preset--spacing--70) 1fr auto;
+	align-items: baseline;
+	background: none;
+	border: 0;
+	border-radius: 0;
+	border-block-start: var(--wp--custom--stroke--hair) solid var(--wp--preset--color--border);
+	padding: var(--wp--preset--spacing--30) var(--wp--preset--spacing--20);
+	font-size: var(--wp--preset--font-size--x-large);
+	font-weight: var(--wp--custom--weight--medium);
+	line-height: var(--wp--custom--leading--solid);
+	text-transform: uppercase;
+	color: var(--wp--preset--color--ink);
+	transition: background-color var(--wp--custom--motion--duration) var(--wp--custom--motion--easing);
+}
+
+.sheet-index-wrap .service-index li:last-child a {
+	border-block-end: var(--wp--custom--stroke--hair) solid var(--wp--preset--color--border);
+}
+
+/* The sheet number is TEXT a reader reads, so it takes the soft ink at 10.3
+   to 1 rather than the stamp red at 2.8. The red stays on the rules and the
+   borders, where it is drawing and not reading. */
+
+.sheet-index-wrap .service-index a::before {
+	content: counter(trade, decimal-leading-zero);
+	font-family: var(--wp--preset--font-family--mono);
+	font-size: var(--wp--preset--font-size--small);
+	color: var(--wp--preset--color--ink-soft);
+}
+
+.sheet-index-wrap .service-index a:hover,
+.sheet-index-wrap .service-index a:focus {
+	background: var(--wp--preset--color--surface);
+	box-shadow: inset var(--wp--custom--stroke--base) 0 0 var(--wp--preset--color--accent);
+}
+
+/* --------------------------------------------------------- the title block
+   A drawing set ends on the sheet that says who drew it, where they work and
+   how to reach them, which is what a licensed contractor's colophon is for. */
+
+.footer-titleblock .titleblock-cell,
+.trust-band .titleblock-cell {
+	border-inline-start: var(--wp--custom--stroke--hair) solid var(--wp--preset--color--border);
+}
+
+.footer-titleblock .titleblock-cell:first-child,
+.trust-band .titleblock-cell:first-child {
+	border-inline-start: 0;
+}
+
+/* The cell label states no colour of its own. It sits on the near black
+   ground in the colophon and on the cream one in the trust band, and a
+   colour stated here would be right on one of them and unreadable on the
+   other, so each field says what its own labels are painted in. */
+
+.cell-label {
+	font-family: var(--wp--preset--font-family--mono);
+	font-size: var(--wp--preset--font-size--x-small);
+	letter-spacing: var(--wp--custom--track--caps);
+	text-transform: uppercase;
+}
+
+.footer-titleblock .cell-label {
+	color: var(--wp--preset--color--ink-soft);
+}
+
+.footer-titleblock ul.service-index {
+	display: block;
+}
+
+.footer-titleblock .service-index a {
+	background: none;
+	border: 0;
+	border-radius: 0;
+	padding: 0;
+	display: inline-block;
+	font-family: var(--wp--preset--font-family--mono);
+	font-size: var(--wp--preset--font-size--small);
+	font-weight: var(--wp--custom--weight--regular);
+	line-height: var(--wp--custom--leading--body);
+	color: var(--wp--preset--color--ink-soft);
+}
+
+.footer-titleblock .service-index a:hover {
+	color: var(--wp--preset--color--ink);
+}
+
+/* -------------------------------------------------------------- the record
+   The card: one square plate, the trade stamped on it, the client's own title
+   for the job set as a caption inside the frame rather than under it. */
+
+.project-card__plate {
+	position: relative;
+	overflow: hidden;
+}
+
+.project-card__plate .wp-block-post-featured-image {
+	margin: 0;
+}
+
+.project-card__plate .wp-block-post-featured-image img {
+	aspect-ratio: var(--wp--custom--plate--ratio-square);
+}
+
+.project-card__plate::after {
+	content: "";
+	position: absolute;
+	inset: auto 0 0 0;
+	height: var(--wp--custom--plate--caption-scrim-depth);
+	background: var(--wp--custom--plate--caption-scrim);
+	opacity: var(--wp--custom--plate--caption-scrim-strength);
+	pointer-events: none;
+	z-index: 1;
+}
+
+.trade-badge {
+	position: absolute;
+	z-index: 2;
+	inset-block-start: var(--wp--preset--spacing--30);
+	inset-inline-start: var(--wp--preset--spacing--30);
+	background: var(--wp--custom--header--ground);
+	padding: var(--wp--preset--spacing--10) var(--wp--preset--spacing--20);
+	font-family: var(--wp--preset--font-family--mono);
+	font-size: var(--wp--preset--font-size--x-small);
+	letter-spacing: var(--wp--custom--track--caps);
+	text-transform: uppercase;
+}
+
+.trade-badge a {
+	color: var(--wp--preset--color--ink);
+	text-decoration: none;
+}
+
+.project-card__plate .wp-block-post-title.card-title {
+	position: absolute;
+	z-index: 2;
+	inset-inline-start: var(--wp--custom--plate--caption-inset);
+	inset-block-end: var(--wp--custom--plate--caption-inset);
+	margin: 0;
+	font-family: var(--wp--preset--font-family--body);
+	font-size: var(--wp--preset--font-size--medium);
+	font-weight: var(--wp--custom--weight--regular);
+	letter-spacing: normal;
+	line-height: var(--wp--custom--leading--body);
+	text-transform: none;
+}
+
+.spec-row .measure {
+	font-size: var(--wp--preset--font-size--x-small);
+	letter-spacing: var(--wp--custom--track--caps);
+	text-transform: uppercase;
+}
+
+.plate-mat {
+	max-width: 56%;
+	margin-inline: auto;
+	padding-block: var(--wp--preset--spacing--40);
+}
+
+.project-siblings {
+	border-block: var(--wp--custom--stroke--hair) solid var(--wp--preset--color--border);
+	padding-block: var(--wp--preset--spacing--40);
+}
+
+.project-siblings .wp-block-post-navigation-link {
+	font-family: var(--wp--preset--font-family--display);
+	font-weight: var(--wp--custom--weight--medium);
+	font-size: var(--wp--preset--font-size--large);
+	text-transform: uppercase;
+	line-height: var(--wp--custom--leading--solid);
+}
+
+.project-siblings .wp-block-post-navigation-link .post-navigation-link__label {
+	display: block;
+	font-family: var(--wp--preset--font-family--mono);
+	font-size: var(--wp--preset--font-size--x-small);
+	letter-spacing: var(--wp--custom--track--caps);
+	color: var(--wp--preset--color--ink-soft);
+	margin-block-end: var(--wp--preset--spacing--10);
+}
+
+.project-siblings a {
+	color: var(--wp--preset--color--ink);
+	text-decoration: none;
+}
+
+.project-siblings a:hover {
+	color: var(--wp--preset--color--accent-2);
+}
+
+.sibling-next {
+	text-align: end;
+}
+
+.trade-eyebrow a {
+	color: var(--wp--preset--color--ink-soft);
+	text-decoration: none;
+}
+
+/* -------------------------------------------------------------- the search
+   A form control inherits neither colour nor typeface, and this ground is
+   near black, so an unstyled field is a white box in the browser's own face
+   dropped onto the page. Every value here resolves to a preset. */
+
+.groves-search {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0;
+	align-items: stretch;
+}
+
+.groves-search__field {
+	flex-grow: 1;
+	min-width: 0;
+	font-family: var(--wp--preset--font-family--body);
+	font-size: var(--wp--preset--font-size--medium);
+	color: var(--wp--preset--color--ink);
+	background-color: var(--wp--preset--color--surface);
+	border: var(--wp--custom--stroke--hair) solid var(--wp--preset--color--border);
+	border-radius: 0;
+	padding: var(--wp--preset--spacing--20) var(--wp--preset--spacing--30);
+}
+
+.groves-search__submit {
+	color: var(--wp--preset--color--accent-ink);
+	background-color: var(--wp--preset--color--accent);
+	border: 0;
+	border-radius: 0;
+	box-shadow: none;
+	font-family: var(--wp--preset--font-family--display);
+	letter-spacing: var(--wp--custom--track--caps);
+	text-transform: uppercase;
+	padding-inline: var(--wp--preset--spacing--50);
+}
+
+/* --------------------------------------------------------------- the stamp
+   The licence, set as a stamp rather than as a badge: a rule, a rotation and
+   the number itself. Nothing here claims anything the record does not carry. */
+
+/* The stamp is drawn in the stamp red and SET in the soft ink, which is a
+   correction and not a preference: the red measures 2.8 to 1 against this
+   ground, well under the 4.5 a run of small text is owed, and a licence
+   number is the last line on the site that may be hard to read. The rule
+   keeps the red, where contrast is a matter of taste rather than of law. */
+
+.licence-stamp,
+.contact-close .groves-details__licence {
+	display: inline-block;
+	transform: rotate(var(--wp--custom--stamp--rotation));
+	border: var(--wp--custom--stroke--soft) solid var(--wp--preset--color--accent-2);
+	color: var(--wp--preset--color--ink-soft);
+	padding: var(--wp--preset--spacing--20) var(--wp--preset--spacing--30);
+	letter-spacing: var(--wp--custom--track--caps);
+	text-transform: uppercase;
+}
+
+.licence-stamp-plate {
+	border: var(--wp--custom--stroke--hair) solid var(--wp--preset--color--border);
+}
+
+.contact-primary .groves-details__phone {
+	margin: 0;
+}
+
+/* ----------------------------------------------------------- the close
+   The designed ending renders the regulated facts through the plugin block
+   that owns them, so the pattern types no licence number and no telephone
+   number of its own. What the pattern cannot state that way is the ORDER and
+   the SIZE, because the block emits one run of paragraphs in the order the
+   compliance sink puts them in. Both are stated here instead: the numbers
+   first, at heading size, because on a framing job the telephone IS the
+   conversion; then the credential and the counties, quiet, under them.
+
+   The order is declared rather than assumed. A caller that renders the block
+   plainly gets the sink's own order; this one asks for a different reading
+   order on the page and says so, which is what `order` is for. */
+
+.contact-close .wp-block-groves-details-licence-details {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--wp--preset--spacing--20);
+}
+
+.contact-close .groves-details__phone {
+	order: 1;
+	margin: 0;
+	font-size: var(--wp--preset--font-size--x-large);
+}
+
+.contact-close .groves-details__licence {
+	order: 2;
+	margin-block: var(--wp--preset--spacing--30) 0;
+	margin-inline: 0;
+	font-family: var(--wp--preset--font-family--mono);
+	font-size: var(--wp--preset--font-size--x-small);
+}
+
+.contact-close .groves-details__counties {
+	order: 3;
+	margin: 0;
+	font-family: var(--wp--preset--font-family--mono);
+	font-size: var(--wp--preset--font-size--x-small);
+	letter-spacing: var(--wp--custom--track--caps);
+	text-transform: uppercase;
+	color: var(--wp--preset--color--ink-soft);
+}
+
+.contact-primary .groves-details__phone a,
+.contact-close .groves-details__phone a {
+	font-family: var(--wp--preset--font-family--mono);
+	color: var(--wp--preset--color--ink);
+	text-decoration: none;
+	border-block-end: var(--wp--custom--stroke--base) solid transparent;
+	transition: border-color var(--wp--custom--motion--duration) var(--wp--custom--motion--easing);
+}
+
+.contact-primary .groves-details__phone a:hover,
+.contact-close .groves-details__phone a:hover {
+	border-block-end-color: var(--wp--preset--color--accent);
+}
+
+/* ------------------------------------------------------------ term clauses
+   The terms as numbered clauses on a drawing, each one openable, none of them
+   a box: rules above and below, nothing around. */
+
+.term-clauses {
+	counter-reset: clause;
+}
+
+.term-clause {
+	counter-increment: clause;
+	border: 0;
+	background: none;
+	padding: 0;
+	border-block-start: var(--wp--custom--stroke--hair) solid var(--wp--preset--color--border);
+	padding-block: var(--wp--preset--spacing--40);
+	border-radius: 0;
+}
+
+.term-clause:last-of-type {
+	border-block-end: var(--wp--custom--stroke--hair) solid var(--wp--preset--color--border);
+}
+
+.term-clause summary {
+	font-family: var(--wp--preset--font-family--display);
+	font-weight: var(--wp--custom--weight--medium);
+	font-size: var(--wp--preset--font-size--large);
+	text-transform: uppercase;
+	line-height: var(--wp--custom--leading--solid);
+}
+
+.term-clause summary::before {
+	content: "T-" counter(clause) "  ";
+	font-family: var(--wp--preset--font-family--mono);
+	font-size: var(--wp--preset--font-size--small);
+	color: var(--wp--preset--color--ink-soft);
+	margin-inline-end: var(--wp--preset--spacing--30);
+}
+
+.record-pagination {
+	border-block-start: var(--wp--custom--stroke--hair) solid var(--wp--preset--color--border);
+	padding-block-start: var(--wp--preset--spacing--30);
+}
+
+/* ------------------------------------------------------------------ motion
+   Every transition above is decoration. A reader who has asked their machine
+   for less motion gets none of it. */
+
+@media (prefers-reduced-motion: reduce) {
+	.plate img,
+	.sheet-index-wrap .service-index a,
+	.caption-town,
+	.contact-primary .groves-details__phone a,
+	.contact-close .groves-details__phone a {
+		transition: none;
+	}
+
+	.plate:hover img {
+		transform: none;
+	}
 }

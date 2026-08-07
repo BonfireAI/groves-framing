@@ -165,6 +165,26 @@ add_action( 'init', 'groves_details_maybe_seed_trade_terms', 11 );
 // ---------------------------------------------------------------------------
 
 /**
+ * The three project meta keys, each mapped to the label the editor screen puts
+ * above it.
+ *
+ * They live in one function for the same reason the six trades do: the
+ * registration below and the render guard beneath it both have to know exactly
+ * which keys are this plugin's own, and two hand-kept copies of that list drift
+ * the day a fourth field is added. A key missing from here is a key the guard
+ * will not touch, which is the safe direction: it renders as core renders it.
+ *
+ * @return array<string,string> Meta key mapped to its editor label.
+ */
+function groves_details_project_meta_fields() {
+	return array(
+		'groves_project_town' => __( 'Town', 'groves-details' ),
+		'groves_project_spec' => __( 'Dimension and stage', 'groves-details' ),
+		'groves_project_year' => __( 'Year', 'groves-details' ),
+	);
+}
+
+/**
  * Registers the three project meta keys, and the post type support without
  * which they are unreachable.
  *
@@ -182,13 +202,7 @@ add_action( 'init', 'groves_details_maybe_seed_trade_terms', 11 );
 function groves_details_register_project_meta() {
 	add_post_type_support( 'project', 'custom-fields' );
 
-	$fields = array(
-		'groves_project_town' => __( 'Town', 'groves-details' ),
-		'groves_project_spec' => __( 'Dimension and stage', 'groves-details' ),
-		'groves_project_year' => __( 'Year', 'groves-details' ),
-	);
-
-	foreach ( $fields as $key => $label ) {
+	foreach ( groves_details_project_meta_fields() as $key => $label ) {
 		register_post_meta(
 			'project',
 			$key,
@@ -209,6 +223,85 @@ function groves_details_register_project_meta() {
 // Priority 11 for the same reason as the seeder: the post type this attaches
 // to is registered at the default priority, in the main plugin file.
 add_action( 'init', 'groves_details_register_project_meta', 11 );
+
+/**
+ * A field the client has not filled in makes NO statement on the front end.
+ *
+ * THE PLATFORM BEHAVIOUR THIS ANSWERS. A core/post-meta binding over a
+ * REGISTERED key holding the empty string resolves TO the empty string, and
+ * core then replaces the block's own sentence with it. It does not fall back to
+ * the literal inside the block and it does not decline to render: the block
+ * renders as an empty paragraph, a line box tall, under a photograph of
+ * somebody's home. Every surface reading one of these three keys would
+ * otherwise have to carry its own copy of that knowledge, which is three copies
+ * of a rule about this plugin's own fields. It is answered once, here, where
+ * the keys are registered and where "empty means we do not know it yet" is
+ * already the declared meaning of an empty value.
+ *
+ * WHY A RENDER FILTER AND NOT A CONDITION IN THE TEMPLATE THAT DRAWS IT. A
+ * block pattern file is PHP, and how often that PHP runs is the platform's
+ * business, not ours: recent WordPress resolves pattern blocks into a
+ * template's block tree before the tree is rendered, which means once for the
+ * whole template and before any query loop has iterated a post, and this
+ * repository has no PHP and no core checkout to settle that from. A condition
+ * written in a pattern is therefore answered by whichever post happened to be
+ * the global one at resolution time and then applied unchanged to every card in
+ * the loop, which is silently wrong for every card but the first. Nothing here
+ * has to know which it is. This runs on the BLOCK, once per rendered instance,
+ * and takes the post id off the block's own context exactly as core's own
+ * post-meta source does, so the guard and the binding cannot resolve different
+ * posts under either cadence.
+ *
+ * IT CAN ONLY EVER RENDER LESS, AND ONLY FOR THIS PLUGIN'S OWN KEYS. A block
+ * with no binding, a binding from another source, a binding over a key this
+ * plugin does not register, and a binding that resolves to a value are all
+ * returned untouched. With no post id to resolve against, the block is also
+ * returned untouched: an empty line that should not be there is visible and
+ * complainable, a value silently withheld from the one page it belonged on is
+ * not, so the unresolvable case fails towards the loud direction.
+ *
+ * IT NEVER ADDS A SLOT, AND THE OTHER HALF OF THIS CONTRACT LIVES IN THE THEME.
+ * This filter can only drop a block that is already in the tree, so it is worth
+ * nothing on its own: a key nothing binds anywhere renders nowhere and this
+ * function never sees it. The theme therefore emits the bound block for every
+ * one of these keys UNCONDITIONALLY, in themes/groves/patterns/project-card.php,
+ * on every card of every archive, and lets this guard be the only thing that
+ * decides. That is what makes the pair complete, and it is also what makes this
+ * guard measurable: it runs on every rendered card on every request, so the
+ * rendered stamp census in tests-live/record-surfaces.test.mjs goes red the day
+ * it stops dropping an empty field, and the town stamp it must NOT drop
+ * disappears from all six cards the day it drops a filled one. A theme file that
+ * withheld the block behind a condition of its own would take both branches of
+ * this function out of every executed contract there is, which is the defect
+ * this paragraph exists to keep from coming back.
+ *
+ * @param string   $block_content Rendered block markup.
+ * @param array    $block         The parsed block.
+ * @param WP_Block $instance      The block instance, carrying its post context.
+ * @return string The markup, or the empty string when the bound field is empty.
+ */
+function groves_details_drop_unfilled_meta_block( $block_content, $block, $instance ) {
+	$binding = isset( $block['attrs']['metadata']['bindings']['content'] )
+		? $block['attrs']['metadata']['bindings']['content']
+		: array();
+	$source  = isset( $binding['source'] ) ? (string) $binding['source'] : '';
+	$key     = isset( $binding['args']['key'] ) ? (string) $binding['args']['key'] : '';
+
+	if ( 'core/post-meta' !== $source || ! array_key_exists( $key, groves_details_project_meta_fields() ) ) {
+		return $block_content;
+	}
+
+	$post_id = ( $instance instanceof WP_Block && isset( $instance->context['postId'] ) )
+		? (int) $instance->context['postId']
+		: (int) get_the_ID();
+
+	if ( $post_id <= 0 ) {
+		return $block_content;
+	}
+
+	return '' === trim( (string) get_post_meta( $post_id, $key, true ) ) ? '' : $block_content;
+}
+add_filter( 'render_block', 'groves_details_drop_unfilled_meta_block', 10, 3 );
 
 // ---------------------------------------------------------------------------
 // Activation.

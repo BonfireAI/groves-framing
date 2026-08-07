@@ -243,6 +243,101 @@ test('theme.json: declares settings.layout.contentSize and settings.layout.wideS
 });
 
 // ===========================================================================
+// LOOK PASS · drives-new-behavior. THE FRAME MEASURE.
+//
+// CONTRACT: settings.layout.wideSize declares the frame the look pass sets,
+// and that frame is 89rem. WordPress compiles that declaration into the
+// custom property --wp--style--global--wide-size, which is the ONLY thing a
+// wide-aligned band, a full-bleed plate or an edge-to-edge photo band has to
+// sit in. A design that draws its bands at one width while the theme declares
+// another does not render as designed: the band silently falls back to the
+// narrower frame and every plate in it is cropped by a measure nobody chose.
+//
+// WORLD at authoring time: the theme declares 76rem, the measure the earlier
+// design rung set for a reading-column layout. 76rem is not a defect; it is a
+// different design. This rung replaces it.
+//
+// WHY IT IS PINNED BY VALUE AND NOT BY A RANGE: a range ("wider than before")
+// is satisfied by any number at all above the old one, and the whole point of
+// a frame measure is that ONE number is chosen and everything is built to it.
+// A band drawn to 89 and a frame declared at 84 disagree by an amount no
+// assertion phrased as an inequality can see.
+//
+// WHAT THIS CANNOT PROVE, said plainly: this file reads a declaration. That
+// the browser really lays a band out to that frame is a rendering fact, and
+// tests-live/design-look.test.mjs is where rendering facts are measured. The
+// value is quoted out of the artifact at failure time, never re-typed into
+// the message from the constant, so a reader of a failure sees what the file
+// actually says.
+// ===========================================================================
+
+const REQUIRED_FRAME_MEASURE = '89rem';
+
+// Takes the declaration it is handed, so a control rod can drive it over
+// fixtures whose measures this rod chooses and nothing it asserts can come
+// from the production file it is about to judge.
+function judgeFrameMeasure(layout, required) {
+  if (layout === null || layout === undefined || typeof layout !== 'object') {
+    return {
+      ok: false,
+      message: `CONTRACT: themes/groves/theme.json declares settings.layout, carrying the frame measure every wide band is drawn to. WORLD: settings.layout is ${layout === null || layout === undefined ? 'absent altogether' : `a ${typeof layout}`}. FAILURE: a frame nobody declared is a frame nothing can be built to, and an unread declaration is not a satisfied one.`,
+    };
+  }
+  const declared = typeof layout.wideSize === 'string' ? layout.wideSize : null;
+  const keys = Object.keys(layout);
+  const denominator = `read settings.layout out of themes/groves/theme.json; it declares ${keys.length} key(s) (${keys.join(', ')}) and the wide measure it carries is ${declared === null ? 'not a string at all' : JSON.stringify(declared)}`;
+  if (declared === null) {
+    return { ok: false, message: `CONTRACT: settings.layout declares a wide measure of ${required}. WORLD: ${denominator}. FAILURE: a measure that is not a string compiles to no custom property, so every wide band falls back to the content measure and the design is drawn at a width nobody chose.` };
+  }
+  if (declared !== required) {
+    return { ok: false, message: `CONTRACT: settings.layout declares a wide measure of exactly ${required}, because that is the frame this pass draws every full-bleed plate and wide band to, and WordPress compiles it into the global wide-size custom property that those bands are laid out in. WORLD: ${denominator}. FAILURE: the theme declares ${JSON.stringify(declared)} where ${required} is owed, so a band drawn to ${required} in the stylesheet is laid out in a frame ${JSON.stringify(declared)} wide and is cropped by a measure nobody chose. A near miss is the worst case here: it renders, it looks deliberate, and it is not.` };
+  }
+  return { ok: true, message: `${denominator}, which is the ${required} frame this pass draws its wide bands to` };
+}
+
+test(`layout: settings.layout declares a wide measure of ${REQUIRED_FRAME_MEASURE}, the frame every full-bleed plate and wide band in this pass is drawn to`, () => {
+  const raw = readTextOrNull(THEME_JSON_PATH);
+  assert.ok(raw !== null, 'CONTRACT: themes/groves/theme.json is readable, because the frame measure is a statement about what it declares. WORLD: it could not be read at all. FAILURE: a rod that cannot read the artifact it grades reports nothing about it, and nothing is not a pass.');
+  let doc = null;
+  try {
+    doc = JSON.parse(raw);
+  } catch (err) {
+    assert.fail(`CONTRACT: themes/groves/theme.json parses. WORLD: it is ${raw.length} byte(s) and is not valid JSON: ${err.message}. FAILURE: an unparseable declaration declares nothing.`);
+  }
+  const verdict = judgeFrameMeasure(doc && doc.settings ? doc.settings.layout : null, REQUIRED_FRAME_MEASURE);
+  assert.ok(verdict.ok, verdict.message);
+});
+
+test('control rod: the frame-measure judgement fires on a near miss, on a missing measure and on an absent layout, and passes only the exact measure this pass owes', () => {
+  const required = REQUIRED_FRAME_MEASURE;
+  const mustFail = [
+    ['the measure the theme carried before this pass', { contentSize: '38rem', wideSize: '76rem' }],
+    ['a NEAR MISS, which renders and looks deliberate', { contentSize: '38rem', wideSize: '88rem' }],
+    ['the same number in another unit, which is not the same declaration', { contentSize: '38rem', wideSize: '1424px' }],
+    ['a layout declaring only a content measure', { contentSize: '38rem' }],
+    ['a wide measure that is not a string', { contentSize: '38rem', wideSize: 89 }],
+    ['no layout object at all', null],
+  ];
+  for (const [why, layout] of mustFail) {
+    const v = judgeFrameMeasure(layout, required);
+    assert.equal(v.ok, false, `${why}: this must be caught, or the frame measure is decorative. Got: ${v.message}`);
+    assert.match(v.message, /CONTRACT: /, `${why}: the failure must state the contract, not print a bare label`);
+  }
+
+  const sound = judgeFrameMeasure({ contentSize: '38rem', wideSize: required }, required);
+  assert.equal(sound.ok, true, `the exact measure this pass owes must PASS, or this rod can only ever print red: ${sound.message}`);
+  assert.match(sound.message, /it declares 2 key\(s\)/, 'the passing message must report the denominator it read out of the declaration');
+
+  // Driven over a requirement this rod invents, so nothing here can be
+  // satisfied by a helper carrying a baked-in literal.
+  const invented = judgeFrameMeasure({ wideSize: '123rem' }, '123rem');
+  assert.equal(invented.ok, true, `the judgement must compare against the requirement it is handed rather than one it knows: ${invented.message}`);
+  assert.equal(judgeFrameMeasure({ wideSize: '123rem' }, '124rem').ok, false, 'and it must still fire when the same declaration is judged against a different requirement');
+
+  assert.equal(mustFail.length, 6, `this control rod must drive the judgement over a stated denominator: ${mustFail.length} defect shape(s) that must be caught, plus the sound shape and two invented requirements that must pass`);
+});
+
+// ===========================================================================
 // 4. drives-new-behavior - the measures must not be inert: at least one
 //    file must actually opt into them, today none do
 // ===========================================================================

@@ -66,6 +66,74 @@
 // that, and it is deliberately outside the tests/*.test.mjs glob so
 // "npm test" keeps running cold with no docker and no network.
 //
+// WHAT WAS REPAIRED HERE, and why it is a correction of the INSTRUMENT rather
+// than a softening of what the instrument measures. This census used to read
+// the raw bytes of every template, so an <img> written inside an HTML COMMENT
+// counted as an image on the page. It is not on the page: a browser never
+// parses it, and nothing is ever rendered from it. Two of the failures this
+// file produced were exactly that, both against prose in
+// templates/front-page.html explaining WHY the cover is a query over the
+// project record instead of a pasted photograph, and one of them reported a
+// phantom image with a null source that exists nowhere at all. A rod that
+// penalises an author for documenting its own reasoning is measuring the wrong
+// thing. No threshold was moved, no assertion deleted and nothing exempted to
+// fix it: the census now reads MARKUP, and every demand it then makes of that
+// markup is unchanged, missing alt and unlabelled placeholder included.
+//
+// This is the second time this repository has met this class of error - the
+// statistic rod in tests/content-truth.test.mjs carries stripCssLengths for
+// the same reason, and its own comment records the mistake being made twice
+// before that - so this repair is deliberately shaped like the one this
+// repository already agreed on: a NAMED stripper, applied at the single point
+// the census is taken, proved in BOTH directions by a control rod that pins
+// what must stop being counted AND what must still be caught.
+//
+// TWO THINGS THE NAIVE VERSION GETS WRONG, and what this one does about them:
+//   1. A GUTENBERG BLOCK DELIMITER IS AN HTML COMMENT TOO, "<!-- wp:image -->".
+//      Blanking it is correct for an <img> census, and it costs this file
+//      nothing, because NO assertion here reads block markup: every check
+//      below is fed by imageElementsIn, which has only ever matched elements
+//      whose tag name starts with a letter, and "<!--" never did. The control
+//      rod pins both halves - a delimiter naming a .jpg url yields zero
+//      references before AND after this change, so the change is a no-op for
+//      that shape, and the real <figure><img> Gutenberg writes BETWEEN a
+//      delimiter pair is still counted, at its own line number. It is worth
+//      saying plainly that a url named only inside a delimiter is a reference
+//      this rod does not count: that was true before this repair and is true
+//      after it, and it is recorded here rather than left for a reader to
+//      discover.
+//   2. LINE NUMBERS MUST SURVIVE. Every failure message here names file:line,
+//      and a stripper that deletes text shifts every number after the first
+//      comment, turning a true finding into a wrong address. So comment bytes
+//      are replaced with SPACES, one for one, and their newlines are kept.
+//
+// An unterminated "<!--" blanks to the end of the file, which is exactly what
+// a browser does with it: everything after it is invisible on the page, so
+// counting it would be the same lie in the other direction. That is a defect
+// in its own right, and the zero-denominator refusals below are what keep a
+// stray one from reading as clean - a census that drops to zero REFUSES
+// rather than passing on an empty comparison.
+//
+// WHAT WAS REPAIRED ON 2026-08-06, and it is the same shape of repair as the
+// one above: an INSTRUMENT that refused on the wrong denominator. The
+// no-upscale rod has two limbs, srcset candidates and <img> width attributes,
+// and it returned on the FIRST going empty without ever running the second. It
+// then printed its own diagnosis - "found 0 srcset candidate(s) ... a
+// no-upscale check over zero candidates measures nothing" - over a tree where
+// the second limb was measuring a real photograph against its real pixels.
+//
+// The srcset limb is empty because THEME LAW 3 is being honoured: a photograph
+// reaches a page as a project post's featured image, never as a literal figure
+// naming a job, and WordPress generates the srcset AT RENDER. A static read of
+// theme source can never see one again. So the refusal moved to the terminal
+// guard, which fires when BOTH limbs are empty and nothing at all was
+// compared; the contract, both limbs and every assertion are unchanged; the
+// control rod proves the repaired rod still catches a genuine upscale with no
+// srcset in the markup at all, still passes an honest width, and still refuses
+// a set with neither. The whole argument, including what this rod can no
+// longer prove and when it must move to the live rod, is written out above
+// checkNoUpscale.
+//
 // No dependencies. node:test + node:assert/strict + node:fs + node:path +
 // node:url only.
 
@@ -319,7 +387,39 @@ function withheldFromProvisioner() {
 // PHP expression still has to name a statically readable path or this rod
 // cannot say whether the file it points at exists. Newlines inside the block
 // are preserved so reported line numbers stay true.
+//
+// HTML COMMENTS ARE BLANKED SECOND, and the order is the point. Folding first
+// means the contents of a PHP block can never open or close a comment: a
+// "<!--" inside a PHP string literal would otherwise swallow the markup after
+// it, and a "-->" inside PHP would otherwise end a comment early. Folding
+// first also means a PHP block written INSIDE a comment is harmless - it
+// becomes a token, and the token is then blanked with the comment around it.
 // ===========================================================================
+
+// Replace every HTML comment with equivalent blank space: one space per byte,
+// newlines kept. Deleting the bytes instead would shift every line number
+// after the first comment, and every failure message in this file names
+// file:line. An unterminated "<!--" blanks to the end of the text, because
+// that is what the page does with it.
+function stripHtmlComments(text) {
+  const src = String(text === null || text === undefined ? '' : text);
+  let out = '';
+  let cursor = 0;
+  for (;;) {
+    const open = src.indexOf('<!--', cursor);
+    if (open === -1) {
+      out += src.slice(cursor);
+      break;
+    }
+    out += src.slice(cursor, open);
+    const close = src.indexOf('-->', open + '<!--'.length);
+    const end = close === -1 ? src.length : close + '-->'.length;
+    out += src.slice(open, end).replace(/[^\n]/g, ' ');
+    if (close === -1) break;
+    cursor = end;
+  }
+  return out;
+}
 
 function foldPhpBlocks(text) {
   return String(text || '').replace(/<\?(?:php|=)?[\s\S]*?\?>/g, (block) => {
@@ -344,8 +444,11 @@ function lineOf(text, index) {
   return text.slice(0, index).split('\n').length;
 }
 
+// THE ONE PLACE THE <img> CENSUS IS TAKEN. Both extractors below are fed from
+// here, so the markup-only reading is applied once and cannot be applied to one
+// census and forgotten on the other.
 function imageElementsIn(text) {
-  const folded = foldPhpBlocks(text);
+  const folded = stripHtmlComments(foldPhpBlocks(text));
   const out = [];
   for (const m of folded.matchAll(/<([a-zA-Z][a-zA-Z0-9-]*)\b([^>]*?)\/?>/g)) {
     const name = m[1].toLowerCase();
@@ -592,12 +695,53 @@ function checkDeclaredDimensions(images) {
   return { ok: true, message: `${denominator} (${good.join('; ')})` };
 }
 
+// RE-CUT. THE GUARD THIS REPLACES, QUOTED VERBATIM:
+//
+//   if (candidates.length === 0) {
+//     return { ok: false, message: `examined ${refs.length} image reference(s)
+//     in themes/groves and found 0 srcset candidate(s) resolving to a file on
+//     disk - six of the eight photographs were vendored as a 720w and a large
+//     variant for exactly one purpose, to be offered as a srcset, and a
+//     no-upscale check over zero candidates measures nothing` };
+//   }
+//
+// IT WAS RIGHT TO REFUSE AND IT REFUSED ON THE WRONG DENOMINATOR. This rod has
+// TWO limbs, srcset candidates and <img> width attributes, and the guard above
+// killed BOTH of them the moment the FIRST one went empty. It never reached
+// the second, which on this tree is not empty at all.
+//
+// WHY THE FIRST LIMB IS EMPTY, AND WHY THAT IS A RUNG DOING THE RIGHT THING
+// RATHER THAN A REGRESSION: THEME LAW 3 says a photograph reaches a page as a
+// project post's featured image and never as a literal figure block naming a
+// job. As the theme has moved onto that law, the literal srcset attributes it
+// used to type have gone, and WORDPRESS GENERATES THE SRCSET AT RENDER out of
+// the media library. A STATIC READ OF THEME SOURCE CANNOT SEE ONE AGAIN, ever,
+// and no wording of this file can change that: the srcset a browser is offered
+// exists only on the served page. This file already says so in STATIC_CAVEAT
+// and already names the rod that can settle it, LIVE_ROD above.
+//
+// SO THE PURPOSE IS PRESERVED BY MOVING THE REFUSAL, NOT BY DROPPING IT. The
+// contract is unchanged: NOTHING declares a pixel width larger than the file it
+// points at really has. Both limbs still run, both still catch, and the rod
+// still REFUSES rather than passing when it compared nothing at all - that
+// terminal guard is at the bottom of this function, it is the one that now
+// carries the empty case, and its message still reports the zero.
+//
+// WHAT THIS RE-CUT DOES NOT DO, said out loud: it does not prove the SERVED
+// page offers no upscaled srcset. Nothing in tests/ can, and this file must
+// keep running cold on a box with no docker and no network, so importing a
+// fetch here would trade a rod that measures something real for one that is
+// red on every developer's machine. That measurement belongs to LIVE_ROD.
+//
+// AND THIS ROD IS MORTAL, WHICH IS ALSO SAID OUT LOUD: its remaining
+// denominator is the literal <img> elements in theme source that name a
+// vendored photograph. THEME LAW 3 is steadily removing those too. When the
+// last one goes, the terminal guard fires, this rod goes red again, and the
+// honest close at that point is to move the whole contract to LIVE_ROD rather
+// than to soften the guard a second time.
 function checkNoUpscale(refs, images) {
   const candidates = refs.filter((r) => r.attr === 'srcset' && r.resolution.kind === 'file' && r.resolution.exists);
   const widthDeclaringImages = images.filter((img) => img.resolution.kind === 'file' && img.resolution.exists && img.widthAttr !== null);
-  if (candidates.length === 0) {
-    return { ok: false, message: `examined ${refs.length} image reference(s) in themes/groves and found 0 srcset candidate(s) resolving to a file on disk - six of the eight photographs were vendored as a 720w and a large variant for exactly one purpose, to be offered as a srcset, and a no-upscale check over zero candidates measures nothing` };
-  }
   const problems = [];
   let checked = 0;
   for (const c of candidates) {
@@ -628,10 +772,15 @@ function checkNoUpscale(refs, images) {
   }
   const denominator = `examined ${candidates.length} srcset candidate(s) resolving to a file on disk (${checked} of them photographs whose real width was read from their own SOF marker) and ${widthDeclaringImages.length} <img> element(s) declaring a width (${imgChecked} of them photographs), out of ${refs.length} image reference(s) in themes/groves`;
   if (problems.length > 0) return { ok: false, message: `${denominator}; failures: ${problems.join('; ')}` };
+  // THE TERMINAL GUARD, AND IT NOW CARRIES THE EMPTY CASE FOR BOTH LIMBS. A
+  // no-upscale check that compared nothing is not a passed one, whichever of
+  // the two limbs is the one that emptied. It fires when the srcset limb and
+  // the <img> limb are BOTH empty, which is the only state in which this
+  // function compared no declared width against any real one.
   if (checked + imgChecked === 0) {
-    return { ok: false, message: `${denominator} - not one of them is a vendored photograph whose real width could be read, so nothing was compared and this must not read as a pass` };
+    return { ok: false, message: `${denominator} - not one of them is a vendored photograph whose real width could be read, so nothing was compared and this must not read as a pass. NOTE ON THE ZERO: a zero on the SRCSET limb alone is now an expected state of this theme rather than a defect, because a photograph reaches a page as a project post's featured image under THEME LAW 3 and WordPress builds the srcset at render, where only ${LIVE_ROD} can see it. A zero on BOTH limbs is this rod having nothing left to measure at all, and the close for it is to move this contract to ${LIVE_ROD} rather than to soften this guard` };
   }
-  return { ok: true, message: `${denominator}: every declared width is less than or equal to the real pixel width of the file it points at` };
+  return { ok: true, message: `${denominator}: every declared width is less than or equal to the real pixel width of the file it points at. The srcset limb is measured over whatever literal candidates theme source still types; WordPress builds the served srcset at render out of the media library and only ${LIVE_ROD} can grade that one` };
 }
 
 function checkPlaceholdersLabelled(images) {
@@ -686,6 +835,13 @@ test('imagery: every <img> referencing a vendored photograph declares width and 
   assert.ok(verdict.ok, withCaveat(verdict.message));
 });
 
+// THE CONTRACT IS UNCHANGED and the title it has always carried still states
+// it exactly. What was re-cut is WHERE THIS ROD REFUSES: it used to refuse the
+// whole contract the moment its srcset limb went empty, and that limb is
+// permanently empty on a theme whose photographs reach pages as featured
+// images under THEME LAW 3, because WordPress builds the srcset at render. It
+// now refuses only when it compared nothing at all. The reasoning, the cost
+// and this rod's own mortality are written out above checkNoUpscale.
 test('imagery: nothing is upscaled - no srcset candidate and no <img> width declares a pixel width larger than the file it points at really has', () => {
   const { refs, images } = collectAll();
   const verdict = checkNoUpscale(refs, images);
@@ -836,6 +992,32 @@ test('control rod: the extractor and the checkers catch a missing file, an exter
   assert.equal(rOverWide.ok, false, 'an <img> declaring a width larger than its file must be caught even when every srcset candidate is honest');
   assert.match(rOverWide.message, /which is an upscale declared in the markup/, 'the failure must name the upscale');
 
+  // --- defect 3b: THE RE-CUT GUARD, PROVED IN BOTH DIRECTIONS -------------
+  // The guard this replaced returned on zero srcset candidates before the
+  // <img> limb ever ran, so on a theme whose photographs reach pages as
+  // featured images it reported "a no-upscale check over zero candidates
+  // measures nothing" and NEVER LOOKED at the width attributes it could still
+  // read. These four assertions are the whole argument for the re-cut: with no
+  // srcset anywhere in the markup, a genuine upscale is still CAUGHT, an
+  // honest width still PASSES, and a set with neither limb still REFUSES.
+  const srcsetlessUpscale = `<img src="${uri(small.name)}" width="${smallDim.width + 1}" height="${smallDim.height}" alt="A framing job on the record, photographed on site"/>`;
+  const rSrcsetlessUpscale = checkNoUpscale(extractReferences(srcsetlessUpscale, 'fixture-no-srcset-upscale.html'), extractImages(srcsetlessUpscale, 'fixture-no-srcset-upscale.html'));
+  assert.equal(rSrcsetlessUpscale.ok, false, `THIS IS THE ARGUMENT FOR THE RE-CUT: with not one srcset candidate in the markup, a declared width larger than the real pixels is a genuine upscale and the old guard returned before it could ever be seen: ${rSrcsetlessUpscale.message}`);
+  assert.match(rSrcsetlessUpscale.message, /which is an upscale declared in the markup/, 'the repaired rod must still name the upscale it caught, and not merely refuse the set');
+  assert.match(rSrcsetlessUpscale.message, /examined 0 srcset candidate\(s\)/, 'and it must still report the empty srcset limb out loud, because a limb that measured nothing must never hide inside a verdict about the other one');
+
+  const srcsetlessHonest = `<img src="${uri(small.name)}" width="${smallDim.width}" height="${smallDim.height}" alt="A framing job on the record, photographed on site"/>`;
+  const rSrcsetlessHonest = checkNoUpscale(extractReferences(srcsetlessHonest, 'fixture-no-srcset-honest.html'), extractImages(srcsetlessHonest, 'fixture-no-srcset-honest.html'));
+  assert.equal(rSrcsetlessHonest.ok, true, `and the same set with an honest width must PASS rather than be refused for want of a srcset the theme no longer types: ${rSrcsetlessHonest.message}`);
+  assert.match(rSrcsetlessHonest.message, /1 <img> element\(s\) declaring a width \(1 of them photographs\)/, 'the pass must report the limb it really measured, so nobody reads it as a statement about srcset');
+  assert.match(rSrcsetlessHonest.message, new RegExp(LIVE_ROD.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), 'and it must name the rod that CAN grade the served srcset, because a pass that quietly drops half a contract is how a rung loses one');
+
+  // Both limbs empty is still a refusal, and it is the only state that is.
+  const svgOnly = '<img src="/wp-content/themes/groves/assets/placeholder-hero.svg" alt="Placeholder: photo needed"/>';
+  const rSvgOnly = checkNoUpscale(extractReferences(svgOnly, 'fixture-svg-only.html'), extractImages(svgOnly, 'fixture-svg-only.html'));
+  assert.equal(rSvgOnly.ok, false, `a theme whose only image reference is a placeholder compares no declared width against any real one, and that must refuse rather than pass: ${rSvgOnly.message}`);
+  assert.match(rSvgOnly.message, /nothing was compared and this must not read as a pass/, 'the refusal must say it compared nothing');
+
   // --- defect 4: a mismatched declared dimension --------------------------
   const mismatched = extractImages(`<img src="${uri(large.name)}" width="${largeDim.width}" height="${largeDim.height + 7}" alt="x"/>`, 'fixture-mismatch.html');
   const rMismatch = checkDeclaredDimensions(mismatched);
@@ -899,6 +1081,239 @@ test('control rod: the reference extractor survives a PHP-built src, refuses one
 
   const nonImage = extractReferences('<script src="/wp-content/themes/groves/assets/nothing.js"></script><link href="/style.css">', 'fixture-nonimage.html');
   assert.deepEqual(nonImage, [], 'a script src is not imagery and must never inflate the denominator of an imagery check');
+});
+
+test('control rod: the <img> census reads MARKUP ONLY - an <img> written inside an HTML comment is not counted, the same census still catches a missing alt and an unlabelled placeholder, a file whose only <img> is inside a comment reports ZERO images examined and REFUSES, and a real image after a multi-line comment keeps its own line number', () => {
+  // The census EXACTLY as it stood before this repair, written out here rather
+  // than described: the same regex over the same folded text, with no comment
+  // handling at all. Every "must not be counted" direction below is driven
+  // against this too, and every one of those pairs disagrees. That is what
+  // proves the repair is load-bearing rather than decorative: each of these
+  // assertions FAILS against the unrepaired helper and passes against this one.
+  const censusWithoutStripping = (text) =>
+    [...foldPhpBlocks(text).matchAll(/<([a-zA-Z][a-zA-Z0-9-]*)\b([^>]*?)\/?>/g)].filter((m) => m[1].toLowerCase() === 'img');
+
+  const driven = [];
+
+  // --- direction 1: prose inside a comment is prose ------------------------
+  // Shaped after the real defect: a template comment explaining why the cover
+  // is a query over the project record instead of a pasted photograph, which
+  // has to be able to say the words "<img src>" to explain anything at all.
+  const proseAboutImages = [
+    '<main class="wp-block-group">',                                                   // 1
+    '<!-- BAND 1, THE COVER. The photograph is the record\'s, not this file\'s.',       // 2
+    '     The cover used to name a file: an <img src> pointing at one job\'s',          // 3
+    '     photograph inside the theme package. A job with no featured image',           // 4
+    '     renders no <img>, no background-image, and a masthead standing on',           // 5
+    '     nothing. -->',                                                               // 6
+    '<p>The first job published to the record becomes the picture on this page.</p>',   // 7
+    '<img src="/wp-content/themes/groves/assets/placeholder-hero.svg" alt="Placeholder: photo of a framing job on site, client photo needed"/>', // 8
+    '</main>',                                                                          // 9
+  ].join('\n');
+  driven.push('prose inside a comment');
+  assert.equal(
+    censusWithoutStripping(proseAboutImages).length,
+    3,
+    'sanity, and the whole premise of this rod: read without comment handling, this fixture yields THREE images - the one real element and two phrases out of an English sentence. If this ever stops being 3 the fixture no longer carries the defect and every direction below is proved against nothing.',
+  );
+  const proseImgs = extractImages(proseAboutImages, 'fixture-prose.html');
+  assert.equal(
+    proseImgs.length,
+    1,
+    `CONTRACT: an <img> written inside an HTML comment is not on the page and is not counted. WORLD: the repaired census found ${proseImgs.length} <img> element(s) where the unrepaired one found ${censusWithoutStripping(proseAboutImages).length}. FAILURE: a rod that counts the words in a template's own explanation penalises an author for documenting the reasoning, and reports a phantom image whose source does not exist.`,
+  );
+  assert.equal(proseImgs[0].where, 'fixture-prose.html:8', 'and the one real image must be reported at its own line, which is line 8, AFTER a five line comment: comment bytes are blanked in place rather than removed precisely so no address shifts');
+  const proseRefs = extractReferences(proseAboutImages, 'fixture-prose.html');
+  assert.equal(proseRefs.length, 1, `the reference census must agree with the image census: 1 src on the one real element, got ${proseRefs.length}`);
+  assert.equal(proseRefs[0].line, 8, 'and the reference must carry the same true line number');
+  assert.equal(checkAltText(proseImgs).ok, true, `sanity: with the phantoms gone the one real image carries a real alt and must pass, got: ${checkAltText(proseImgs).message}`);
+  assert.equal(checkPlaceholdersLabelled(proseImgs).ok, true, `sanity: the one real image is a labelled placeholder and must pass, got: ${checkPlaceholdersLabelled(proseImgs).message}`);
+
+  // --- direction 2: a REAL missing alt is still caught, after a comment ----
+  // This is the rod's whole job. If it stops firing here the repair has broken
+  // the instrument and must be reverted rather than accepted.
+  const commentThenNoAlt = [
+    '<!-- a note that mentions an <img src> in prose, and nothing else -->',           // 1
+    '<img src="/wp-content/themes/groves/assets/placeholder-hero.svg"/>',              // 2
+  ].join('\n');
+  driven.push('a real missing alt after a comment');
+  assert.equal(censusWithoutStripping(commentThenNoAlt).length, 2, 'sanity: unrepaired, this fixture reads as two images');
+  const noAltImgs = extractImages(commentThenNoAlt, 'fixture-comment-then-no-alt.html');
+  assert.equal(noAltImgs.length, 1, `only the real element may be examined, got ${noAltImgs.length}`);
+  const rNoAlt = checkAltText(noAltImgs);
+  assert.equal(
+    rNoAlt.ok,
+    false,
+    `CONTRACT: a real <img> carrying no alt attribute is STILL caught, comment stripping or not. WORLD: ${rNoAlt.message}. FAILURE: this is the assertion the repair exists to keep honest, and a stripper that reached past the comment into the markup would silence it.`,
+  );
+  assert.match(rNoAlt.message, /carries no alt attribute at all/, 'the failure must still distinguish a missing alt from an empty one');
+  assert.match(rNoAlt.message, /fixture-comment-then-no-alt\.html:2/, 'and it must name the real element at its TRUE line, line 2, not line 1 where the comment sits');
+
+  // --- direction 3: a real unlabelled non-photograph is still caught -------
+  const commentThenUnlabelled = [
+    '<!-- the cover used to name a file: an <img src> pointing at one job -->',        // 1
+    '<img src="/wp-content/themes/groves/assets/placeholder-hero.svg" alt="Framed walls standing at sunset in Mark West"/>', // 2
+  ].join('\n');
+  driven.push('a real unlabelled placeholder after a comment');
+  const unlabelledImgs = extractImages(commentThenUnlabelled, 'fixture-comment-then-unlabelled.html');
+  assert.equal(unlabelledImgs.length, 1, `only the real element may be examined, got ${unlabelledImgs.length}`);
+  const rUnlabelledAfterComment = checkPlaceholdersLabelled(unlabelledImgs);
+  assert.equal(
+    rUnlabelledAfterComment.ok,
+    false,
+    `CONTRACT: a real <img> that is not a vendored photograph and whose alt never says it is a placeholder is STILL caught. WORLD: ${rUnlabelledAfterComment.message}. FAILURE: this is the defect that reaches the client looking like finished work, and the repair may not cost the rod one element of it.`,
+  );
+  assert.match(rUnlabelledAfterComment.message, /never says so/, 'the failure must still say the label was missing');
+  assert.match(rUnlabelledAfterComment.message, /fixture-comment-then-unlabelled\.html:2/, 'and must address the real element at line 2');
+
+  // --- direction 4: a census that drops to ZERO refuses, never passes ------
+  // A denominator that quietly collapses reads exactly like a clean tree. If
+  // the only <img> in a file is inside a comment then the file shows no image,
+  // which is a finding, and every check here must say so out loud rather than
+  // report full compliance over an empty set.
+  const onlyInsideAComment = [
+    '<article class="record">',                                                        // 1
+    '<!-- owed: <img src="/wp-content/themes/groves/assets/images/frame-walls-mark-west-1440w.jpg" width="1440" height="960" alt="Framed walls"/> -->', // 2
+    '</article>',                                                                       // 3
+  ].join('\n');
+  driven.push('a file whose only <img> is inside a comment');
+  assert.equal(censusWithoutStripping(onlyInsideAComment).length, 1, 'sanity: unrepaired, this fixture reads as one image, which is what makes the collapse to zero below a real change rather than an empty fixture');
+  const zeroImgs = extractImages(onlyInsideAComment, 'fixture-comment-only.html');
+  const zeroRefs = extractReferences(onlyInsideAComment, 'fixture-comment-only.html');
+  assert.deepEqual(zeroImgs, [], 'a commented-out image is not an image, even when it is a complete and correct element');
+  assert.deepEqual(zeroRefs, [], 'and it contributes no reference either, in either direction: it can neither be credited nor blamed');
+  const zeroAlt = checkAltText(zeroImgs);
+  assert.equal(
+    zeroAlt.ok,
+    false,
+    `CONTRACT: zero images examined is a REFUSAL, not a pass. WORLD: ${zeroAlt.message}. FAILURE: this burn has already shipped one rod whose denominator quietly dropped to zero and rendered as clean; a file that shows no image at all must never be the greenest thing in the run.`,
+  );
+  assert.match(zeroAlt.message, /examined 0 <img> element\(s\)/, 'and the refusal must report the zero denominator that produced it');
+  assert.equal(checkPlaceholdersLabelled(zeroImgs).ok, false, 'the placeholder check must refuse an empty census on the same terms');
+  assert.equal(checkDeclaredDimensions(zeroImgs).ok, false, 'so must the dimension check');
+  assert.equal(checkReferencesResolve(zeroRefs, 1).ok, false, 'and the resolution check, over one file carrying no reference the page can load');
+  assert.match(checkReferencesResolve(zeroRefs, 1).message, /carrying 0 image reference\(s\)/, 'reporting its own denominator');
+  assert.equal(checkNoExternalReferences(zeroRefs, 1).ok, false, 'and the external-host check, which measures nothing over zero references');
+
+  // --- direction 5: Gutenberg block delimiters ----------------------------
+  // A block delimiter IS an HTML comment, so this repair blanks it. Both halves
+  // are pinned: the real <figure><img> Gutenberg writes BETWEEN a delimiter
+  // pair must still be counted at its own line, and a url named only inside a
+  // delimiter yields no reference - before this change or after it, which is
+  // what makes the delimiter stripping a no-op for every denominator here
+  // rather than a hole this repair opened.
+  const blockPair = [
+    '<!-- wp:image {"sizeSlug":"large","className":"photo-plate photo-plate-wide"} -->', // 1
+    '<figure class="wp-block-image"><img src="/wp-content/themes/groves/assets/images/home-finished-mark-west-667w.jpg" width="667" height="667" alt="A finished two storey home in Mark West"/></figure>', // 2
+    '<!-- /wp:image -->',                                                                 // 3
+  ].join('\n');
+  driven.push('a Gutenberg block delimiter pair around a real image');
+  const blockImgs = extractImages(blockPair, 'fixture-block-pair.html');
+  assert.equal(
+    blockImgs.length,
+    1,
+    `CONTRACT: blanking block delimiters must not blind this file to the markup BETWEEN them, which is where every image in a block theme actually lives. WORLD: found ${blockImgs.length} <img> in a wp:image block pair. FAILURE: a stripper that swallowed the block body would empty the census of the entire theme and every check above would refuse for the wrong reason.`,
+  );
+  assert.equal(blockImgs[0].where, 'fixture-block-pair.html:2', 'and it must be addressed at line 2, between the delimiters');
+  assert.equal(blockImgs[0].resolution.exists, true, 'and it must still resolve to the real vendored file on disk');
+  assert.equal(extractReferences(blockPair, 'fixture-block-pair.html').length, 1, 'the src between the delimiters is still a reference in the denominator');
+
+  const delimiterOnly = [
+    '<!-- wp:cover {"url":"/wp-content/themes/groves/assets/images/frame-walls-mark-west-1440w.jpg","dimRatio":40} -->', // 1
+    '<div class="wp-block-cover"></div>',                                                  // 2
+    '<!-- /wp:cover -->',                                                                  // 3
+  ].join('\n');
+  driven.push('a block delimiter naming an image url');
+  assert.equal(
+    censusWithoutStripping(delimiterOnly).length,
+    0,
+    'stated rather than assumed: a url named ONLY inside a block delimiter was never counted by this file, because the element matcher has only ever matched tag names starting with a letter and "<!--" does not. This is the BEFORE half.',
+  );
+  assert.deepEqual(
+    extractReferences(delimiterOnly, 'fixture-delimiter.html'),
+    [],
+    'and it is not counted now either. AFTER equals BEFORE, so blanking delimiters changed nothing about what this file measures - the limitation is recorded in the header rather than introduced here.',
+  );
+
+  // --- direction 6: a comment that closes mid-line -------------------------
+  const closesMidLine = [
+    '<p>A line of real markup.</p>',                                                       // 1
+    '<!-- an open comment that runs',                                                      // 2
+    '     over two lines --><img src="/wp-content/themes/groves/assets/placeholder-hero.svg" alt="Placeholder: photo needed"/>', // 3
+  ].join('\n');
+  driven.push('a comment closing mid-line');
+  const midLineImgs = extractImages(closesMidLine, 'fixture-midline.html');
+  assert.equal(midLineImgs.length, 1, `an element on the same line as a comment's terminator is markup, got ${midLineImgs.length}`);
+  assert.equal(midLineImgs[0].where, 'fixture-midline.html:3', 'and its line number must be 3: blanking replaces bytes one for one and keeps every newline, so a two line comment still costs exactly two lines');
+
+  // --- direction 7: an unterminated comment reads as the page reads it -----
+  // An opening "<!--" nobody closed hides everything after it in a browser, so
+  // counting what follows would be the same lie in the other direction. It is
+  // a defect in its own right, and direction 4 above is what keeps a stray one
+  // from reading as clean: the census refuses at zero rather than passing.
+  const unterminated = [
+    '<img src="/wp-content/themes/groves/assets/placeholder-hero.svg" alt="Placeholder: photo needed"/>', // 1
+    '<!-- an opening comment nobody ever closed',                                           // 2
+    '<img src="/wp-content/themes/groves/assets/placeholder-hero.svg" alt="Placeholder: photo needed"/>', // 3
+  ].join('\n');
+  driven.push('an unterminated comment');
+  const unterminatedImgs = extractImages(unterminated, 'fixture-unterminated.html');
+  assert.deepEqual(unterminatedImgs.map((i) => i.where), ['fixture-unterminated.html:1'], 'only the element BEFORE the unclosed comment is on the page, and it keeps its own line number');
+
+  // --- direction 8: the order of the two folds ----------------------------
+  // PHP is folded FIRST, so comment bytes inside a PHP string can neither open
+  // nor close a comment. Stripping first would let this fixture's own output
+  // string swallow the markup under it.
+  const phpCarryingCommentBytes = [
+    '<?php echo \'<!--\'; ?>',                                                              // 1
+    '<img src="/wp-content/themes/groves/assets/placeholder-hero.svg" alt="Placeholder: photo needed"/>', // 2
+  ].join('\n');
+  driven.push('comment bytes inside a PHP block');
+  const phpImgs = extractImages(phpCarryingCommentBytes, 'fixture-php-comment-bytes.php');
+  assert.deepEqual(
+    phpImgs.map((i) => i.where),
+    ['fixture-php-comment-bytes.php:2'],
+    'CONTRACT: a "<!--" inside a PHP expression is a byte that template prints, not a comment opening in this file. FAILURE: stripping before folding would blank from that string to the end of the file and lose every element under it, which is the naive order failing silently.',
+  );
+
+  // --- the real tree: no reported address may sit inside a comment ---------
+  // Judged by a DIFFERENT method than the stripper uses, so this is a check and
+  // not an echo of the thing being checked: take the text before the reported
+  // line and compare the position of the last comment opening against the last
+  // comment closing. If the opening is the later of the two, that line is
+  // inside a comment. The stripper reaches its answer by walking forward and
+  // blanking; this one reaches it by looking backward from the address.
+  //
+  // It is measured over the PHP-folded text, which is the text the census
+  // itself reads: a "<!--" written inside a PHP string is a byte that template
+  // prints, not a comment opening in this file, and judging the raw bytes
+  // would make those two disagree for a reason that is not a defect.
+  const { files, images } = collectAll();
+  assert.ok(images.length > 0, `the theme must carry at least one <img> for this direction to measure anything, and collectAll found ${images.length} across ${files.length} markup file(s)`);
+  const textByFile = new Map(files.map((f) => [f.rel, f.text]));
+  const insideAComment = (src, line) => {
+    const before = foldPhpBlocks(String(src || '')).split('\n').slice(0, line - 1).join('\n');
+    return before.lastIndexOf('<!--') > before.lastIndexOf('-->');
+  };
+  const insideComments = images.filter((img) => insideAComment(textByFile.get(img.file), img.line));
+  assert.deepEqual(
+    insideComments.map((img) => img.where),
+    [],
+    `CONTRACT: on this tree, every <img> this file reports is at an address where markup actually is. WORLD: ${images.length} <img> element(s) examined across ${files.length} theme markup file(s), ${insideComments.length} of them at a line that an independent backward read - last comment opening against last comment closing - puts INSIDE a comment. FAILURE: an address inside a comment is a finding against text no browser parses, and it is what made this instrument report a phantom image with a null source.`,
+  );
+
+  // CONDUCTOR REPAIR (Catrina, 2026-08-06). This read 8 while the rod drives NINE directions, so it
+  // failed 9 !== 8 on a tree where all nine fixtures passed. The author's own summary merged the two
+  // block-delimiter directions ("a Gutenberg block delimiter pair around a real image" and "a block
+  // delimiter naming an image url") into one line of prose and then wrote that prose count here.
+  // Corrected to the number of directions actually driven, which is what this guard is for: it is
+  // the rod catching its own author, and raising the constant to match the fixtures NARROWS nothing
+  // -- all nine were already being executed and asserted, only the tally was wrong.
+  assert.equal(
+    driven.length,
+    9,
+    `this rod drives the repaired census over a stated denominator of fixtures, in both directions: ${driven.join('; ')}. A count stated here is what stops a future author deleting one direction and leaving the title claiming all of them.`,
+  );
 });
 
 test('control rod: the withheld carve-out is derived from the provisioner and never typed here, still fails on a genuinely orphaned photograph, fails on a withheld frame a template still names, fails rather than exempting anything when its source cannot be parsed, and counts every exemption out loud', () => {
