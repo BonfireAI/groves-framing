@@ -90,6 +90,24 @@ require_once __DIR__ . '/seo.php';
 require_once __DIR__ . '/schema.php';
 
 // ---------------------------------------------------------------------------
+// The crawler surface: the answer-engine document at the site root, the
+// admission of the named answer engines onto the virtual robots.txt WordPress
+// already serves, and the two rulings over what the sitemap hands a machine -
+// no author archive section, and every declared trade sheet advertised whether
+// or not a job has been filed under it yet.
+//
+// It sits beside seo.php and schema.php and in the plugin for the same reason
+// they do - THEME LAW 2 puts what this site says about itself to a machine in
+// the plugin, never in the theme - and it is required here rather than hooked
+// so that the filters it registers are in their queues before the first
+// request is parsed. Neither crawler document is a file: writing one into the
+// docroot would make it a second author of a path the provisioner already
+// rewrites on every boot, with the last boot winning.
+// ---------------------------------------------------------------------------
+
+require_once __DIR__ . '/crawl.php';
+
+// ---------------------------------------------------------------------------
 // Settings: licence number, both phone numbers, service counties, and the
 // three provisional values the schema graph ships only while they hold
 // something - the locality, the region and the classification the licence is
