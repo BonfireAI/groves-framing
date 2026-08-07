@@ -46,8 +46,8 @@
 //   - an unlabelled hamburger. It has an accessible name, "Open menu". What
 //     is wrong with it is its SIZE, 24 by 24, and that is what is contracted.
 //
-// THE FIVE DEFECTS THAT ARE REAL, with the numbers the recon measured, are
-// what the five driving contracts below are stated against. Each names the
+// THE SIX DEFECTS THAT ARE REAL, with the numbers the recon measured, are
+// what the six driving contracts below are stated against. Each names the
 // number today's page measures so that number fails, because a contract
 // phrased only as a shape ("comfortable targets", "a tight masthead") is
 // satisfied by the defective page. This repo has been bitten by exactly that
@@ -68,6 +68,18 @@
 //      on every one of the 25 routes, at BOTH viewports. It survived the
 //      header lock: the hero now sits at top 160px, which is a 112px header
 //      plus 48px of nothing.
+//   6. ONE PARAGRAPH EATS HALF THE TELEPHONE. On /grading/ the h1 behaves: it
+//      is a viewport-clamped tier and it goes 115.2px on the desk to 56px on
+//      the telephone, 104px tall to 50px tall. The lede directly under it does
+//      not move at all. It is a fixed 28px at BOTH sizes, so the same sentence
+//      that costs 90px of a 900px desk screen costs 403px of an 844px
+//      telephone screen, 47.8 percent of the reader's viewport, and it is
+//      drawn by patterns/service-page.php, which is one file for six sheets.
+//      Every rod that could have caught this was looking somewhere else: the
+//      type census below pins a FLOOR and has no ceiling at all, and the
+//      type-scale rods in design-look.test.mjs measure the RATIO between
+//      tiers, which is unchanged. The ramp is proportionally fine and still
+//      ruins the telephone.
 //
 // THE OPERATOR'S RULING ON THE MASTHEAD, asked with those numbers in front of
 // him, is "strip stays, tightened": the licence line AND the counties sentence
@@ -212,12 +224,63 @@ const MAX_DEAD_BAND_PX = 8;
 // counted; see TRAP 1 above.
 const MIN_RENDERED_TYPE_PX = 12;
 
+// THE PROSE CEILING AT 390, STATED AS A SHARE OF THE SCREEN AND DELIBERATELY
+// NOT AS A FONT SIZE.
+//
+// The floor above has no ceiling beside it, and that is the gap defect 6 walked
+// through. A floor says nothing a reader has to read is too small. Nothing in
+// this file, and nothing in design-look.test.mjs, has ever said that one
+// paragraph may not swallow the screen.
+//
+// WHY THIS IS NOT KEYED OFF font-size, which is the shape a hurried rod would
+// take. "No paragraph over N px of type" pins a NUMBER rather than the HARM,
+// and it prints green over a 20px paragraph that still runs to 600px in a
+// narrow column while failing a 40px paragraph two lines long that costs the
+// reader nothing. What a reader meets is the SHARE OF THE SCREEN one paragraph
+// eats, so that is what is measured: the rendered height of the box against the
+// viewport height the page itself reports. Stated that way the contract is also
+// blind to HOW it gets satisfied, which is correct, because clamping the tier,
+// tightening the leading and shortening the measure are all real repairs and
+// this rod is not entitled to choose between them. Two limbs of the control rod
+// below drive exactly that pair: a big-type paragraph that is short PASSES and
+// a small-type paragraph that runs down the whole screen is CAUGHT.
+//
+// WHY 30 PERCENT, WHICH IS 253px OF THE 844px VIEWPORT. It is stated against
+// what this site's own words actually produce rather than against a feeling.
+// Body copy here is the Medium tier, 17px, on the root leading of 1.6, so a
+// line costs 27.2px and 253px is NINE LINES of body copy. The longest paragraph
+// anywhere in this theme's markup runs 202 characters; on the content measure a
+// 390px screen gives it about six lines, roughly 163px, a fifth of the screen,
+// and even set inside the narrowest banded column this theme draws it reaches
+// about eight lines and 218px. So the ceiling stands above every paragraph the
+// client's own words can produce at body size, and the only thing that can
+// breach it is a paragraph set at a display size. That is exactly the defect
+// and exactly nothing else, which is what a threshold has to be: today's page
+// measures 47.8 percent, so it cannot go quietly vacuous, and the arithmetic
+// above reaches the number rather than aspiring to it.
+//
+// FOR SCALE: the h1 on that same sheet clamps to 50px tall at 390, which is 5.9
+// percent of the viewport. Today's lede costs eight times its own headline.
+const MAX_PARAGRAPH_VIEWPORT_SHARE = 0.3;
+
 // DENOMINATOR FLOORS. Every one of these exists because a census that
 // collapsed to nothing would otherwise pass: no interactive element is not
 // "every interactive element is big enough", it is a page nobody measured.
 const MIN_DERIVED_ROUTES = 10;      // the recon derived 25 from the served sitemap
 const MIN_INTERACTIVE_CENSUS = 10;  // the recon found 26 on / at 390
 const MIN_HEADER_ROUTE_SAMPLE = 2;  // "several routes" is not one route
+
+// The prose census has two floors rather than one, because it can collapse in
+// two different ways and only one of them looks like a collapse. Six paragraphs
+// is the whole-sweep floor: the site carries 81 paragraphs in its own markup
+// before a single project body is counted, so a sweep of 25 routes reporting
+// five of them did not measure this site. Two ROUTES is the other, and it is
+// the one that matters: the lede this contract is about is drawn by ONE pattern
+// shared by six pages, so prose measured on a single route is prose measured on
+// a single template, and a sweep where every other route went silent is a sweep
+// whose denominator quietly emptied itself.
+const MIN_PROSE_CENSUS = 6;
+const MIN_PROSE_ROUTES_WITH_PROSE = 2;
 
 // How many derived routes the masthead and dead-band contracts are measured
 // on. Every route would be honest and slow; one route would be a hard-coded
@@ -925,6 +988,98 @@ const PROBE_TYPE = () => {
   return { htmlRuns: html, svgRuns: svg, notPainted, elementsWalked: document.querySelectorAll('*').length };
 };
 
+// --- body prose, and what one paragraph of it costs the screen -------------
+//
+// THE CENSUS IS SELECTED BY TAG AND BY NOTHING ELSE. Every <p> standing under
+// <main> is a candidate, whatever class the implementer put on it. That is the
+// whole population: no class, no attribute and no selector anybody chose is
+// read here, because a ceiling that skips "the lede" by its class is a ceiling
+// the next lede walks straight past.
+//
+// HEADINGS ARE NOT IN IT, and that is a decision rather than an oversight. A
+// tall h1 on a telephone can be legitimate: on this site it is the one tier
+// that already clamps with the viewport, going 115.2px to 56px, and it is
+// SUPPOSED to be the largest thing on the sheet. The defect is a BODY
+// PARAGRAPH set at a display size, so the population is paragraphs.
+//
+// THREE EXCLUSIONS, ALL THREE BY SHAPE, ALL THREE COUNTED, AND NOT ONE OF THEM
+// BY HEIGHT. A prose ceiling that dropped "the tall ones" would be the gate
+// selecting by the value it guards, which is how every vacuous gate this
+// project has shipped was built. So nothing here looks at the box:
+//
+//   NOT PAINTED. A paragraph a reader cannot see costs the reader no screen.
+//
+//   NO TEXT AT ALL. An empty <p> is a spacer somebody left behind, not prose,
+//   and it has no share of the screen worth arguing about either way.
+//
+//   CARRYING A PICTURE. A paragraph holding an img, svg, video, iframe,
+//   canvas, object, embed or picture element is as tall as the picture in it.
+//   That is a photograph's height and not prose's, and it is another rod's
+//   business. The exclusion is the PRESENCE of a replaced element, which is a
+//   shape; it is counted; and a control rod below drives a paragraph carrying
+//   a full-screen drawing past the ceiling and proves it is excluded and
+//   printed rather than dropped in silence.
+//
+// The probe decides nothing. It returns the rendered height, the width, the
+// computed size and the character count of every surviving paragraph, and the
+// ceiling is applied in node against the viewport the page itself reported.
+
+const PROSE_PICTURE_SELECTOR = 'img, svg, video, iframe, canvas, object, embed, picture';
+
+const PROBE_PROSE = (pictureSelector) => {
+  window.scrollTo(0, 0);
+  const norm = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+  const round1 = (n) => Math.round(n * 10) / 10;
+  const painted = (el) => {
+    let n = el;
+    while (n && n.nodeType === 1) {
+      const cs = getComputedStyle(n);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || cs.visibility === 'collapse') return false;
+      if (parseFloat(cs.opacity) === 0) return false;
+      n = n.parentElement;
+    }
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  };
+  const desc = (el) => `${el.tagName.toLowerCase()}${el.className && typeof el.className === 'string' && el.className.trim() ? `.${el.className.trim().split(/\s+/).slice(0, 3).join('.')}` : ''}`;
+
+  const main = document.querySelector('main');
+  if (main === null) {
+    return { mainFound: false, paragraphsInMain: 0, notPainted: [], wordless: [], illustrated: [], judged: [] };
+  }
+  const all = [...main.querySelectorAll('p')];
+  const notPainted = [];
+  const wordless = [];
+  const illustrated = [];
+  const judged = [];
+  for (const p of all) {
+    const text = norm(p.textContent);
+    const label = desc(p);
+    if (!painted(p)) { notPainted.push(label); continue; }
+    if (text === '') { wordless.push(label); continue; }
+    if (p.querySelector(pictureSelector) !== null) {
+      illustrated.push(`${label} ("${text.slice(0, 40)}") holds a ${p.querySelector(pictureSelector).tagName.toLowerCase()} and stands ${round1(p.getBoundingClientRect().height)}px tall`);
+      continue;
+    }
+    const r = p.getBoundingClientRect();
+    const cs = getComputedStyle(p);
+    const size = parseFloat(cs.fontSize);
+    const lh = parseFloat(cs.lineHeight);
+    judged.push({
+      description: label,
+      sample: text.slice(0, 56),
+      characters: text.length,
+      height: round1(r.height),
+      width: round1(r.width),
+      fontSize: Number.isFinite(size) ? round1(size) : 0,
+      fontSizeResolved: Number.isFinite(size),
+      lineHeight: Number.isFinite(lh) && lh > 0 ? round1(lh) : 0,
+      lineHeightResolved: Number.isFinite(lh) && lh > 0,
+    });
+  }
+  return { mainFound: true, paragraphsInMain: all.length, notPainted, wordless, illustrated, judged };
+};
+
 // ===========================================================================
 // One door to every reading: navigate, settle, self-check, probe, self-check
 // again. Readings are cached by url, viewport and probe name, because the
@@ -1192,6 +1347,7 @@ function sealed(name, judge) {
 const px = (n) => (Number.isFinite(n) ? `${Math.round(n * 10) / 10}px` : 'a length that did not resolve to a number');
 const count = (n) => (Number.isFinite(n) ? String(Math.round(n)) : 'a count that did not resolve to a number');
 const cap = (list, n) => (list.length <= n ? list.join('; ') : `${list.slice(0, n).join('; ')} (and ${list.length - n} more)`);
+const pct = (n) => (Number.isFinite(n) ? `${(n * 100).toFixed(1)} percent` : 'a share that did not resolve to a number');
 
 // --- tap targets -----------------------------------------------------------
 
@@ -1441,6 +1597,93 @@ function judgeMinTypeRaw(reading) {
 
 const judgeMinType = sealed('judgeMinType', judgeMinTypeRaw);
 
+// --- the prose ceiling -----------------------------------------------------
+//
+// STATED OVER THE WHOLE DERIVED LIST RATHER THAN OVER A SPREAD OF IT, and the
+// reason is arithmetic rather than thoroughness for its own sake. The defect is
+// drawn by ONE pattern used by SIX of this site's twenty-five routes, and a
+// six-reading spread across a twenty-five entry list can in principle step over
+// all six of them, which would leave this rod green while every trade sheet on
+// the site still ate half the telephone. A rod whose firing depends on where a
+// sample happened to land is a rod nobody can read. The overflow contract above
+// already walks every derived route at this same viewport, so the cost of a
+// second full walk is one this file has already shown itself willing to pay for
+// a denominator nobody has to argue about.
+//
+// A ROUTE THAT CARRIES NO PROSE IS RECORDED AND COUNTED, AND IT DOES NOT FAIL
+// ON ITS OWN. A photographic index legitimately carries no paragraph, and
+// failing it would be this rod ruling on what the client is allowed to publish.
+// What must never happen is the census emptying itself quietly, so every silent
+// route is named in the denominator and the two floors above refuse the sweep
+// when too little of it is left.
+
+function judgeProseHeightRaw(readings, derivedReason) {
+  if (readings.length === 0) {
+    return { ok: false, message: `swept 0 route(s) - a prose ceiling applied to nothing is not a pass. ${derivedReason}` };
+  }
+  if (readings.length < MIN_DERIVED_ROUTES) {
+    return { ok: false, message: `swept ${count(readings.length)} route(s), fewer than the floor of ${MIN_DERIVED_ROUTES}; ${derivedReason}. This contract is stated over the whole derived list precisely because the defect sits on six routes out of twenty-five, and a sweep this narrow could step over every one of them while printing a confident verdict.` };
+  }
+  let paragraphsSeen = 0;
+  let notPainted = 0;
+  let wordless = 0;
+  let illustrated = 0;
+  let judged = 0;
+  const illustratedDetail = [];
+  const silentRoutes = [];
+  const unmeasured = [];
+  const over = [];
+  let worst = null;
+  for (const r of readings) {
+    const vp = viewportOf(r);
+    if (!r.mainFound) {
+      silentRoutes.push(`${r.label} renders no <main> element at all, so there is no body of the page to measure prose inside`);
+      continue;
+    }
+    paragraphsSeen += r.paragraphsInMain;
+    notPainted += r.notPainted.length;
+    wordless += r.wordless.length;
+    illustrated += r.illustrated.length;
+    judged += r.judged.length;
+    for (const entry of r.illustrated) illustratedDetail.push(`${entry} on ${r.label}`);
+    if (r.judged.length === 0) {
+      silentRoutes.push(`${r.label} carries ${count(r.paragraphsInMain)} <p> element(s) under <main> and not one of them survived into the census`);
+      continue;
+    }
+    for (const p of r.judged) {
+      if (!Number.isFinite(p.height) || p.height <= 0) {
+        unmeasured.push(`${p.description} ("${p.sample}") on ${r.label} handed back no usable rendered height, so its share of the screen could not be computed; that is a failed measurement and not a short paragraph`);
+        continue;
+      }
+      const s = p.height / vp.innerHeight;
+      const line = `${p.description} ("${p.sample}", ${count(p.characters)} characters) on ${r.label} stands ${px(p.height)} tall in a ${count(vp.innerHeight)}px viewport, ${pct(s)} of the screen, set at ${p.fontSizeResolved ? px(p.fontSize) : 'a size this probe could not resolve'} across ${px(p.width)} of measure`;
+      if (worst === null || s > worst.share) worst = { share: s, line };
+      if (s > MAX_PARAGRAPH_VIEWPORT_SHARE) over.push(line);
+    }
+  }
+  const routesWithProse = readings.length - silentRoutes.length;
+  const ceiling = `${Math.round(MAX_PARAGRAPH_VIEWPORT_SHARE * 100)} percent of the measured viewport height`;
+  const denominator = `swept ${count(readings.length)} route(s) at 390x844, every one of them derived from the served sitemap rather than typed here (${derivedReason}); ${count(routesWithProse)} of those routes carry prose under <main> and ${count(silentRoutes.length)} carry none (${cap(silentRoutes, 4) || 'none'}); across them ${count(paragraphsSeen)} <p> element(s) stand under <main>, of which ${count(notPainted)} were dropped as not painted where a reader can see them, ${count(wordless)} as rendering no text at all, and ${count(illustrated)} were EXCLUDED by SHAPE as paragraphs carrying a picture, whose height is a photograph's height and not prose's (${cap(illustratedDetail, 4) || 'none'}); ${count(judged)} paragraph(s) of prose remain and are judged against a ceiling of ${ceiling}, measured as RENDERED HEIGHT and never as font-size`;
+  if (judged === 0) {
+    return { ok: false, message: `${denominator} - not one paragraph of prose survived into the census on any route, so nothing was measured and this must not read as a pass` };
+  }
+  if (judged < MIN_PROSE_CENSUS) {
+    return { ok: false, message: `${denominator} - fewer than the floor of ${MIN_PROSE_CENSUS} this rod requires; this theme's own markup carries 81 paragraphs before a single project body is counted, so a census this small means the walk or an exclusion swallowed the site and the verdict beside it would mean nothing` };
+  }
+  if (routesWithProse < MIN_PROSE_ROUTES_WITH_PROSE) {
+    return { ok: false, message: `${denominator} - prose was measured on only ${count(routesWithProse)} route(s), under the floor of ${MIN_PROSE_ROUTES_WITH_PROSE}; the lede this contract is about is drawn by ONE pattern shared by six pages, so a ceiling measured on one route is a ceiling measured on one template` };
+  }
+  if (unmeasured.length > 0) {
+    return { ok: false, message: `${denominator}. ${count(judged - unmeasured.length)} of ${count(judged)} yielded a usable height and ${count(unmeasured.length)} did not: ${cap(unmeasured, 6)}` };
+  }
+  if (over.length > 0) {
+    return { ok: false, message: `${denominator}; ${count(judged - over.length)} of ${count(judged)} stand inside it and ${count(over.length)} do not. The worst offender is ${worst.line}. All of them: ${cap(over, 8)}` };
+  }
+  return { ok: true, message: `${denominator}; all ${count(judged)} stand inside it, the tallest being ${worst.line}` };
+}
+
+const judgeProseHeight = sealed('judgeProseHeight', judgeProseHeightRaw);
+
 // --- the route derivation, judged like anything else ----------------------
 
 function judgeDerivationRaw(derived) {
@@ -1464,13 +1707,14 @@ const SEALED_JUDGEMENTS = [
   ['judgeNoOverflow', judgeNoOverflow],
   ['judgeBandReflow', judgeBandReflow],
   ['judgeMinType', judgeMinType],
+  ['judgeProseHeight', judgeProseHeight],
   ['judgeDerivation', judgeDerivation],
 ];
 
 // ===========================================================================
 // THE CONTRACTS, measured on the rendered site.
 //
-// Five drive new behaviour and each one names the number the page measures
+// Six drive new behaviour and each one names the number the page measures
 // today so that number fails. Three pin behaviour the recon found already
 // correct, and they are labelled as pins rather than dressed up as reds.
 // ===========================================================================
@@ -1547,6 +1791,19 @@ test('responsive 390: no HTML text run on the homepage renders below 12px, with 
   const reading = await probeAt(HOME, PHONE, HOME_LABEL, 'type', PROBE_TYPE);
   const verdict = judgeMinType(reading);
   assert.ok(verdict.ok, `CONTRACT: nothing a reader has to read on a telephone renders below ${MIN_RENDERED_TYPE_PX}px, which is theme.json's own Micro tier; SVG text runs are excluded from the census by shape and their true size is resolved through the viewBox scale and printed, because getComputedStyle reports the SPECIFIED user-unit number and patterns/mark.php documents that exact illusion. This is a PIN. WORLD: ${verdict.message}. FAILURE: a census taken off the naive number would pin 8px, which is the mark subline's specified size and about 5.3px on the reader's screen, and would then go green while every readable tier shrank.`);
+});
+
+test('responsive 390: no single paragraph of body prose under <main> occupies more than 30 percent of the viewport height, on every route derived from the served sitemap', async () => {
+  const derived = await derivedRoutesOrFail();
+  const derivation = judgeDerivation(derived);
+  assert.ok(derivation.ok, `CONTRACT: the route list this sweep is stated over is derived from the served sitemap at run time, with the users section dropped and counted. WORLD: ${derivation.message}. FAILURE: a typed list is a denominator this rod chose rather than the site's, and this defect is drawn by one pattern shared by six pages, so the list has to be the site's own.`);
+
+  const readings = [];
+  for (const path of derived.routes) {
+    readings.push(await probeAt(`${BASE_URL}${path}`, PHONE, `the served route ${path}`, 'prose', PROBE_PROSE, PROSE_PICTURE_SELECTOR));
+  }
+  const verdict = judgeProseHeight(readings, derived.reason);
+  assert.ok(verdict.ok, `CONTRACT: at 390x844 no single paragraph of body prose under <main> costs the reader more than ${Math.round(MAX_PARAGRAPH_VIEWPORT_SHARE * 100)} percent of the screen, measured as the paragraph's RENDERED HEIGHT against the viewport height the page itself reports, and never as its font-size: the harm is the share of the screen one paragraph eats, so a 20px paragraph running to 600px in a narrow column does the same damage as a 28px one and a 40px paragraph two lines long does none. Headings are outside this census because the h1 on these sheets is the one tier that already clamps with the viewport; the population is paragraphs, selected by tag and by nothing else. WORLD: ${verdict.message}. FAILURE: the sheet lede is a fixed 28px at every width while the h1 directly above it clamps from 115.2px to 56px, so on an 844px telephone one sentence costs 403px, 47.8 percent of the viewport, on all six trade sheets drawn by patterns/service-page.php. A reader who came to see the work meets a wall of type instead, and no rod in this repo could see it: the census below pins a type FLOOR with no ceiling beside it, and the type-scale rods in design-look.test.mjs measure the RATIO between tiers, which is unchanged, because a ramp can be proportionally perfect and still ruin the telephone.`);
 });
 
 // ===========================================================================
@@ -1941,6 +2198,104 @@ test('control rod: the type census excludes SVG text runs and reports their true
 
   const wordless = await probeFixture(PAGE('<main><div style="width:100px;height:100px;background:#eee"></div></main>'), PHONE, 'the fixture rendering no text at all', 'type', PROBE_TYPE);
   assert.equal(judgeMinType(wordless).ok, false, `a page rendering no text must be REFUSED: a type-floor census over nothing measures nothing: ${judgeMinType(wordless).message}`);
+});
+
+// Ordinary body copy: short runs costing a reader a couple of lines each. Six
+// of them is the census floor, so a fixture built on this can demonstrate a
+// PASS rather than tripping a denominator guard and printing a refusal that a
+// reader would mistake for one.
+const PROSE_RUNS = (n) => Array.from({ length: n }, (unused, i) => `<p>Paragraph ${i}: a short run of body copy, the length this site actually sets under a heading, costing a reader two lines of screen.</p>`).join('');
+
+test('control rod: the prose ceiling is measured as RENDERED HEIGHT over the viewport and never as font-size - it passes a 40px paragraph one line long and catches a 14px one that runs down the whole screen - catches a paragraph eating half the telephone, catches the boundary one pixel over and passes the boundary one pixel under, excludes a paragraph carrying a picture BY SHAPE while counting it, and refuses a sweep on which nothing was measured', async () => {
+  // The ceiling in pixels at this viewport, derived from the share rather than
+  // typed, so the two boundary fixtures below straddle whatever share the
+  // constant states. floor(x) can never be above x and floor(x)+1 can never be
+  // at or below it, so the pair is a real boundary for any share, not only for
+  // the one this rod ships with.
+  const CEILING_PX = Math.floor(MAX_PARAGRAPH_VIEWPORT_SHARE * PHONE.height);
+  const REASON = 'a synthetic derivation used by this control rod';
+  const enough = (r) => Array.from({ length: MIN_DERIVED_ROUTES }, () => r);
+
+  const good = await probeFixture(PAGE(`<main>${PROSE_RUNS(6)}</main>`), PHONE, 'the fixture whose paragraphs are ordinary body copy', 'prose', PROBE_PROSE, PROSE_PICTURE_SELECTOR);
+  assert.equal(good.judged.length, 6, `the good fixture must really yield six judged paragraphs for the limbs below to prove anything: it yielded ${good.judged.length} of ${good.paragraphsInMain} <p> element(s) under main`);
+  const rGood = judgeProseHeight(enough(good), REASON);
+  assert.equal(rGood.ok, true, `a sweep whose every paragraph is ordinary body copy must PASS, or this ceiling could never be met and the rod would be one nobody can satisfy: ${rGood.message}`);
+
+  // THE DEFECT ITSELF, at the size it measures on /grading/ today.
+  const half = await probeFixture(
+    PAGE(`<main>${PROSE_RUNS(6)}<p style="margin:0;height:${Math.round(PHONE.height / 2)}px">the sheet lede as it measures today, one sentence filling half of a telephone</p></main>`),
+    PHONE, 'the fixture whose lede eats half the screen', 'prose', PROBE_PROSE, PROSE_PICTURE_SELECTOR,
+  );
+  const rHalf = judgeProseHeight([half, ...enough(good)], REASON);
+  assert.equal(rHalf.ok, false, `one paragraph standing ${Math.round(PHONE.height / 2)}px tall in an ${PHONE.height}px viewport must be CAUGHT: ${rHalf.message}`);
+  assert.match(rHalf.message, /The worst offender is /, 'the failure must single out the worst offender rather than only say that something was over');
+  assert.match(
+    rHalf.message,
+    new RegExp(`stands ${Math.round(PHONE.height / 2)}px tall in a ${PHONE.height}px viewport, 50\\.0 percent of the screen`),
+    'and it must print all three numbers the reader needs: the measured height, the measured viewport height, and the share',
+  );
+
+  // THE PAIR THAT PROVES THE ROD IS NOT KEYED OFF font-size. A rod pinning "no
+  // paragraph over N px of type" gets both of these backwards.
+  const bigTypeShort = await probeFixture(
+    PAGE(`<main>${PROSE_RUNS(6)}<p style="margin:0;font-size:40px;line-height:1.1">Short.</p></main>`),
+    PHONE, 'the fixture carrying a 40px paragraph one line long', 'prose', PROBE_PROSE, PROSE_PICTURE_SELECTOR,
+  );
+  const rBigType = judgeProseHeight([bigTypeShort, ...enough(good)], REASON);
+  assert.equal(rBigType.ok, true, `a paragraph set at 40px that still costs the reader one line of screen must PASS: this rod measures the share of the screen a paragraph eats and not the size of its type, and a font-size rod would have failed here for no harm done at all: ${rBigType.message}`);
+
+  const smallTypeTall = await probeFixture(
+    PAGE(`<main>${PROSE_RUNS(6)}<p style="margin:0;font-size:14px;width:80px">${'a narrow column of very small type that runs and runs and runs down the whole telephone screen '.repeat(6)}</p></main>`),
+    PHONE, 'the fixture whose 14px paragraph runs down the whole screen', 'prose', PROBE_PROSE, PROSE_PICTURE_SELECTOR,
+  );
+  const rSmallTall = judgeProseHeight([smallTypeTall, ...enough(good)], REASON);
+  assert.equal(rSmallTall.ok, false, `and a paragraph set at 14px that still runs past the ceiling must be CAUGHT: the harm is the share of the screen, so a rod pinning a maximum type size would have printed green over this one: ${rSmallTall.message}`);
+
+  // THE BOUNDARY, IN BOTH DIRECTIONS, ONE PIXEL APART.
+  const justOver = await probeFixture(
+    PAGE(`<main>${PROSE_RUNS(6)}<p style="margin:0;height:${CEILING_PX + 1}px">the boundary case, one pixel over the ceiling</p></main>`),
+    PHONE, 'the fixture one pixel over the ceiling', 'prose', PROBE_PROSE, PROSE_PICTURE_SELECTOR,
+  );
+  const rOver = judgeProseHeight([justOver, ...enough(good)], REASON);
+  assert.equal(rOver.ok, false, `a paragraph ${CEILING_PX + 1}px tall, one pixel past the ${CEILING_PX}px this ceiling allows in an ${PHONE.height}px viewport, must be CAUGHT: a ceiling that fires only on gross offenders is a ceiling nobody can locate: ${rOver.message}`);
+
+  const justUnder = await probeFixture(
+    PAGE(`<main>${PROSE_RUNS(6)}<p style="margin:0;height:${CEILING_PX}px">the boundary case, one pixel under the ceiling</p></main>`),
+    PHONE, 'the fixture one pixel under the ceiling', 'prose', PROBE_PROSE, PROSE_PICTURE_SELECTOR,
+  );
+  const rUnder = judgeProseHeight([justUnder, ...enough(good)], REASON);
+  assert.equal(rUnder.ok, true, `the same paragraph one pixel shorter, at ${CEILING_PX}px, must PASS: without this direction the pair proves the rod fires and says nothing about whether it can ever stay quiet: ${rUnder.message}`);
+
+  // THE EXCLUSION IS BY SHAPE, AND HERE IS THE SHARPEST PROOF: a paragraph
+  // taller than the whole viewport is excluded because it HOLDS A PICTURE, not
+  // because of how tall it is.
+  const plate = await probeFixture(
+    PAGE(`<main>${PROSE_RUNS(6)}<p style="margin:0">A plate<svg width="120" height="${PHONE.height}" role="img" aria-label="a drawing standing inside a paragraph"></svg></p></main>`),
+    PHONE, 'the fixture whose tallest paragraph carries a picture', 'prose', PROBE_PROSE, PROSE_PICTURE_SELECTOR,
+  );
+  assert.equal(plate.illustrated.length, 1, `the fixture must really carry one paragraph holding a picture for this limb to prove anything: the probe counted ${plate.illustrated.length}`);
+  assert.equal(plate.judged.length, 6, `and that paragraph must be OUT of the judged census rather than in it: the probe judged ${plate.judged.length} of ${plate.paragraphsInMain} <p> element(s)`);
+  const rPlate = judgeProseHeight([plate, ...enough(good)], REASON);
+  assert.equal(rPlate.ok, true, `a paragraph whose height is a picture's height is excluded BY SHAPE and must not fail a PROSE ceiling, even standing ${PHONE.height}px tall: ${rPlate.message}`);
+  assert.match(rPlate.message, /1 were EXCLUDED by SHAPE as paragraphs carrying a picture/, 'and the exclusion must be counted in the denominator with the offending paragraph printed, never dropped in silence');
+
+  // THE REFUSALS.
+  const silent = await probeFixture(PAGE('<main><h2>A route carrying no paragraph at all</h2></main>'), PHONE, 'the fixture whose main carries no paragraph', 'prose', PROBE_PROSE, PROSE_PICTURE_SELECTOR);
+  const rSilent = judgeProseHeight(enough(silent), REASON);
+  assert.equal(rSilent.ok, false, `a sweep on which no route carries a paragraph at all must be REFUSED, never passed: a census of nothing is not "no paragraph is too tall": ${rSilent.message}`);
+  assert.match(rSilent.message, /not one paragraph of prose survived into the census/, 'and the refusal must say out loud that nothing was measured');
+
+  const oneRoute = judgeProseHeight([good, ...enough(silent)], REASON);
+  assert.equal(oneRoute.ok, false, `prose found on ONE route out of ${MIN_DERIVED_ROUTES + 1} must be REFUSED: the lede this contract is about is drawn by one pattern shared by six pages, so one route is one template: ${oneRoute.message}`);
+  assert.match(oneRoute.message, /carry none/, 'and the routes that carried no prose must be counted and named rather than quietly left out of the denominator');
+
+  const noMain = await probeFixture(PAGE('<div><p>a document with no main element at all</p></div>'), PHONE, 'the fixture with no main element', 'prose', PROBE_PROSE, PROSE_PICTURE_SELECTOR);
+  const rNoMain = judgeProseHeight(enough(noMain), REASON);
+  assert.equal(rNoMain.ok, false, `a sweep of documents with no <main> must be REFUSED rather than read as a site whose prose is all comfortably short: ${rNoMain.message}`);
+  assert.match(rNoMain.message, /renders no <main> element at all/, 'and the refusal must say which end of the measurement was missing');
+
+  assert.equal(judgeProseHeight([], REASON).ok, false, 'a prose ceiling applied to zero routes must be refused');
+  assert.equal(judgeProseHeight([good, good], REASON).ok, false, `a sweep of two routes is narrower than the ${MIN_DERIVED_ROUTES} route floor and must be refused: this defect sits on six routes out of twenty-five, so a sweep that narrow could step over every one of them: ${judgeProseHeight([good, good], REASON).message}`);
 });
 
 test('control rod: the sitemap derivation drops the users section and says how many it dropped, refuses an index with no sub-sitemaps, refuses sub-sitemaps carrying no urls, and refuses a derivation that yields fewer routes than the site is known to serve', () => {
