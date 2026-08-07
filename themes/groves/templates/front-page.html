@@ -2,12 +2,20 @@
 
 <!-- THE COVER SHEET.
 
-     THIS RUNG IS ONE FILE, AND THAT FENCE SHAPED THE DESIGN RATHER THAN BEING
-     WORKED AROUND. Everything below is composed out of blocks core already
-     ships and patterns this theme already carries. No pattern was added, no
-     stylesheet was touched, no rod was edited. Where the one file honestly
-     could not reach a defect, it is written down at the point it bites instead
-     of being quietly left out, and it is carried in the return with it.
+     THIS RUNG WAS DRAWN AS ONE FILE, AND THAT FENCE SHAPED THE DESIGN RATHER
+     THAN BEING WORKED AROUND. Everything below is composed out of blocks core
+     already ships and patterns this theme already carries. No pattern was
+     added and no rod was edited.
+
+     ONE STYLESHEET RULE WAS ADDED AFTERWARDS, and it is named here rather than
+     left for a reader to discover: the cover band paints its own ground, which
+     .cover-band states in style.css beside the lockup rules and which the note
+     at BAND 1 and the note at the lockup both account for. It is written down
+     because the first draft of this comment claimed no stylesheet was touched,
+     and a file that describes itself has to keep describing itself truthfully
+     or it is worse than no comment at all. Where the markup honestly could not
+     reach a defect, it is written down at the point it bites instead of being
+     quietly left out, and it is carried in the return with it.
 
      The page is composed as a drawing set: a cover with the masthead SET OVER
      the photograph, then a title block of facts, then the record. What changed
@@ -16,18 +24,20 @@
      the same one, so a reader scrolling this page meets a sequence of surfaces
      rather than one long field of near black with paragraphs on it.
 
-     THREE BANDS, AND THE GROUND EACH ONE STANDS ON:
+     THREE BANDS, AND THE GROUND EACH ONE STANDS ON, and all three now paint
+     their own rather than two painting and one falling through to the page:
 
-       1. the cover, on the page ground, carrying the photograph;
+       1. the cover, on the raised surface, carrying the photograph over it;
        2. the title block, on the cream ink field, which is the one inverted
           surface on this site;
-       3. the record, on the raised surface, a step off the page ground.
+       3. the record, on the surface step, one off the page ground.
 
      Everything between them sits on the reading measure, which is where the
-     prose has always been and is why the headings on this page all stand on
-     one left edge. The one heading that does not, the record band's, sits
-     inside a band that paints itself, which is what tells a reader the wider
-     edge was chosen rather than missed.
+     prose has always been and is why the prose headings on this page stand on
+     one left edge. TWO headings do not, and each of them sits inside a band
+     that paints its own ground: the masthead over the cover, and the record
+     band's. A reader can see the ground under both, which is what tells them
+     the wider edge was chosen rather than missed.
 
      THE BLOCK GAP ON <main> IS ZERO ON PURPOSE. A band separated from the band
      under it by a section step is not a band, it is a poster with a margin. So
@@ -59,11 +69,14 @@
      read off the attachment at render time. A sentence of our own about
      somebody else's job would read exactly like theirs.
 
-     A JOB WITH NO FEATURED IMAGE IS A HOLE THIS FILE CANNOT CLOSE, and it is
-     written here rather than left for a reader to find. core/cover with
-     useFeaturedImage paints only its dim when the resolved post carries no
-     thumbnail: no <img>, no background-image, and a masthead standing on
-     nothing. A core/query cannot filter on the presence of a featured image,
+     A JOB WITH NO FEATURED IMAGE IS A HOLE THIS FILE NARROWS AND CANNOT
+     CLOSE, and it is written here rather than left for a reader to find.
+     core/cover with useFeaturedImage paints only its dim when the resolved
+     post carries no thumbnail: no <img> and no background-image. What that
+     used to leave was a masthead standing on nothing, and that half is fixed
+     - the band paints its own ground now, in style.css, so the composition
+     survives a missing photograph even though the photograph does not come
+     back. A core/query cannot filter on the presence of a featured image,
      and the only place the condition can actually be made impossible is where
      the post type is registered, which is the plugin, which THEME LAW 2 puts
      on the other side of the line from this template and which this rung's
@@ -121,16 +134,64 @@
      the posts index, so a post title here would be whatever job the query
      resolved, recited as the name of the business.
 
-     The masthead stands in the same column every other heading on this page
-     stands in. A cover line pulled out to its own edge over a photograph is
-     the one thing a reader cannot tell from a mistake, because nothing on the
-     screen explains why it moved. -->
-<!-- wp:post-template {"layout":{"type":"default"}} -->
-<!-- wp:cover {"useFeaturedImage":true,"backgroundType":"image","dimRatio":40,"overlayColor":"bg","isUserOverlayColor":true,"minHeight":78,"minHeightUnit":"vh","align":"full","className":"photo-plate","textColor":"ink","layout":{"type":"constrained"}} -->
-<div class="wp-block-cover alignfull has-ink-color has-text-color photo-plate" style="min-height:78vh"><span aria-hidden="true" class="wp-block-cover__background has-bg-background-color has-background-dim-40 has-background-dim"></span><div class="wp-block-cover__inner-container">
+     THE COVER IS NOW A LOCKUP OF TWO BLOCKS AND NOT A COLUMN OF TYPE, which
+     is the operator's own instruction of 2026-08-06: "I would love the logo
+     white alongside the text block in the hero card ... if you look at the
+     image all that text block is an actual block alongside it place a block of
+     the white frame logo. same size and then center them in the hero."
 
-<!-- wp:group {"style":{"spacing":{"blockGap":"var:preset|spacing|20"}},"layout":{"type":"constrained"}} -->
-<div class="wp-block-group">
+     SO THE MASTHEAD MOVED OFF THE READING MEASURE'S LEFT EDGE, and that is a
+     real cost paid deliberately rather than an oversight. Until this rung
+     every heading under <main> stood on one column edge, the reading
+     measure's, and the paragraph that used to sit here said so. A PAIR centred
+     in the frame cannot also start on that edge, and the arithmetic is worth
+     writing down because it closes the question rather than asserting it: for
+     the pair's bounding box to be centred on the frame's centre AND the type
+     column's left edge to land where a centred column of the same width would
+     land, the drawing would have to have no width and the gap beside it no
+     size. Put the drawing on the other side and the offset only changes sign.
+     There is no arrangement that satisfies both, so one of the two had to give
+     and the operator's instruction is the one that is a requirement.
+
+     WHAT CARRIES THAT COST IS THE BAND, AND THAT IS NOT A DODGE. The rule this
+     page's headings have always been measured against is that they share one
+     left edge UNLESS the heading sits inside a band painting its own ground,
+     which is the exemption the record band's heading has used since the look
+     pass. The cover is the most deliberate band on this page and was the only
+     one painting nothing at all: it stood on the page ground by default rather
+     than by choice, so it could not offer that reason even though it was the
+     reason. It paints its own ground now - the rule and the account of it live
+     in style.css beside the lockup rules - and it earns that on its own two
+     defects, a job with no featured image and a placeholder drawing fitted
+     whole, both of which left bare page ground inside a frame. What holds the
+     composition together is the pair itself, two blocks of one height on one
+     axis centred in the frame on both, standing on a ground a reader can see.
+
+     THE DRAWING IS THE GLYPH AND NEVER THE LOCKUP. groves/mark-glyph draws the
+     mark's nine studs square, with no wordmark; groves/mark draws the lockup,
+     wordmark and subline included, and belongs in the bars. Dropping the
+     lockup here would set GROVES and RESIDENTIAL FRAMING as type beside an h1
+     that already reads Groves Residential Framing, which is the name twice in
+     one frame. Both patterns take their studs from one file, so the drawing in
+     this hero and the drawing in the masthead cannot come apart.
+
+     THE ROW IS THE WIDE EDGE AND THE TYPE KEEPS THE READING MEASURE. The pair
+     is set on the band's wide alignment so the two blocks have room to stand
+     beside each other; the text block itself is still the reading measure
+     wide, so the three lines of the masthead break exactly where they broke
+     before and the sentence under them sets the same line length it always
+     did. Only the pair moved; the column did not change size. -->
+<!-- wp:post-template {"layout":{"type":"default"}} -->
+<!-- wp:cover {"useFeaturedImage":true,"backgroundType":"image","dimRatio":40,"overlayColor":"bg","isUserOverlayColor":true,"minHeight":78,"minHeightUnit":"vh","align":"full","className":"photo-plate cover-band","textColor":"ink","layout":{"type":"constrained"}} -->
+<div class="wp-block-cover alignfull has-ink-color has-text-color photo-plate cover-band" style="min-height:78vh"><span aria-hidden="true" class="wp-block-cover__background has-bg-background-color has-background-dim-40 has-background-dim"></span><div class="wp-block-cover__inner-container">
+
+<!-- wp:group {"className":"hero-lockup","align":"wide","style":{"spacing":{"blockGap":"var:preset|spacing|50"}},"layout":{"type":"flex","flexWrap":"nowrap","justifyContent":"center","verticalAlignment":"stretch"}} -->
+<div class="wp-block-group alignwide hero-lockup">
+
+<!-- wp:pattern {"slug":"groves/mark-glyph"} /-->
+
+<!-- wp:group {"className":"hero-lockup__text","style":{"spacing":{"blockGap":"var:preset|spacing|20"}},"layout":{"type":"constrained"}} -->
+<div class="wp-block-group hero-lockup__text">
 
 <!-- wp:paragraph {"className":"sheet-eyebrow"} -->
 <p class="sheet-eyebrow">Sonoma, Marin and Napa Counties</p>
@@ -147,6 +208,9 @@
 </div>
 <!-- /wp:group -->
 
+</div>
+<!-- /wp:group -->
+
 </div></div>
 <!-- /wp:cover -->
 <!-- /wp:post-template -->
@@ -156,7 +220,11 @@
      unpublishes the last job is the day this branch draws. It carries the
      labelled empty frame the six service pages already use, so the page still
      reads as a cover rather than as a hole, and the frame says out loud in its
-     own alt text that it is a placeholder. Borrowing a photograph from the
+     own alt text that it is a placeholder. The drawing is FITTED WHOLE rather
+     than cropped, because cropping would cut the very words that say the slot
+     is unfilled, which means it can never fill the band; the ground the band
+     paints for itself is what the drawing sits on instead of on bare page.
+     Borrowing a photograph from the
      theme package to fill it is the one thing that must never happen here:
      that is how a stock looking frame comes to stand for a licensed
      contractor's own work.
@@ -166,19 +234,36 @@
      thing the page can still say is the name of the business, which core reads
      from the site option the provisioner seeds. Typing that name a second time
      in this file is exactly what THEME LAW 4 forbids, and it is the line most
-     likely to be edited in one place and forgotten in the other. -->
-<!-- wp:query-no-results -->
-<!-- wp:cover {"url":"/wp-content/themes/groves/assets/placeholder-hero.svg","dimRatio":40,"overlayColor":"bg","isUserOverlayColor":true,"minHeight":78,"minHeightUnit":"vh","align":"full","className":"photo-plate photo-plate-placeholder","textColor":"ink","layout":{"type":"constrained"}} -->
-<div class="wp-block-cover alignfull has-ink-color has-text-color photo-plate photo-plate-placeholder" style="min-height:78vh"><span aria-hidden="true" class="wp-block-cover__background has-bg-background-color has-background-dim-40 has-background-dim"></span><img class="wp-block-cover__image-background" alt="Placeholder: photo of a framing job on site, client photo needed" src="/wp-content/themes/groves/assets/placeholder-hero.svg" loading="lazy" decoding="async" data-object-fit="contain"/><div class="wp-block-cover__inner-container">
+     likely to be edited in one place and forgotten in the other.
 
-<!-- wp:group {"style":{"spacing":{"blockGap":"var:preset|spacing|20"}},"layout":{"type":"constrained"}} -->
-<div class="wp-block-group">
+     AND IT COMPOSES THE SAME WAY, which is a decision and not a copy-paste. A
+     cover that sets the glyph beside the type when the record has a job in it
+     and a bare column of type when it does not is two covers, and the day the
+     client unpublishes their last job the page would change shape for a reason
+     nothing on the screen explains. What is repeated here is a wrapper and two
+     class names; the drawing is the same pattern reference and the studs are
+     the same one file, so nothing about the mark can be edited in one branch
+     and forgotten in the other. -->
+<!-- wp:query-no-results -->
+<!-- wp:cover {"url":"/wp-content/themes/groves/assets/placeholder-hero.svg","dimRatio":40,"overlayColor":"bg","isUserOverlayColor":true,"minHeight":78,"minHeightUnit":"vh","align":"full","className":"photo-plate photo-plate-placeholder cover-band","textColor":"ink","layout":{"type":"constrained"}} -->
+<div class="wp-block-cover alignfull has-ink-color has-text-color photo-plate photo-plate-placeholder cover-band" style="min-height:78vh"><span aria-hidden="true" class="wp-block-cover__background has-bg-background-color has-background-dim-40 has-background-dim"></span><img class="wp-block-cover__image-background" alt="Placeholder: photo of a framing job on site, client photo needed" src="/wp-content/themes/groves/assets/placeholder-hero.svg" loading="lazy" decoding="async" data-object-fit="contain"/><div class="wp-block-cover__inner-container">
+
+<!-- wp:group {"className":"hero-lockup","align":"wide","style":{"spacing":{"blockGap":"var:preset|spacing|50"}},"layout":{"type":"flex","flexWrap":"nowrap","justifyContent":"center","verticalAlignment":"stretch"}} -->
+<div class="wp-block-group alignwide hero-lockup">
+
+<!-- wp:pattern {"slug":"groves/mark-glyph"} /-->
+
+<!-- wp:group {"className":"hero-lockup__text","style":{"spacing":{"blockGap":"var:preset|spacing|20"}},"layout":{"type":"constrained"}} -->
+<div class="wp-block-group hero-lockup__text">
 
 <!-- wp:site-title {"level":1} /-->
 
 <!-- wp:paragraph -->
 <p>The first job published to the record becomes the picture on this page.</p>
 <!-- /wp:paragraph -->
+
+</div>
+<!-- /wp:group -->
 
 </div>
 <!-- /wp:group -->

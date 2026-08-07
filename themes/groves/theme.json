@@ -322,6 +322,11 @@
 				"height": "7rem",
 				"ground": "var(--wp--preset--color--bg)"
 			},
+			"heroLockup": {
+				"mark": "26rem",
+				"markPhone": "12rem",
+				"measure": "var(--wp--style--global--content-size, 38rem)"
+			},
 			"stamp": {
 				"rotation": "-2deg"
 			},

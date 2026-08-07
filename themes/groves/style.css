@@ -23,6 +23,44 @@ Text Domain: groves
    What is here is the part a block attribute cannot express: proportions
    between two elements, a grid, a crop, and one piece of state. */
 
+/* -------------------------------------- THIS SHEET'S DEBT TO THEME.JSON
+   THEME.JSON IS TOUCHED BY THE MASTHEAD AND LOCKUP WORK BELOW, and every
+   place it is touched is listed here rather than left to be found in a diff.
+   theme.json is the shared file: it is the one file a re-skin rewrites, every
+   other rung reads it, and tests/theme-structure.test.mjs keeps a rod of its
+   own over it. An edit to it is a ledger entry, so it gets written down in
+   the sheet that depends on it. There are three entries and there are no
+   others.
+
+   1. settings.custom.header - `height` and `ground`, reached below as
+      var(--wp--custom--header--height) and var(--wp--custom--header--ground).
+      The height is a floor that binds, and the arithmetic that chose it is
+      set out beside the rule it governs rather than repeated here.
+
+   2. settings.custom.heroLockup - `mark`, `markPhone` and `measure`, reached
+      as var(--wp--custom--hero-lockup--mark), --hero-lockup--mark-phone and
+      --hero-lockup--measure. The lockup section says what each one sizes,
+      and why not one of them is a height.
+
+   3. styles.spacing.padding.top, which is 0. This is the entry that will
+      surprise a later rung, because it is a change to an existing global
+      rather than a new token: the sticky masthead is the first child of
+      .wp-site-blocks and useRootPaddingAwareAlignments moves the root TOP
+      padding onto that element, so any non-zero value there stands the bar
+      down the viewport at rest and the stick snaps it flush on the reader's
+      first scroll. The sides and the bottom are untouched.
+
+   The first two go through settings.custom, which is exactly the escape hatch
+   THEME LAW 1 points a new literal at: the numbers live in the file a re-skin
+   rewrites and this sheet only ever refers to them.
+
+   AND A WARNING ABOUT THE ROD OVER THAT FILE, because it is easy to read as
+   more than it is. The byte-exact re-serialisation check on theme.json proves
+   the file is still in the compiler's own formatting. It does NOT compare the
+   content against any earlier baseline, so it stays green across a legal
+   content edit and it is never evidence that theme.json went untouched. This
+   list is that evidence. */
+
 .measure {
 	font-family: var(--wp--preset--font-family--mono);
 }
@@ -483,6 +521,153 @@ ul.service-index {
 
 .cta-band .wp-block-buttons {
 	margin-block-start: var(--wp--preset--spacing--50);
+}
+
+/* -------------------------------------------------- the cover band's ground
+   THE COVER IS A BAND AND NOW PAINTS LIKE ONE. Every other band on the front
+   page states the ground it stands on: the title block on the cream field,
+   the record on the surface step. The cover painted nothing at all and fell
+   through to the page ground beneath it, which is a band by composition and
+   not by paint. That costs nothing for as long as a photograph fills the
+   frame, and it is two real defects the moment one does not, both of which
+   this site reaches on its own without anybody making a mistake:
+
+     - core/cover with useFeaturedImage paints ONLY its dim when the resolved
+       job carries no thumbnail. No img, no background-image, and a masthead
+       left standing on exactly the same near black as the paragraph two
+       screens below it. The band stops reading as a band at precisely the
+       moment it is carrying the most weight;
+     - the empty-record branch fits its placeholder drawing WHOLE rather than
+       cropping it, and that is deliberate, because cropping would cut the
+       very words that say the slot is unfilled. A contained drawing never
+       fills the frame, so the area around it was bare page ground at every
+       viewport. A ground of its own gives that drawing a mat to sit on.
+
+   THE PHOTOGRAPH IS UNCHANGED TO THE PIXEL. Core paints the image at z-index
+   0 and its own dim above it, and both are inside the cover; this ground is
+   the cover's own background and therefore sits under both. A frame with a
+   picture in it looks exactly as it did. What changes is the frame without.
+
+   IT IS ALSO WHAT MAKES THE MASTHEAD'S LEFT EDGE READ AS CHOSEN. The pair
+   centred in this frame cannot also begin on the reading measure's left edge
+   - the geometry does not permit both - and the rule this page's headings are
+   measured against has always allowed exactly one reason to leave that edge:
+   the heading sits inside a band painting its own ground, which is the same
+   reason the record band's heading has always left it. Until this rule the
+   cover could not offer that reason, because it painted nothing. Now it can,
+   and a reader sees the band rather than a heading adrift in a frame. */
+
+.wp-block-cover.cover-band {
+	background-color: var(--wp--preset--color--surface-2);
+}
+
+/* ------------------------------------------------------- the hero lockup
+   THE OPERATOR'S OWN WORDS, 2026-08-06, because they are the requirement and
+   not a paraphrase of one: "I would love the logo white alongside the text
+   block in the hero card ... if you look at the image all that text block is
+   an actual block alongside it place a block of the white frame logo. same
+   size and then center them in the hero."
+
+   So: two blocks, one axis, one height, and the PAIR centred in the frame.
+   Everything below exists to make those four things true at 1440 and to
+   replace them with the one shape that survives a phone.
+
+   THREE MEASURES AND NOT ONE MORE, and all three are in theme.json under
+   settings.custom.heroLockup, which the ledger at the top of this file
+   records along with everything else this work changed in that file. `mark`
+   is the glyph's width beside the type at desk width; `markPhone` is its
+   width once the pair has become a column; `measure` is not a number at all
+   but a reference to WordPress's own content-size global, with this sheet's
+   one breakpoint as the fallback. None of the three is a height, and the next
+   paragraph is why.
+
+   "SAME SIZE" IS SOLVED BY STRETCH AND NOT BY A NUMBER, and that is the load
+   bearing decision in this block. The text block's height is set by font
+   metrics and line-height rounding over an eyebrow, three lines of display
+   type and a sentence: it is not a number anybody can type, it moves with the
+   viewport because the h1 is on a clamped tier, and it would move again the
+   day the client's own sentence is a word longer. A declared square would
+   agree with it today and drift from it silently forever after. Both blocks
+   are flex items on a row that stretches its items instead, so each one's
+   height IS the row's height and the two are equal by construction rather
+   than by a value somebody kept up to date. The token below sizes the glyph's
+   WIDTH only; its height is whatever the type beside it turns out to be.
+
+   THE GLYPH FILLS ITS BOX AND IS NEVER STRETCHED BY IT. The drawing states a
+   viewBox and no box of its own - the same reason the two bars size the
+   lockup rather than the pattern - so it takes 100 percent of the span in
+   both directions and preserveAspectRatio, which is the default and is why it
+   is not written, fits the square drawing inside whatever rectangle that
+   turns out to be. A row taller than the glyph's width therefore shows the
+   mark centred in its own column, never a smeared one. The token is set close
+   to the height that column really measures so there is little to centre.
+
+   THE TEXT KEEPS THE READING MEASURE, and it is not a second copy of it: the
+   token resolves to WordPress's own content-size global, which is the same
+   number theme.json declares once under settings.layout. The three lines of
+   the masthead therefore break exactly where they broke when the block stood
+   alone in the frame, and the sentence under them sets the same line length.
+
+   THE ALIGNMENT IS ONE DECLARATION ON PURPOSE. text-align on the text block is
+   the whole of the left-versus-centred decision, and the operator has NOT
+   ruled on it yet. Left is shipped because centred type beside a drawing
+   leaves a ragged inner seam and a lockup wants a clean one. To render the
+   other variant for him, change that ONE value to center and change nothing
+   else: no rod in this repository asserts a text-align value, deliberately,
+   and every contract the pair is measured against holds under either. */
+
+.hero-lockup {
+	display: flex;
+	flex-wrap: nowrap;
+	justify-content: center;
+	align-items: stretch;
+	gap: var(--wp--preset--spacing--50);
+}
+
+.hero-lockup__mark {
+	display: block;
+	flex: 0 1 auto;
+	width: var(--wp--custom--hero-lockup--mark);
+	max-width: 100%;
+}
+
+.hero-lockup__mark svg {
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+
+.hero-lockup__text {
+	flex: 0 1 auto;
+	width: var(--wp--custom--hero-lockup--measure);
+	max-width: 100%;
+	text-align: left;
+}
+
+/* THE PAIR STOPS BEING A PAIR ON A PHONE, at the one breakpoint this sheet
+   already switches at and no other. Beside a drawing at that width the h1
+   would be left a fraction of the column and would break the company name
+   across five or six lines, which is worse than no drawing at all. So the row
+   becomes a column: the glyph over the type, both on one centre line, at a
+   size that reads as a mark rather than as a banner.
+
+   The glyph is the only thing that changes shape here. It stops stretching,
+   because in a column the stretch axis is the width and a stretched glyph
+   would be as wide as the phone; it takes its own smaller measure and a square
+   ratio instead, which is what gives the drawing inside it a definite height
+   to fill. The text block needs no rule at all: its width is already capped at
+   the container, so it fills the column and its centre line is the column's. */
+
+@media (max-width: 38rem) {
+	.hero-lockup {
+		flex-direction: column;
+	}
+
+	.hero-lockup__mark {
+		align-self: center;
+		width: var(--wp--custom--hero-lockup--mark-phone);
+		aspect-ratio: 1;
+	}
 }
 
 /* ==========================================================================
