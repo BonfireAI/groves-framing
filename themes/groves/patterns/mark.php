@@ -7,20 +7,36 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Title: The mark
  * Slug: groves/mark
  * Categories: featured
- * Description: The company's horizontal lockup, drawn in exactly one file.
- * Referenced from the header and from the footer, so replacing it with a
- * different mark is a one file change with no build step and no risk of the
- * two bars disagreeing.
+ * Description: The company's horizontal lockup. Referenced from the header and
+ * from the footer, and drawn from the one stud source in inc/mark-studs.php, so
+ * replacing it with a different mark is a one file change with no build step
+ * and no risk of the two bars, or the hero glyph, disagreeing.
  */
 
 /*
  * THIS IS THE CLIENT'S OWN LOCKUP, not an invented one. The stud geometry is
- * byte for byte the drawing this theme already shipped: the nine rects below
- * were compared against the supplied file, rect by rect, on x, y, width and
- * height, and they agree. What the supplied file adds is the wordmark and the
- * subline beside it, which is what makes this a lockup rather than a mark.
+ * byte for byte the drawing this theme already shipped: the nine rects were
+ * compared against the supplied file, rect by rect, on x, y, width and height,
+ * and they agree. What the supplied file adds is the wordmark and the subline
+ * beside them, which is what makes this a lockup rather than a mark.
  * ONE number in the drawing is not the supplied one, the wordmark's font-size,
  * and the last section of this comment is about that and nothing else.
+ *
+ * THE NINE STUDS ARE NO LONGER TYPED IN THIS FILE, and that is a change worth
+ * finding here rather than in a diff. They sit in inc/mark-studs.php, which
+ * this file requires inside its own <g>, and the account of why lives in that
+ * file's header. The short of it: the front page hero now draws the GLYPH of
+ * this mark - the same nine studs at viewBox 0 0 48 48, with no wordmark beside
+ * them, because a lockup set next to an h1 that already reads the company name
+ * says the name twice in one frame. That makes the drawing appear in two
+ * renders, and two literal copies of a drawing are two drawings the day
+ * somebody edits one of them. The lockup is still what THIS file draws and it
+ * is still the client's own; what it no longer does is own the shape alone.
+ *
+ * WHAT THIS FILE STILL OWNS is everything that makes the lockup a lockup: the
+ * 236 by 48 viewBox, the two type runs, the accessible name, the link home and
+ * the currentColor fill. The glyph render states none of those, which is why it
+ * is a second pattern rather than an argument to this one.
  *
  * Four things about this drawing are load bearing and are the easy losses in a
  * swap.
@@ -144,5 +160,5 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 ?>
 <!-- wp:html -->
-<span class="groves-mark"><a href="<?php echo esc_url( home_url( '/' ) ); ?>" rel="home"><svg viewBox="0 0 236 48" role="img" aria-label="Groves Residential Framing" style="display:block;fill:currentColor"><g><rect x="3" y="6" width="4.5" height="35"></rect><rect x="10.5" y="2" width="4.5" height="39"></rect><rect x="18" y="10" width="4.5" height="31"></rect><rect x="25.5" y="4" width="4.5" height="37"></rect><rect x="33" y="12" width="4.5" height="29"></rect><rect x="40.5" y="8" width="4.5" height="33"></rect><rect x="0" y="13" width="48" height="4.5"></rect><rect x="3" y="27.5" width="42" height="3.5"></rect><rect x="0" y="41" width="48" height="5"></rect></g><text x="64" y="30" font-size="28" font-weight="600" letter-spacing="1.5" style="font-family:var(--wp--preset--font-family--display);fill:currentColor">GROVES</text><text x="64.5" y="43" font-size="8" letter-spacing="2.1" style="font-family:var(--wp--preset--font-family--mono);fill:var(--wp--custom--mark--subline)">RESIDENTIAL FRAMING</text></svg></a></span>
+<span class="groves-mark"><a href="<?php echo esc_url( home_url( '/' ) ); ?>" rel="home"><svg viewBox="0 0 236 48" role="img" aria-label="Groves Residential Framing" style="display:block;fill:currentColor"><g><?php require get_theme_file_path( 'inc/mark-studs.php' ); ?></g><text x="64" y="30" font-size="28" font-weight="600" letter-spacing="1.5" style="font-family:var(--wp--preset--font-family--display);fill:currentColor">GROVES</text><text x="64.5" y="43" font-size="8" letter-spacing="2.1" style="font-family:var(--wp--preset--font-family--mono);fill:var(--wp--custom--mark--subline)">RESIDENTIAL FRAMING</text></svg></a></span>
 <!-- /wp:html -->

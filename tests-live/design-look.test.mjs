@@ -128,14 +128,76 @@ const EDGE_TOLERANCE_PX = 2;      // two heading left edges closer than this are
 const MIN_H1_TO_BODY_RATIO = 6.0;   // today the homepage measures 56/17 = 3.3
 const MAX_H1_LEADING_RATIO = 0.95;  // today h1 line-height / font-size = 1.15
 const MAX_NAV_TOP_LEVEL = 5;        // today the primary nav renders 13 top-level items
-const CONDENSE_SCROLL_PX = 400;     // how far down the page the condense probe scrolls
 const MIN_SCROLLABLE_PX = 200;      // below this the document cannot be scrolled and nothing is proven
 
-// A condensed state is recognised by a class token carrying "condens" on the
-// header, the body or the document element. Matching the CONCEPT rather than
-// one hard-coded class name keeps this rod from pinning an implementation
-// detail: any of is-condensed, header--condensed or site-header-condensed
-// satisfies it, and none of them is required.
+// ---------------------------------------------------------------------------
+// RE-CUT, header lock. THE OLD CONSTANT, quoted verbatim so the exchange is on
+// the record rather than left to be inferred from a diff:
+//
+//   const CONDENSE_SCROLL_PX = 400;     // how far down the page the condense probe scrolls
+//
+// SUPERSEDED BY the sweep declared below, because the header condense is gone
+// and because ONE scroll position is the instrument that produced the wrong
+// reading about it. A reader measured this header at a settled scrollY of
+// 1200, saw no condensed class and a computed position of relative, and
+// reported that the header never condenses. The operator, who was scrolling
+// rather than resting, saw the whole bar flicker. Both readings were taken of
+// the same page and only one of them was true: a single sample of an
+// oscillating system is indistinguishable from a steady state. So the
+// replacement never takes one sample. It sweeps, it samples each position
+// twice, and a difference between any two samples is a FAILURE rather than an
+// event nobody was looking when it happened.
+// ---------------------------------------------------------------------------
+
+// Where the deleted condense used to fire. assets/header-condense.js resolved
+// its threshold from --wp--custom--header--rest, the bar's own declared rest
+// height, which theme.json sets to 7rem = 112px, and toggled once scrollY went
+// PAST it. The oscillation therefore lived in the handful of pixels either
+// side of that line -- applying the class dropped the utility strip, which
+// shortened the document, which moved scrollY back under the threshold, which
+// removed the class again -- so the sweep samples on the line and on both
+// sides of it rather than politely stepping over the one place the defect
+// lived. The number is written down here rather than resolved from the token
+// at run time on purpose: it is a HISTORICAL fact about the feature this rung
+// deletes, not a live reading of a theme value, and a rod that re-derived it
+// from the token would go quiet the day the token moved.
+const OLD_CONDENSE_THRESHOLD_PX = 112;
+const HEADER_SWEEP_NEAR_THRESHOLD_PX = [OLD_CONDENSE_THRESHOLD_PX - 24, OLD_CONDENSE_THRESHOLD_PX, OLD_CONDENSE_THRESHOLD_PX + 24];
+
+// Each position is read this many times, resting in place between reads. One
+// read per position would catch a header that settles into a different shape
+// and MISS one that will not settle at all, which is exactly the reported
+// defect.
+const HEADER_SAMPLES_PER_POSITION = 2;
+
+// Two rendered lengths closer than this are the same length. Sub-pixel drift
+// between two rects of one unmoved element is a property of the rasteriser;
+// the defect this rod is about moves a whole row of the masthead, 19 to 24
+// rendered pixels of it, so half a pixel separates the two without softening
+// anything.
+const HEADER_LOCK_TOLERANCE_PX = 0.5;
+
+// ---------------------------------------------------------------------------
+// RE-CUT, header lock. THE OLD COMMENT AND CONSTANT, quoted verbatim:
+//
+//   // A condensed state is recognised by a class token carrying "condens" on the
+//   // header, the body or the document element. Matching the CONCEPT rather than
+//   // one hard-coded class name keeps this rod from pinning an implementation
+//   // detail: any of is-condensed, header--condensed or site-header-condensed
+//   // satisfies it, and none of them is required.
+//   const CONDENSED_CLASS_PATTERN = 'condens';
+//
+// KEPT, AND TURNED AROUND. The constant survives this re-cut and its reasoning
+// survives with it: matching the CONCEPT rather than one class name is still
+// what stops this rod pinning an implementation detail. What changed is the
+// direction. The old rod REQUIRED a class matching this pattern to appear
+// after a scroll. The new one requires it to appear NOWHERE, at any position
+// in the sweep, because the feature it named has been deleted rather than
+// retuned. A header that still carries a condense marker at every sample would
+// satisfy the "nothing changes" limb perfectly and would mean the deletion
+// never happened, so this limb is what keeps the class-stability limb from
+// being satisfied by a feature that simply got stuck on.
+// ---------------------------------------------------------------------------
 const CONDENSED_CLASS_PATTERN = 'condens';
 
 // Families a browser can render without the site serving anything: the CSS
@@ -784,77 +846,157 @@ async function snapshotAt(url, viewport, label) {
   return { ...snapshot, settle, label, requested: { ...viewport }, viewport: measured };
 }
 
-// --- the condense probe: a reading taken in THREE document states ----------
+// --- the header lock probe: a reading taken over a SWEEP, not at a point ----
 //
-// Every other reading in this file is taken with the document at the top,
-// because every other contract is stated at the top. The header condense is
-// the one contract that is ABOUT the difference between two states, so it
-// needs its own probe: rest, scrolled, and back at rest again.
+// ---------------------------------------------------------------------------
+// RE-CUT, header lock. THE OLD PROBE'S CONTRACT, quoted verbatim from the
+// comment that stood above it:
 //
-// WHY BOTH DIRECTIONS, said before the code rather than after it. A rod
-// that only checks "after scrolling, the header is condensed" FAILS OPEN: it
-// passes on a header that is condensed permanently, which is not a condense
-// at all, it is a short header with a class name on it. It also passes on a
-// header that condenses and never comes back, which is worse than not
-// condensing: the reader scrolls to the top and the masthead has vanished.
-// So the rest state is asserted explicitly, the scrolled state is asserted
-// explicitly, the return to rest is asserted explicitly, and the failure says
-// which of the three missed.
+//   "// --- the condense probe: a reading taken in THREE document states ----------
+//    //
+//    // Every other reading in this file is taken with the document at the top,
+//    // because every other contract is stated at the top. The header condense is
+//    // the one contract that is ABOUT the difference between two states, so it
+//    // needs its own probe: rest, scrolled, and back at rest again.
+//    //
+//    // WHY BOTH DIRECTIONS, said before the code rather than after it. A rod
+//    // that only checks "after scrolling, the header is condensed" FAILS OPEN: it
+//    // passes on a header that is condensed permanently, which is not a condense
+//    // at all, it is a short header with a class name on it. It also passes on a
+//    // header that condenses and never comes back, which is worse than not
+//    // condensing: the reader scrolls to the top and the masthead has vanished.
+//    // So the rest state is asserted explicitly, the scrolled state is asserted
+//    // explicitly, the return to rest is asserted explicitly, and the failure says
+//    // which of the three missed."
+//
+// SUPERSEDED BY THIS PROBE, and the reason is the operator's, not a taste
+// call: "There is a bug in the header when you scroll the page down there top
+// row scrolls and there are instances where flicker happens in the whole
+// header if you stop scrolling at a certain threshold. I think is easier just
+// to lock the whole header instead of triggering this double scroll effect."
+//
+// THE MECHANISM, so the replacement is aimed at the defect and not at the
+// symptom. The old feature toggled a class at a scroll threshold; applying it
+// dropped the utility strip, which REDUCED the header's own height, which
+// shortened the document, which moved scrollY back under the threshold, which
+// removed the class, which restored the height. Nothing in that loop settles
+// while the reader rests near the boundary. That is the flicker, and the
+// "double scroll" is its other half: the utility strip scrolling out from
+// under a bar that stays put.
+//
+// WHAT IS NOT LOST IN THE EXCHANGE. The old probe's whole argument was that a
+// state contract measured in ONE state fails open, and that argument is
+// stronger here rather than weaker. The old probe took three readings and
+// compared them pairwise; this one takes two readings at each of six scroll
+// positions and requires ALL TWELVE to agree. The old probe could only catch a
+// header that ended up in the wrong state; this one catches a header that
+// cannot decide which state it is in, which is the defect that was actually
+// shipped and which the old probe, sampling three settled points, would have
+// printed green over.
+// ---------------------------------------------------------------------------
+//
+// The probe computes nothing and decides nothing. Every threshold lives in a
+// pure function on the node side, exactly as the rest of this file does it, so
+// each control rod can drive the same judgement over a fixture page in the
+// same real browser.
 
-const HEADER_CONDENSE_PROBE = async (pattern, scrollTo) => {
+const HEADER_LOCK_PROBE = async (nearThreshold, samplesPerPosition, pattern) => {
   const round1 = (n) => Math.round(n * 10) / 10;
   const re = new RegExp(pattern, 'i');
   const settle = async () => {
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
     await new Promise((r) => setTimeout(r, 150));
   };
+  // className is a string on an HTML element and an SVGAnimatedString on an
+  // SVG one, and this header draws its mark in SVG. The attribute is read
+  // instead, because String(svg.className) is the text "[object
+  // SVGAnimatedString]" and a rod that compared that across samples would
+  // compare a constant to itself and never fire.
+  const classOf = (el) => (el === null || typeof el.getAttribute !== 'function' ? '' : String(el.getAttribute('class') || ''));
   const headerEls = [...document.querySelectorAll('header')];
   const outermost = headerEls.filter((h) => !headerEls.some((o) => o !== h && o.contains(h)));
   const target = outermost.length > 0 ? outermost[0] : (headerEls.length > 0 ? headerEls[0] : null);
   const carriers = () => [document.documentElement, document.body, ...headerEls].filter((n) => n !== null);
-  const read = () => {
-    const marked = carriers()
-      .filter((n) => re.test(String(n.className || '')))
-      .map((n) => `${String(n.tagName || '').toLowerCase()}.${String(n.className || '').slice(0, 60)}`);
-    const cs = target === null ? null : getComputedStyle(target);
-    const minHeightRaw = cs === null ? '' : String(cs.minHeight || '');
-    const minHeightPx = parseFloat(minHeightRaw);
+
+  // Every descendant's box, stated RELATIVE TO THE HEADER'S OWN BOX. That is
+  // the whole trick of this measurement: absolute viewport coordinates move
+  // when the page scrolls and would need a tolerance nobody could defend,
+  // while an offset from the header is a statement about the inside of the
+  // masthead alone. A row that leaves, a row that slides up under the one
+  // above it, a bar that squeezes: all of them move at least one of these
+  // numbers, and a genuinely locked header moves none of them.
+  const readDescendants = () => {
+    if (target === null) return [];
+    const hr = target.getBoundingClientRect();
+    return [...target.querySelectorAll('*')].map((el, i) => {
+      const r = el.getBoundingClientRect();
+      return {
+        index: i,
+        tag: String(el.tagName || '').toLowerCase(),
+        cls: classOf(el).slice(0, 40),
+        dx: round1(r.left - hr.left),
+        dy: round1(r.top - hr.top),
+        w: round1(r.width),
+        h: round1(r.height),
+      };
+    });
+  };
+
+  const read = (position, pass) => {
+    const hr = target === null ? null : target.getBoundingClientRect();
     return {
-      scrollY: Math.round(window.scrollY),
-      markedCount: marked.length,
-      marked,
-      classNames: carriers().map((n) => `${String(n.tagName || '').toLowerCase()}.${String(n.className || '').slice(0, 60)}`),
-      height: target === null ? null : round1(target.getBoundingClientRect().height),
-      minHeightRaw,
-      minHeightPx: Number.isFinite(minHeightPx) && minHeightPx > 0 ? round1(minHeightPx) : null,
+      position,
+      pass,
+      scrollY: round1(window.scrollY),
+      headerTop: hr === null ? null : round1(hr.top),
+      headerHeight: hr === null ? null : round1(hr.height),
+      headerClass: classOf(target),
+      rootClass: classOf(document.documentElement),
+      bodyClass: classOf(document.body),
+      condenseMarked: carriers()
+        .filter((n) => re.test(classOf(n)))
+        .map((n) => `${String(n.tagName || '').toLowerCase()}[class="${classOf(n).slice(0, 60)}"]`),
+      descendants: readDescendants(),
     };
   };
 
-  window.scrollTo(0, 0);
-  window.dispatchEvent(new Event('scroll'));
-  await settle();
-  const rest = read();
+  const scrollable = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+  const positions = [];
+  const add = (label, y) => positions.push({ label, asked: Math.max(0, Math.round(y)) });
+  add('the top of the page', 0);
+  for (const px of nearThreshold) add(`resting where the old condense threshold used to fire (asked for y=${px})`, px);
+  add('mid-document', scrollable * 0.5);
+  add('deep in the document', scrollable * 0.95);
 
-  window.scrollTo(0, scrollTo);
-  window.dispatchEvent(new Event('scroll'));
-  await settle();
-  const scrolled = read();
+  const samples = [];
+  for (const p of positions) {
+    window.scrollTo(0, p.asked);
+    window.dispatchEvent(new Event('scroll'));
+    await settle();
+    // Read, then REST IN PLACE and read again. No second scroll happens
+    // between the two: the reader has stopped, and the question this asks is
+    // whether the page has. A header that oscillates answers differently the
+    // second time, and that difference is the flicker, measured.
+    for (let pass = 1; pass <= samplesPerPosition; pass += 1) {
+      samples.push(read(p.label, pass));
+      if (pass < samplesPerPosition) await settle();
+    }
+  }
 
   window.scrollTo(0, 0);
-  window.dispatchEvent(new Event('scroll'));
   await settle();
-  const restored = read();
 
   return {
-    rest,
-    scrolled,
-    restored,
+    samples,
+    positions: positions.map((p) => `${p.label} -> asked for y=${p.asked}`),
+    positionCount: positions.length,
+    samplesPerPosition,
     headerCount: headerEls.length,
     outermostCount: outermost.length,
+    descendantCount: target === null ? 0 : target.querySelectorAll('*').length,
     innerHeight: window.innerHeight,
     documentHeight: document.documentElement.scrollHeight,
-    scrollable: Math.max(0, document.documentElement.scrollHeight - window.innerHeight),
-    askedToScrollTo: scrollTo,
+    scrollable,
   };
 };
 
@@ -863,8 +1005,8 @@ const HEADER_CONDENSE_PROBE = async (pattern, scrollTo) => {
 // script tag, because whether an inline script runs in a data: document is a
 // property of the browser's navigation rules and not of anything this rod is
 // trying to measure. The production reading passes nothing, so the real site
-// is measured exactly as it ships, through its own listener.
-async function condenseReadingAt(url, viewport, label, install = null) {
+// is measured exactly as it ships, through whatever it ships.
+async function headerLockReadingAt(url, viewport, label, install = null) {
   const browser = await browserOrFail();
   await browser.viewport(viewport.width, viewport.height);
   await browser.goto(url);
@@ -875,8 +1017,8 @@ async function condenseReadingAt(url, viewport, label, install = null) {
   }
   const reported = await browser.evaluate(REPORT_VIEWPORT);
   const where = `${label} at ${vpLabel(viewport)}`;
-  assertViewportMatches(reported, viewport, `${where}, before the condense probe`);
-  const reading = await browser.evaluate(HEADER_CONDENSE_PROBE, CONDENSED_CLASS_PATTERN, CONDENSE_SCROLL_PX);
+  assertViewportMatches(reported, viewport, `${where}, before the header lock sweep`);
+  const reading = await browser.evaluate(HEADER_LOCK_PROBE, HEADER_SWEEP_NEAR_THRESHOLD_PX, HEADER_SAMPLES_PER_POSITION, CONDENSED_CLASS_PATTERN);
   return { ...reading, label: where };
 }
 
@@ -1520,58 +1662,186 @@ function judgeNavTopLevelRaw(snapshot) {
 
 const judgeNavTopLevel = sealed('judgeNavTopLevel', judgeNavTopLevelRaw);
 
-// --- the header condenses, and comes back -----------------------------------
+// --- the header is LOCKED --------------------------------------------------
+//
+// ---------------------------------------------------------------------------
+// RE-CUT, header lock. THE OLD JUDGEMENT'S CONTRACT SENTENCE, quoted verbatim
+// out of the failure it used to print:
+//
+//   "CONTRACT: the header proves BOTH states. At the top of the page it is NOT
+//    condensed: no element carries a condensed class and the bar stands at its
+//    declared rest min-height. After a scroll it IS condensed: the class
+//    appears AND both the declared min-height and the rendered height shrink.
+//    And it returns when the reader comes back to the top."
+//
+// SUPERSEDED BY TWO judgements, because the old one bundled a claim about
+// WHERE the header sits with a claim about what happens INSIDE it, and the two
+// fail for different reasons and are fixed by different code:
+//
+//   judgeHeaderTopEdge - the header's top edge is at viewport 0 at every
+//     sampled position. This is the stick, and the site already has it.
+//   judgeHeaderLock    - nothing inside the header moves relative to the
+//     header, and no class on the header, the body or the document element
+//     changes, across the whole sweep. This is the lock, and the site does not
+//     have it: today the utility strip leaves and the document element gains a
+//     class.
+//
+// Splitting them is not a softening. Every limb the old judgement carried is
+// answered by one of the two or was made meaningless by the deletion, and the
+// mapping is written out rather than left to be trusted:
+//
+//   "at the top of the page it is NOT condensed"        -> the marker limb, now
+//        required at EVERY sample rather than at one.
+//   "after a scroll it IS condensed ... the class
+//    appears"                                           -> DELIBERATELY
+//        REVERSED. The feature is deleted, so requiring the class would require
+//        the defect.
+//   "both the declared min-height and the rendered
+//    height shrink"                                     -> DELIBERATELY
+//        REVERSED, and now much harder to satisfy: the height may not move at
+//        all, and neither may any box inside it.
+//   "it returns when the reader comes back to the top"  -> absorbed whole by
+//        the class-stability and descendant-stability limbs, which compare
+//        every sample against the first and so cover the return trip by
+//        construction rather than by a third named state.
+//
+// WHAT THE OLD JUDGEMENT COULD NOT SEE, and this is the point of the exchange:
+// it read three SETTLED states. The reported defect is that the header does
+// not settle. Three settled reads of an oscillating header can come back
+// perfectly consistent and perfectly wrong, which is how one reader concluded
+// the header never condenses while the operator was watching it flicker.
+// ---------------------------------------------------------------------------
 
-function judgeHeaderCondenseRaw(reading) {
+// The guards both judgements share. A reading that cannot answer the question
+// must yield no verdict rather than a satisfied one, and every one of these
+// returns a FAILURE rather than a pass, because an unprovable contract that
+// prints green is the whole species of defect this file was built against.
+function headerSweepGuard(reading) {
   const where = reading.label;
   if (reading.headerCount === 0) {
-    return { ok: false, message: `${where}: found 0 <header> element(s) in the document, so there is no header to condense and measuring nothing is not a pass` };
+    return { ok: false, message: `${where}: found 0 <header> element(s) in the document, so there is no header to hold still and measuring nothing is not a pass` };
   }
   if (reading.scrollable < MIN_SCROLLABLE_PX) {
-    return { ok: false, message: `${where}: the document is ${reading.documentHeight}px tall in a ${reading.innerHeight}px viewport, leaving ${reading.scrollable}px of scroll against the ${MIN_SCROLLABLE_PX}px this probe needs. FAILURE: a condense-on-scroll contract measured on a page that cannot be scrolled proves nothing in either direction, and an unprovable contract must not read as a satisfied one.` };
+    return { ok: false, message: `${where}: the document is ${reading.documentHeight}px tall in a ${reading.innerHeight}px viewport, leaving ${reading.scrollable}px of scroll against the ${MIN_SCROLLABLE_PX}px this sweep needs. FAILURE: a contract about what a header does WHILE THE READER SCROLLS, measured on a page that cannot be scrolled, proves nothing in either direction, and an unprovable contract must not read as a satisfied one.` };
   }
-  if (reading.scrolled.scrollY < MIN_SCROLLABLE_PX) {
-    return { ok: false, message: `${where}: the probe asked the document to scroll to y=${reading.askedToScrollTo} and it came to rest at y=${reading.scrolled.scrollY}, below the ${MIN_SCROLLABLE_PX}px this contract needs. FAILURE: the scrolled state was never entered, so nothing about it was measured.` };
+  if (reading.positionCount < 3 || reading.samples.length < 2) {
+    return { ok: false, message: `${where}: the sweep visited ${reading.positionCount} scroll position(s) and returned ${reading.samples.length} sample(s), against the 3 position(s) and 2 sample(s) this contract needs at minimum. FAILURE: a single sample of an oscillating header is indistinguishable from a settled one, which is exactly the misreading this rod was re-cut to make impossible.` };
   }
-  const state = (s) => `scrollY=${s.scrollY}, ${s.markedCount} element(s) carrying a class matching "${CONDENSED_CLASS_PATTERN}" (${s.markedCount === 0 ? 'none' : s.marked.join(', ')}), header height ${s.height === null ? 'not measurable' : `${s.height}px`}, computed min-height ${s.minHeightRaw === '' ? 'not resolved' : s.minHeightRaw}`;
-  const denominator = `${where}: found ${reading.headerCount} <header> element(s), ${reading.outermostCount} of them outermost, in a ${reading.documentHeight}px document with ${reading.scrollable}px of scroll available. AT REST: ${state(reading.rest)}. SCROLLED to y=${reading.scrolled.scrollY}: ${state(reading.scrolled)}. BACK AT REST: ${state(reading.restored)}`;
+  if (reading.descendantCount === 0) {
+    return { ok: false, message: `${where}: the outermost <header> carries 0 descendant element(s), so the limb that forbids anything inside the header from moving has nothing to hold still. FAILURE: a masthead with no elements in it is its own defect, and a stability check over an empty set is not a pass.` };
+  }
+  const reached = reading.samples.map((s) => s.scrollY);
+  const top = reached.filter((y) => y <= HEADER_LOCK_TOLERANCE_PX).length;
+  const deep = reached.filter((y) => y >= MIN_SCROLLABLE_PX).length;
+  if (top === 0 || deep === 0) {
+    return { ok: false, message: `${where}: the sweep reached scrollY ${reached.join(', ')} over ${reading.samples.length} sample(s); ${top} of them sit at the top of the page and ${deep} of them sit at least ${MIN_SCROLLABLE_PX}px down it. FAILURE: this contract compares the top of the page against a scrolled one, so a sweep that never visited both ends measured a difference it had no way to see.` };
+  }
+  return null;
+}
 
+// One sample, named the way a reader of a failure can act on: which position,
+// which of the reads taken there, and the scroll position it really reached.
+const sweepAt = (reading, s) => `${s.position}, read ${s.pass} of ${reading.samplesPerPosition} taken there, at scrollY=${s.scrollY}`;
+
+const sweepDenominator = (reading) => `${reading.label}: found ${reading.headerCount} <header> element(s), ${reading.outermostCount} of them outermost, carrying ${reading.descendantCount} descendant element(s), in a ${reading.documentHeight}px document with ${reading.scrollable}px of scroll available in a ${reading.innerHeight}px viewport; swept ${reading.positionCount} scroll position(s) (${reading.positions.join('; ')}) taking ${reading.samplesPerPosition} read(s) at each, ${reading.samples.length} sample(s) in total, reaching scrollY ${reading.samples.map((s) => s.scrollY).join(', ')}`;
+
+// --- limb A: the header's top edge never leaves the top of the viewport -----
+
+function judgeHeaderTopEdgeRaw(reading) {
+  const guard = headerSweepGuard(reading);
+  if (guard !== null) return guard;
+  const samples = reading.samples;
+  const denominator = sweepDenominator(reading);
+  const adrift = samples.filter((s) => s.headerTop === null || Math.abs(s.headerTop) > HEADER_LOCK_TOLERANCE_PX);
+  if (adrift.length > 0) {
+    const detail = adrift.slice(0, 8).map((s) => `${sweepAt(reading, s)} the header's top edge is at ${s.headerTop === null ? 'a box that could not be measured at all' : `${s.headerTop}px`}`).join(' | ');
+    return { ok: false, message: `CONTRACT: the header is one locked unit and it is always there. Its top edge sits at viewport 0 at every position in the sweep, within ${HEADER_LOCK_TOLERANCE_PX}px, so a reader anywhere on the page still has the licence line, the lockup, both telephone numbers and the menu in front of them. WORLD: ${denominator}. FAILURE: ${samples.length - adrift.length} of ${samples.length} sample(s) hold the top edge at 0 and ${adrift.length} do not: ${detail}${adrift.length > 8 ? ` and ${adrift.length - 8} more` : ''}.` };
+  }
+  return { ok: true, message: `${denominator}; all ${samples.length} sample(s) hold the header's top edge at viewport 0 within ${HEADER_LOCK_TOLERANCE_PX}px` };
+}
+
+const judgeHeaderTopEdge = sealed('judgeHeaderTopEdge', judgeHeaderTopEdgeRaw);
+
+// --- limbs B, C and D: nothing inside the header moves, and no class flips --
+
+function judgeHeaderLockRaw(reading) {
+  const guard = headerSweepGuard(reading);
+  if (guard !== null) return guard;
+  const samples = reading.samples;
+  const base = samples[0];
+  const denominator = sweepDenominator(reading);
   const problems = [];
-  if (reading.rest.markedCount > 0) {
-    problems.push(`AT REST the header is ALREADY condensed: ${reading.rest.markedCount} element(s) carry the condensed class at scrollY=${reading.rest.scrollY}. A header that is condensed at the top of the page is not a header that condenses, it is a short header with a class name on it, and a rod that only checked the scrolled state would have passed it`);
+
+  // LIMB B, and it is the one that actually forbids the double scroll. Each
+  // descendant's box is compared against the SAME descendant's box in the
+  // first sample, stated as an offset from the header's own box, so a row that
+  // leaves and a row that slides up under it are both caught by the same
+  // arithmetic and neither can hide behind the header having moved.
+  const moved = [];
+  const countMismatch = [];
+  let compared = 0;
+  for (const s of samples.slice(1)) {
+    if (s.descendants.length !== base.descendants.length) {
+      countMismatch.push(`${sweepAt(reading, s)} the header holds ${s.descendants.length} descendant element(s) where the first sample held ${base.descendants.length}`);
+      continue;
+    }
+    for (let i = 0; i < s.descendants.length; i += 1) {
+      const a = base.descendants[i];
+      const b = s.descendants[i];
+      compared += 1;
+      const shifted = Math.abs(a.dx - b.dx) > HEADER_LOCK_TOLERANCE_PX
+        || Math.abs(a.dy - b.dy) > HEADER_LOCK_TOLERANCE_PX
+        || Math.abs(a.w - b.w) > HEADER_LOCK_TOLERANCE_PX
+        || Math.abs(a.h - b.h) > HEADER_LOCK_TOLERANCE_PX;
+      if (shifted) {
+        moved.push(`descendant #${i} <${b.tag} class="${b.cls}"> sits ${a.dx},${a.dy} from the header's own corner measuring ${a.w}x${a.h} at ${sweepAt(reading, base)}, and ${b.dx},${b.dy} measuring ${b.w}x${b.h} at ${sweepAt(reading, s)}`);
+      }
+    }
   }
-  if (reading.scrolled.markedCount === 0) {
-    problems.push(`SCROLLED to y=${reading.scrolled.scrollY} the header is still NOT condensed: 0 element(s) carry a class matching "${CONDENSED_CLASS_PATTERN}", so nothing toggles and the masthead keeps its full height over every screenful of the page`);
+  if (countMismatch.length > 0) {
+    problems.push(`the header GAINS OR LOSES elements as the page scrolls, in ${countMismatch.length} of ${samples.length - 1} compared sample(s): ${countMismatch.slice(0, 4).join(' | ')}`);
   }
-  if (reading.restored.markedCount > 0) {
-    problems.push(`BACK AT REST at scrollY=${reading.restored.scrollY} the header is still condensed: ${reading.restored.markedCount} element(s) still carry the class. A toggle that only goes one way is worse than no toggle: the reader returns to the top of the page and the masthead has gone`);
+  // The denominator of limb B, stated as a condition rather than trusted. Every
+  // comparison being skipped is not the same thing as every comparison holding,
+  // and the difference between those two is the entire subject of this file.
+  if (compared === 0) {
+    problems.push(`limb B compared 0 descendant reading(s) across ${samples.length} sample(s) over a header the sweep counted ${reading.descendantCount} descendant element(s) in, so nothing inside the header was actually held to anything and this limb decided nothing`);
+  }
+  if (moved.length > 0) {
+    problems.push(`${moved.length} descendant reading(s) out of ${compared} compared MOVE relative to the header: ${moved.slice(0, 6).join(' | ')}${moved.length > 6 ? ` and ${moved.length - 6} more` : ''}`);
   }
 
-  const restMin = reading.rest.minHeightPx;
-  const scrolledMin = reading.scrolled.minHeightPx;
-  if (restMin === null) {
-    problems.push(`AT REST the header resolves min-height to ${reading.rest.minHeightRaw === '' ? 'nothing at all' : reading.rest.minHeightRaw}, which is not a length. The rest height is what the condense is measured against, so it has to be declared: a bar whose height is only whatever its contents happen to need has no full state to return to`);
-  } else if (scrolledMin === null) {
-    problems.push(`SCROLLED the header resolves min-height to ${reading.scrolled.minHeightRaw === '' ? 'nothing at all' : reading.scrolled.minHeightRaw} where the rest state declares ${restMin}px, so the condensed state declares no floor of its own`);
-  } else if (!(scrolledMin < restMin)) {
-    problems.push(`the header's declared min-height does not shrink: ${restMin}px at rest and ${scrolledMin}px scrolled. The class toggling without the height moving is a class that paints nothing`);
+  // LIMB C. The old feature carried its class on the DOCUMENT ELEMENT rather
+  // than on the bar, which is why watching the header alone would have watched
+  // the one carrier the defect never touched. All three carriers are read.
+  const carriers = [
+    ['the header element', 'headerClass'],
+    ['the document element', 'rootClass'],
+    ['the body element', 'bodyClass'],
+  ];
+  for (const [name, key] of carriers) {
+    const seen = [...new Set(samples.map((s) => s[key]))];
+    if (seen.length > 1) {
+      const first = samples.find((s) => s[key] !== base[key]);
+      problems.push(`the class list on ${name} takes ${seen.length} distinct value(s) across the ${samples.length} sample(s) (${seen.map((v) => (v === '' ? 'no class at all' : `"${v}"`)).join(' then ')}); it first differs at ${sweepAt(reading, first)}, where it reads ${first[key] === '' ? 'no class at all' : `"${first[key]}"`} against ${base[key] === '' ? 'no class at all' : `"${base[key]}"`} at ${sweepAt(reading, base)}`);
+    }
   }
 
-  const restHeight = reading.rest.height;
-  const scrolledHeight = reading.scrolled.height;
-  if (restHeight === null || scrolledHeight === null) {
-    problems.push('the header\'s rendered height could not be measured in one of the two states, so the shrink cannot be confirmed');
-  } else if (!(scrolledHeight < restHeight)) {
-    problems.push(`the header's RENDERED height does not shrink either: ${restHeight}px at rest and ${scrolledHeight}px scrolled. Whatever the class does, the reader gets back no screen space at all`);
+  // LIMB D. A class list that never changes is satisfied by a condense that
+  // got permanently stuck ON, which would mean the deletion never happened. So
+  // the marker must be absent everywhere, not merely constant.
+  const marked = samples.filter((s) => s.condenseMarked.length > 0);
+  if (marked.length > 0) {
+    problems.push(`${marked.length} of ${samples.length} sample(s) still carry a class matching "${CONDENSED_CLASS_PATTERN}", which this rung deletes rather than retunes: at ${sweepAt(reading, marked[0])} the carriers are ${marked[0].condenseMarked.join(', ')}`);
   }
 
   if (problems.length > 0) {
-    return { ok: false, message: `CONTRACT: the header proves BOTH states. At the top of the page it is NOT condensed: no element carries a condensed class and the bar stands at its declared rest min-height. After a scroll it IS condensed: the class appears AND both the declared min-height and the rendered height shrink. And it returns when the reader comes back to the top. WORLD: ${denominator}. FAILURE: ${problems.length} limb(s) missed: ${problems.join(' | ')}.` };
+    return { ok: false, message: `CONTRACT: the header is ONE LOCKED UNIT. Across the whole sweep, no descendant of the header changes its offset or its size relative to the header, no class on the header, the body or the document element changes, and no condense marker survives anywhere. The reason is the operator's: a header that condenses at a threshold shortens the document, which moves the scroll position, which crosses the threshold back, which restores the height, and it will do that for as long as a reader rests near the boundary. Locking the whole bar is not a smaller feature, it is the removal of a loop that cannot settle. WORLD: ${denominator}. FAILURE: ${problems.length} limb(s) missed: ${problems.join(' | ')}.` };
   }
-  return { ok: true, message: `${denominator}: the header stands full at the top, condenses on scroll in class and in height, and comes back` };
+  return { ok: true, message: `${denominator}; across all ${samples.length} sample(s) the ${compared} descendant reading(s) compared hold their offset and size relative to the header within ${HEADER_LOCK_TOLERANCE_PX}px, the class list on the header, the body and the document element never changes, and no sample carries a class matching "${CONDENSED_CLASS_PATTERN}"` };
 }
 
-const judgeHeaderCondense = sealed('judgeHeaderCondense', judgeHeaderCondenseRaw);
+const judgeHeaderLock = sealed('judgeHeaderLock', judgeHeaderLockRaw);
 
 // Every judgement this file publishes, in one list, so the hygiene control rod
 // below can prove the seal is on all of them rather than on the ones somebody
@@ -1589,7 +1859,8 @@ const SEALED_JUDGEMENTS = [
   ['judgeNavTopLevel', judgeNavTopLevel],
   ['judgeHeadlineScale', judgeHeadlineScale],
   ['judgeHeadlineTreatment', judgeHeadlineTreatment],
-  ['judgeHeaderCondense', judgeHeaderCondense],
+  ['judgeHeaderTopEdge', judgeHeaderTopEdge],
+  ['judgeHeaderLock', judgeHeaderLock],
   ['judgeWidthUse', judgeWidthUse],
   ['judgeActionAboveFold', judgeActionAboveFold],
   ['judgeHeadingAlignment', judgeHeadingAlignment],
@@ -1686,9 +1957,37 @@ test(`design look: the primary navigation offers at most ${MAX_NAV_TOP_LEVEL} to
   assert.ok(verdict.ok, verdict.message);
 });
 
-test('design look: the header proves BOTH states at 1440x900 - full and unmarked at the top of the page, condensed in class AND in height after a scroll, and full again on returning to the top', async () => {
-  const reading = await condenseReadingAt(HOME, NARROW, HOME_LABEL);
-  const verdict = judgeHeaderCondense(reading);
+// ---------------------------------------------------------------------------
+// RE-CUT, header lock. THE OLD ROD, its contract sentence quoted verbatim from
+// the name it printed in the runner:
+//
+//   test('design look: the header proves BOTH states at 1440x900 - full and
+//   unmarked at the top of the page, condensed in class AND in height after a
+//   scroll, and full again on returning to the top', ...)
+//
+// SUPERSEDED BY the two rods below. The old rod required the condense; the
+// operator has ruled the condense out of the theme, so a rod that still
+// required it would require the defect. It is re-cut rather than deleted
+// because deleting the only rod that ever looked at this header while the page
+// moved would hand the header back its silence, and the reported bug lived in
+// exactly the interval no other rod in this file measures.
+//
+// The two rods take their OWN readings rather than sharing one. Each sweep is
+// six positions read twice, so sharing would save perhaps three seconds and
+// would cost the thing that matters: two rods that fail independently tell a
+// reader whether the bar came unstuck or whether something inside it moved,
+// and those are different repairs in different files.
+// ---------------------------------------------------------------------------
+
+test('design look: the header is LOCKED at 1440x900 - across a sweep of six scroll positions read twice each, no descendant of the header moves or resizes relative to it, no class on the header, the body or the document element changes, and no condense marker survives anywhere', async () => {
+  const reading = await headerLockReadingAt(HOME, NARROW, HOME_LABEL);
+  const verdict = judgeHeaderLock(reading);
+  assert.ok(verdict.ok, verdict.message);
+});
+
+test('design look: the header top edge stays at viewport 0 at 1440x900 across the same six-position sweep, including the positions where the deleted condense used to fire', async () => {
+  const reading = await headerLockReadingAt(HOME, NARROW, HOME_LABEL);
+  const verdict = judgeHeaderTopEdge(reading);
   assert.ok(verdict.ok, verdict.message);
 });
 
@@ -2295,38 +2594,82 @@ const navListFixture = (topLevel, submenuPer) => {
   return `<header><nav style="width:1400px"><ul style="${NAV_ROW_STYLE}">${items}</ul></nav></header><main><p>copy</p></main>`;
 };
 
-// A scrollable page carrying a header with a declared rest height and a
-// declared condensed height. `classOnly` deliberately declares no condensed
-// height at all, so the class can toggle while nothing moves.
-const condenseFixture = (mode) => {
-  const css = mode === 'classOnly'
-    ? 'header{min-height:96px}'
-    : 'header{min-height:96px} header.is-condensed{min-height:60px}';
-  return [
-    `<style>body{margin:0}${css}</style>`,
-    '<header><p style="margin:0">Groves Residential Framing</p></header>',
-    '<main style="height:3000px"><p>copy</p></main>',
-  ].join('');
-};
+// ---------------------------------------------------------------------------
+// RE-CUT, header lock. THE OLD FIXTURES, quoted verbatim so what they used to
+// stand up is on the record:
+//
+//   // A scrollable page carrying a header with a declared rest height and a
+//   // declared condensed height. `classOnly` deliberately declares no condensed
+//   // height at all, so the class can toggle while nothing moves.
+//   const condenseFixture = (mode) => { ... 'header{min-height:96px} header.is-condensed{min-height:60px}' ... };
+//
+//   // The scroll behaviour, installed into the fixture from here. Shaped like the
+//   // listener a theme ships: one class, toggled from a scroll event.
+//   const CONDENSE_INSTALL = (mode) => { ... 'working' | 'stuck' | 'oneway' | 'classOnly' ... };
+//
+// SUPERSEDED BY the fixtures below. The old five stood up the ways a CONDENSE
+// could be wrong. The new ones stand up the ways a LOCK can be wrong, and one
+// of them is the old 'working' fixture with its label changed: a header that
+// really toggles, which was the old rod's only PASS, is now the defect shape
+// this rod must catch. That inversion is the whole exchange, and it is why the
+// `descendantShift` fixture below is shaped exactly like the theme that ships
+// today -- a strip that leaves at a threshold -- rather than like a generic
+// moving box.
+// ---------------------------------------------------------------------------
 
-// The scroll behaviour, installed into the fixture from here. Shaped like the
-// listener a theme ships: one class, toggled from a scroll event.
-const CONDENSE_INSTALL = (mode) => {
+// A scrollable page whose header is genuinely locked: the stick is on a
+// WRAPPER rather than on the bar, exactly as the theme does it, because a
+// sticky element whose parent is exactly its own height has nowhere to travel.
+// Two rows inside it, so "nothing inside the header moves" has something to
+// hold still and the limb is not vacuous.
+const lockFixture = (extraCss, headerClass) => [
+  `<style>body{margin:0} .outer{position:sticky;top:0;z-index:20} header{box-sizing:border-box;min-height:112px;background:#ffffff} .strip{min-height:24px} ${extraCss || ''}</style>`,
+  `<div class="outer"><header class="${headerClass || 'site-header'}"><div class="strip"><p style="margin:0">Licence and counties</p></div><div class="bar"><p style="margin:0">Groves Residential Framing</p></div></header></div>`,
+  '<main style="height:3000px"><p>copy</p></main>',
+].join('');
+
+// The scroll behaviours, installed from here for the same reason the old ones
+// were: whether an inline script runs in a data: document is a property of the
+// browser's navigation rules and not of anything this rod measures.
+//
+// Each one is a SINGLE defect, isolated, so a failure of the judgement can be
+// attributed to one limb rather than to a fixture that broke three things at
+// once:
+//
+//   descendantShift - the shipped defect. A row inside the header leaves at a
+//     threshold. No class anywhere changes: the strip is hidden through its
+//     own inline style, precisely so this fixture cannot be caught by the
+//     class limb and must be caught by the descendant limb or not at all.
+//   headerClassFlip - a class toggles on the BAR and declares nothing, so
+//     every box in the header stays exactly where it was. Only the class limb
+//     can see it.
+//   rootClassFlip   - the same, on the DOCUMENT ELEMENT, which is where the
+//     deleted feature actually carried its class. A rod watching the header
+//     alone would have watched the one carrier the defect never touched.
+const HEADER_LOCK_INSTALL = (mode, threshold) => {
   const header = document.querySelector('header');
-  if (header === null) return { installed: false, why: 'the fixture carries no header element' };
+  const strip = document.querySelector('.strip');
+  if (header === null || strip === null) return { installed: false, why: 'the fixture carries no header element or no strip inside it' };
+  // An unrecognised mode is REFUSED rather than quietly installing nothing.
+  // A fixture that carries no defect passes every limb, and a control rod
+  // whose defect fixture silently became a good page prints a confident green
+  // over a predicate it never exercised. The caller asserts on installed.
+  const known = ['descendantShift', 'headerClassFlip', 'rootClassFlip'];
+  if (known.indexOf(mode) === -1) {
+    return { installed: false, why: `unrecognised mode "${mode}", so this fixture would carry no defect at all; the modes this install knows are ${known.join(', ')}` };
+  }
   const apply = () => {
-    const past = window.scrollY > 24;
-    if (mode === 'working') header.classList.toggle('is-condensed', past);
-    else if (mode === 'stuck') header.classList.add('is-condensed');
-    else if (mode === 'oneway') { if (past) header.classList.add('is-condensed'); }
-    else if (mode === 'classOnly') header.classList.toggle('is-condensed-noop', past);
+    const past = window.scrollY > threshold;
+    if (mode === 'descendantShift') strip.style.display = past ? 'none' : '';
+    else if (mode === 'headerClassFlip') header.classList.toggle('is-working', past);
+    else document.documentElement.classList.toggle('is-scrolled', past);
   };
   window.addEventListener('scroll', apply);
   apply();
-  return { installed: true, mode };
+  return { installed: true, mode, threshold };
 };
 
-const condenseBehaviour = (mode) => ({ fn: CONDENSE_INSTALL, args: [mode] });
+const lockBehaviour = (mode) => ({ fn: HEADER_LOCK_INSTALL, args: [mode, OLD_CONDENSE_THRESHOLD_PX] });
 
 test(`control rod: the headline-scale check catches today's 3.3 ratio, passes a ${MIN_H1_TO_BODY_RATIO.toFixed(1)} one, and refuses a page with no headline or no body prose`, async () => {
   const prose = 'The crew framed the whole house in eleven working days and the owner walked the deck each morning. ';
@@ -2422,55 +2765,118 @@ test(`control rod: the nav top-level check catches today's thirteen items on ONE
   assert.equal(judgeNavTopLevel(none).ok, false, 'and a page with no navigation region at all must fail rather than pass on an empty measurement');
 });
 
-test('control rod: the header-condense check proves BOTH directions - it catches a header stuck condensed at the top, catches one that never condenses, catches one that condenses and never returns, catches a class that moves no height, and passes a header that really toggles', async () => {
-  const working = await condenseReadingAt(fixture(condenseFixture('working')), NARROW, 'condense working fixture', condenseBehaviour('working'));
-  const rWorking = judgeHeaderCondense(working);
-  assert.equal(rWorking.ok, true, `a header that stands full at the top, condenses on scroll and comes back must PASS, or this rod can only ever print red: ${rWorking.message}`);
-  assert.match(rWorking.message, /AT REST: scrollY=0, 0 element\(s\) carrying a class/, 'the passing message must state the rest reading it took');
-  // CONDUCTOR REPAIR (Catrina, 2026-08-06). This asserted the literal y=400, which is
-  // CONDENSE_SCROLL_PX -- the position the probe ASKS for, not the one it REACHES, and so it
-  // contradicted its own assertion text ("the scroll position it actually reached"). A working
-  // condense reaches 364, not 400, and the 36px gap is exactly the header's own condense delta
-  // (96px -> 60px): the condense shortens the document under the scroll, and the browser shifts
-  // the scroll position down to compensate. The tell is that the 'never condenses' fixture below
-  // still matches y=400 and always did -- a header that never shrinks never moves the document.
-  // Repaired to assert the reading is REAL and SELF-CONSISTENT rather than a chosen number: the
-  // reported target and the reported scrollY must be the same value. That is STRICTER than the
-  // literal it replaces (it now cross-checks two numbers agree, where before it checked one), so
-  // this narrows the control rod and does not soften it.
-  assert.match(rWorking.message, /SCROLLED to y=(\d+): scrollY=\1,/, 'and the scrolled reading must report the scroll position it ACTUALLY reached, with the reported target and the reported scrollY agreeing');
+// ---------------------------------------------------------------------------
+// RE-CUT, header lock. THE OLD CONTROL ROD, its contract sentence quoted
+// verbatim from the name it printed in the runner:
+//
+//   test('control rod: the header-condense check proves BOTH directions - it
+//   catches a header stuck condensed at the top, catches one that never
+//   condenses, catches one that condenses and never returns, catches a class
+//   that moves no height, and passes a header that really toggles', ...)
+//
+// SUPERSEDED BY the control rod below, which proves the SAME property about a
+// different predicate: it fires on every shape of the defect and it passes a
+// genuinely good header, so it can neither print an unfalsifiable green nor an
+// unclosable red. Nothing about "both directions" was traded away. What
+// changed is which direction is which: "a header that really toggles" was the
+// old rod's only PASS and is the new rod's headline CATCH.
+// ---------------------------------------------------------------------------
 
-  // THE FAIL-OPEN THIS ROD EXISTS FOR. A header carrying the condensed
-  // class permanently satisfies "after scrolling it is condensed" and is not
-  // a condense at all. A one-direction rod passes it; this one must not.
-  const stuck = await condenseReadingAt(fixture(condenseFixture('stuck')), NARROW, 'condense stuck fixture', condenseBehaviour('stuck'));
-  const rStuck = judgeHeaderCondense(stuck);
-  assert.equal(rStuck.ok, false, `a header stuck condensed from the first paint must be caught: it satisfies the scrolled half of this contract perfectly and satisfies nothing a reader cares about: ${rStuck.message}`);
-  assert.match(rStuck.message, /AT REST the header is ALREADY condensed/, 'the failure must name the REST state as the one that missed, not the scrolled one');
+test('control rod: the header-lock check proves BOTH directions - it catches a header that scrolls away with the page, catches a descendant that shifts relative to the header between samples, catches a class flip on the header, catches a class flip on the document element, catches a surviving condense marker, refuses a page it could not sweep, and passes a genuinely locked header', async () => {
+  // The PASS first, because a rod that can never pass looks exactly like a
+  // healthy red, and everything below is worth nothing until this line holds.
+  const locked = await headerLockReadingAt(fixture(lockFixture()), NARROW, 'locked header fixture');
+  const rLocked = judgeHeaderLock(locked);
+  assert.equal(rLocked.ok, true, `a header that holds every box inside it still and flips no class anywhere must PASS, or this rod can only ever print red: ${rLocked.message}`);
+  const rLockedTop = judgeHeaderTopEdge(locked);
+  assert.equal(rLockedTop.ok, true, `and the same fixture must satisfy the top-edge contract, because a sticky wrapper at top:0 is exactly what the theme ships: ${rLockedTop.message}`);
+  assert.match(rLocked.message, /swept 6 scroll position\(s\)/, 'the passing message must report how many positions it swept, or a reader cannot tell a sweep from a single sample');
+  assert.match(rLocked.message, /2 read\(s\) at each, 12 sample\(s\) in total/, 'and it must report how many reads it took at each position and how many samples that came to, which is the whole denominator of every limb below');
+  assert.match(rLocked.message, /descendant reading\(s\) compared hold their offset/, 'the passing message must report how many descendant readings it actually compared, so a stability check over an empty set can never read as a pass');
 
-  const never = await condenseReadingAt(fixture(condenseFixture('never')), NARROW, 'condense never fixture', condenseBehaviour('never'));
-  const rNever = judgeHeaderCondense(never);
-  assert.equal(rNever.ok, false, `TODAY'S REAL SHAPE: a header that never condenses at all: ${rNever.message}`);
-  assert.match(rNever.message, /SCROLLED to y=400 the header is still NOT condensed/, 'the failure must name the SCROLLED state as the one that missed');
+  // THE SHIPPED DEFECT, stood up on its own. A row inside the header leaves at
+  // a threshold. No class changes anywhere on this page, deliberately: it is
+  // hidden through its own inline style, so this fixture is caught by the
+  // descendant limb or it is not caught at all.
+  const shifted = await headerLockReadingAt(fixture(lockFixture()), NARROW, 'descendant-shift fixture', lockBehaviour('descendantShift'));
+  const rShifted = judgeHeaderLock(shifted);
+  assert.equal(rShifted.ok, false, `TODAY'S REAL SHAPE: the utility strip leaves the bar at a scroll threshold, which is the double scroll the operator reported. It must be caught: ${rShifted.message}`);
+  assert.match(rShifted.message, /descendant reading\(s\) out of \d+ compared MOVE relative to the header/, 'the failure must name the descendant limb and report the denominator it compared over');
+  assert.match(rShifted.message, /class="strip"/, 'and it must name the element that moved, because "something inside the header moved" is not a repair a reader can act on');
+  assert.equal(judgeHeaderTopEdge(shifted).ok, true, 'and the TOP EDGE contract must PASS on this same fixture, which is the whole reason the two are separate judgements: the bar never came unstuck, something inside it moved');
 
-  const oneway = await condenseReadingAt(fixture(condenseFixture('oneway')), NARROW, 'condense one-way fixture', condenseBehaviour('oneway'));
-  const rOneway = judgeHeaderCondense(oneway);
-  assert.equal(rOneway.ok, false, 'a toggle that only goes one way must be caught: the reader returns to the top and the masthead has gone');
-  assert.match(rOneway.message, /BACK AT REST at scrollY=0 the header is still condensed/, 'the failure must name the return-to-rest state');
+  // A header that scrolls away with the page. Same fixture, one declaration
+  // different: the stick is taken off the wrapper.
+  const away = await headerLockReadingAt(fixture(lockFixture('.outer{position:static}')), NARROW, 'header-scrolls-away fixture');
+  const rAway = judgeHeaderTopEdge(away);
+  assert.equal(rAway.ok, false, `a header that scrolls away with the page must be caught: a locked header the reader cannot see is not locked, it is gone: ${rAway.message}`);
+  assert.match(rAway.message, /sample\(s\) hold the top edge at 0 and \d+ do not/, 'the failure must report how many of its samples held and how many did not');
+  assert.equal(judgeHeaderLock(away).ok, true, 'and the LOCK contract must PASS on it, because nothing inside that header moved relative to the header: the two judgements measure different things and this is what proves it');
 
-  const classOnly = await condenseReadingAt(fixture(condenseFixture('classOnly')), NARROW, 'condense class-only fixture', condenseBehaviour('classOnly'));
-  const rClassOnly = judgeHeaderCondense(classOnly);
-  assert.equal(rClassOnly.ok, false, 'a class that toggles and paints nothing must be caught: the contract is about the height a reader gets back, and a class name is not a height');
-  assert.match(rClassOnly.message, /min-height does not shrink/, 'the failure must say the height did not move rather than reporting a missing class');
+  // The pair above is the whole argument for the split, so it is said out
+  // loud: the two fixtures differ in one declaration and in nothing else.
+  assert.equal(
+    lockFixture('.outer{position:static}').replace('.outer{position:static}', ''),
+    lockFixture(),
+    'sanity: strike the one overriding declaration out of the scrolls-away page and it must be byte-identical to the locked page, or the caught page and the passed page differ in something this rod did not name',
+  );
 
-  // And a page that cannot be scrolled proves nothing in either direction.
-  const unscrollable = await condenseReadingAt(fixture('<style>body{margin:0}header{min-height:96px}</style><header><p>Groves</p></header><main><p>a short page</p></main>'), NARROW, 'condense unscrollable fixture');
-  const rUnscrollable = judgeHeaderCondense(unscrollable);
-  assert.equal(rUnscrollable.ok, false, 'a document with no scroll in it must fail rather than pass on a condense that could never have been triggered');
-  assert.match(rUnscrollable.message, /of scroll against the 200px this probe needs/, 'the unprovable failure must say the probe could not run rather than reporting the header as broken');
+  // A class that flips on the BAR while every box stays exactly where it was.
+  // Only the class limb can see this one.
+  const headerFlip = await headerLockReadingAt(fixture(lockFixture()), NARROW, 'header-class-flip fixture', lockBehaviour('headerClassFlip'));
+  const rHeaderFlip = judgeHeaderLock(headerFlip);
+  assert.equal(rHeaderFlip.ok, false, `a class list that changes as the reader scrolls must be caught even when it moves nothing: a class that paints nothing today is a class that paints something after the next stylesheet edit, and the contract is that the header is one unchanging unit: ${rHeaderFlip.message}`);
+  assert.match(rHeaderFlip.message, /the class list on the header element takes 2 distinct value\(s\)/, 'the failure must name the header as the carrier that changed and count the distinct values it took');
+  assert.match(rHeaderFlip.message, /is-working/, 'and it must quote the class it saw, so a reader can find the code that sets it');
 
-  const headerless = await condenseReadingAt(fixture('<main style="height:3000px"><p>a page with no header element at all</p></main>'), NARROW, 'condense headerless fixture');
-  assert.equal(judgeHeaderCondense(headerless).ok, false, 'a document with no header at all must fail rather than pass on a measurement of nothing');
+  // The same defect on the DOCUMENT ELEMENT, which is where the deleted
+  // feature actually carried its class. A rod watching only the bar would have
+  // watched the one carrier the shipped defect never touched.
+  const rootFlip = await headerLockReadingAt(fixture(lockFixture()), NARROW, 'root-class-flip fixture', lockBehaviour('rootClassFlip'));
+  const rRootFlip = judgeHeaderLock(rootFlip);
+  assert.equal(rRootFlip.ok, false, `THE SHAPE THE DELETED FEATURE HAD: a class toggled on the document element, nowhere near the header. It must be caught: ${rRootFlip.message}`);
+  assert.match(rRootFlip.message, /the class list on the document element takes 2 distinct value\(s\)/, 'the failure must name the DOCUMENT ELEMENT as the carrier, or this rod is watching the wrong element and would have missed the bug it was written for');
+  assert.match(rRootFlip.message, /is-scrolled/, 'and it must quote the class it saw there');
+
+  // A condense marker that never changes. It satisfies the class-stability
+  // limb perfectly and means the deletion never happened.
+  const stuckMarker = await headerLockReadingAt(fixture(lockFixture('', 'site-header is-condensed')), NARROW, 'stuck-condense-marker fixture');
+  const rStuckMarker = judgeHeaderLock(stuckMarker);
+  assert.equal(rStuckMarker.ok, false, `a condense marker frozen ON from the first paint changes nothing across the sweep and so satisfies the stability limbs exactly: it must still be caught, or this rung could be closed by disabling the listener and leaving the class behind: ${rStuckMarker.message}`);
+  assert.match(rStuckMarker.message, /sample\(s\) still carry a class matching "condens"/, 'the failure must name the surviving marker and report how many samples carried it');
+
+  // And the guards. A page that cannot be swept proves nothing in either
+  // direction, and both judgements must say so rather than pass.
+  const unscrollable = await headerLockReadingAt(fixture('<style>body{margin:0}header{min-height:112px}</style><header><div><p>Groves</p></div></header><main><p>a short page</p></main>'), NARROW, 'unscrollable fixture');
+  const rUnscrollable = judgeHeaderLock(unscrollable);
+  assert.equal(rUnscrollable.ok, false, 'a document with no scroll in it must fail rather than pass on a lock that could never have been tested');
+  assert.match(rUnscrollable.message, /of scroll against the 200px this sweep needs/, 'the unprovable failure must say the sweep could not run rather than reporting the header as broken');
+  assert.equal(judgeHeaderTopEdge(unscrollable).ok, false, 'and the top-edge judgement must refuse the same unsweepable page, because a sticky bar on a page that cannot scroll has never been asked to stick');
+
+  const headerless = await headerLockReadingAt(fixture('<main style="height:3000px"><p>a page with no header element at all</p></main>'), NARROW, 'headerless fixture');
+  assert.equal(judgeHeaderLock(headerless).ok, false, 'a document with no header at all must fail rather than pass on a measurement of nothing');
+  assert.match(judgeHeaderLock(headerless).message, /found 0 <header> element\(s\)/, 'and the failure must report the zero it counted');
+  assert.equal(judgeHeaderTopEdge(headerless).ok, false, 'and so must the top-edge judgement: there is no edge to hold at zero');
+
+  // A header with nothing inside it. The descendant limb would hold over an
+  // empty set, which is a denominator collapse and not a pass.
+  const empty = await headerLockReadingAt(fixture('<style>body{margin:0}.outer{position:sticky;top:0}header{min-height:112px}</style><div class="outer"><header>Groves</header></div><main style="height:3000px"><p>copy</p></main>'), NARROW, 'empty-header fixture');
+  const rEmpty = judgeHeaderLock(empty);
+  assert.equal(rEmpty.ok, false, 'a header carrying no element at all gives the descendant limb nothing to hold still, and a stability check over an empty set must fail rather than pass quietly');
+  assert.match(rEmpty.message, /carries 0 descendant element\(s\)/, 'the collapsed-denominator failure must say the set was empty rather than reporting the header as stable');
+
+  // The sweep itself, proved rather than assumed. A rod that believes it swept
+  // six positions and swept one would print all of the above and mean none of
+  // it.
+  assert.equal(locked.positionCount, 6, `the sweep must visit 6 scroll position(s) and visited ${locked.positionCount}: one settled sample of an oscillating header reads exactly like a settled header, which is the misreading this whole re-cut exists to make impossible`);
+  assert.equal(locked.samples.length, 6 * HEADER_SAMPLES_PER_POSITION, `and it must return ${6 * HEADER_SAMPLES_PER_POSITION} sample(s), ${HEADER_SAMPLES_PER_POSITION} at each position, and returned ${locked.samples.length}`);
+  const nearThreshold = locked.samples.filter((s) => HEADER_SWEEP_NEAR_THRESHOLD_PX.some((px) => Math.abs(s.scrollY - px) <= 1));
+  assert.ok(
+    nearThreshold.length >= HEADER_SWEEP_NEAR_THRESHOLD_PX.length,
+    `the sweep must actually REST at the ${HEADER_SWEEP_NEAR_THRESHOLD_PX.length} position(s) either side of the old ${OLD_CONDENSE_THRESHOLD_PX}px condense threshold, and ${nearThreshold.length} of its ${locked.samples.length} sample(s) came to rest within 1px of one of ${HEADER_SWEEP_NEAR_THRESHOLD_PX.join(', ')}. That interval is where the oscillation lived; a sweep that stepped over it would be measuring everywhere except the one place the bug was reported.`,
+  );
+  const distinctPositions = [...new Set(locked.samples.map((s) => s.position))];
+  assert.equal(distinctPositions.length, 6, `the 6 position(s) must be distinct and ${distinctPositions.length} were: ${distinctPositions.join(' / ')}`);
 });
 
 test('control rod: the width-use check catches a fixed 352px band that is identical at both viewports and passes a band that grows with the viewport', async () => {

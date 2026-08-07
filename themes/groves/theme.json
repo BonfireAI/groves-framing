@@ -319,15 +319,26 @@
 				"radius": "0"
 			},
 			"header": {
-				"rest": "7rem",
-				"condensed": "5.5rem",
+				"height": "7rem",
 				"ground": "var(--wp--preset--color--bg)"
+			},
+			"tap": {
+				"min": "2.75rem",
+				"pad": "0.625rem"
+			},
+			"heroLockup": {
+				"mark": "26rem",
+				"markPhone": "12rem",
+				"measure": "var(--wp--style--global--content-size, 38rem)"
 			},
 			"stamp": {
 				"rotation": "-2deg"
 			},
 			"rule": {
 				"eyebrow": "3rem"
+			},
+			"lede": {
+				"phone": "1.1875rem"
 			}
 		}
 	},
@@ -339,7 +350,7 @@
 		"spacing": {
 			"blockGap": "var(--wp--preset--spacing--50)",
 			"padding": {
-				"top": "var(--wp--preset--spacing--20)",
+				"top": "0",
 				"right": "var(--wp--preset--spacing--40)",
 				"bottom": "var(--wp--preset--spacing--40)",
 				"left": "var(--wp--preset--spacing--40)"

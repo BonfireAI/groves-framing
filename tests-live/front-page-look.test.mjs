@@ -826,11 +826,710 @@ function judgeSingleSourceRaw(source, path, renderedHrefs, anchorCount) {
 
 const judgeSingleSource = sealed('judgeSingleSource', judgeSingleSourceRaw);
 
+// ===========================================================================
+// THE HERO PAIR: the white frame glyph set BESIDE the text block.
+//
+// THE OPERATOR'S WORDS, 2026-08-06: "I would love the logo white alongside the
+// text block in the hero card... if you look at the image all that text block
+// is an actual block alongside it place a block of the white frame logo. same
+// size and then center them in the hero."
+//
+// WHAT IS BEING ASKED FOR, and what is NOT. The drawing already exists:
+// themes/groves/patterns/mark.php holds a 236x48 LOCKUP whose nine stud rects
+// occupy a clean 48x48 square and whose two <text> runs, the GROVES wordmark
+// and the RESIDENTIAL FRAMING subline, sit beside them at x=64 and beyond. The
+// glyph is those same nine rects in a 48x48 box, painted in currentColor,
+// which already resolves to the hero's ink. No new drawing, no new colour
+// token, no redraw.
+//
+// TWO CONSTRAINTS DECIDE THE IMPLEMENTATION, and each one has a rod here.
+//
+//   1. GLYPH ONLY, NEVER THE FULL LOCKUP. The lockup carries its own wordmark.
+//      Beside an h1 reading GROVES RESIDENTIAL FRAMING the frame would say the
+//      name twice. So the hero's own rendered type is counted, an svg <text>
+//      run counts as type because it is type a reader sees, and the contract is
+//      exactly one rendering of the name. The glyph, having no text runs at
+//      all, contributes zero and that is the point.
+//
+//   2. THE NINE RECTS STAY SINGLE SOURCED. The static half of that contract is
+//      in tests/provisioning-and-identity.test.mjs, which holds that exactly
+//      ONE file under themes/groves types stud geometry and that its studs are
+//      the supplied nine. The half that can only be measured with a browser is
+//      here: the masthead's drawing and the hero's drawing render the SAME stud
+//      set. Together the two close the loop - one file types the studs, two
+//      rendered drawings show them, and a render that did not come from that
+//      file would have to type them somewhere else, which the static half
+//      forbids. Neither half names a filename the implementer was free to
+//      choose, and neither mandates a mechanism.
+//
+// WHAT THESE RODS DELIBERATELY DO NOT SAY. Not one of them asserts a
+// text-align value. The text block will most likely be left aligned rather
+// than centred, but the operator has not ruled and the conductor will show him
+// both; every contract below - the pairing, the heights, the centring, the
+// stack - holds under either alignment. Nothing here names a class the
+// implementer chose either: the hero is found as the section carrying the h1,
+// the drawing as the painted <svg> inside it, and the text block as the
+// largest ancestor of the h1 that does NOT contain that drawing, which is the
+// operator's "actual block" measured rather than named.
+// ===========================================================================
+
+// The second viewport this file states a contract at. 390x844 is the phone the
+// pair is allowed to stop being a pair at: a side by side at that width leaves
+// the h1 about 170px of column and crushes it.
+const MOBILE = { width: 390, height: 844 };
+
+// The name as it is written, matched case-INSENSITIVELY against textContent
+// rather than innerText: the theme uppercases every heading with
+// text-transform, so an innerText comparison would be case blind in one
+// direction and miss the h1 in the other.
+const COMPANY_NAME = 'Groves Residential Framing';
+
+// Once. The masthead already draws the name in its lockup and the colophon
+// types it in real case; a third statement of it inside one frame is the
+// duplicate constraint 1 exists to prevent.
+const HERO_NAME_RENDERINGS = 1;
+
+// SIDE BY SIDE, measured as geometry. Two boxes on one axis overlap in their
+// vertical extents and do not overlap in their horizontal ones. 60 percent of
+// the SHORTER box is the floor: two boxes centred on one axis with matched
+// heights overlap 100 percent, a glyph that has dropped onto its own line
+// overlaps 0, and 60 sits clear of both while tolerating a deliberate optical
+// offset. DOM adjacency is not used at all - two siblings in source order are
+// stacked or beside each other depending on one display declaration, so
+// adjacency is not a layout fact.
+const PAIR_VERTICAL_OVERLAP_SHARE = 0.6;
+
+// And they must not overlap horizontally. 2px absorbs sub-pixel drift and
+// nothing else.
+const PAIR_HORIZONTAL_OVERLAP_TOLERANCE_PX = 2;
+
+// "SAME SIZE" as a number. The text block is eyebrow + three h1 lines +
+// subline, roughly 430px at 1440, and its exact height is set by font metrics
+// and line-height rounding, which a declared square cannot be typed to match.
+// 15 percent of the taller box is about 65px there: comfortably under one h1
+// line box (the h1 computes to 115.2px at this viewport), so a glyph a reader
+// would call mismatched is caught, while a square sized to the column's own
+// natural height is not red for a rounding difference. A glyph at half the
+// text block's height fails at 50 percent, which is the shape this catches.
+const PAIR_HEIGHT_TOLERANCE_SHARE = 0.15;
+
+// "CENTER THEM IN THE HERO". The pair is one bounding box and it is compared
+// against the frame's centre on BOTH axes. 5 percent of the frame's own width
+// and height absorbs an optical offset a designer may choose deliberately; a
+// pair left aligned in a 1440 frame is off by many times that.
+const PAIR_CENTRE_TOLERANCE_SHARE = 0.05;
+
+// THE STACK at 390. "Entirely above" is a box comparison, with 2px for
+// sub-pixel drift, and the two boxes must share a centre line within 4 percent
+// of the viewport width, which is about 15px there.
+const STACK_ORDER_TOLERANCE_PX = 2;
+const STACK_CENTRE_TOLERANCE_SHARE = 0.04;
+
+// ===========================================================================
+// The hero reading. A SECOND function serialized into the page, deliberately
+// not an extension of COVER_SHEET_SNAPSHOT: that reading is driven over every
+// inherited control fixture in this file, and a page function cannot capture
+// scope, so the visibility predicate and the box readers are re-declared here
+// character for character rather than shared. It computes nothing and decides
+// nothing - every threshold above is applied in node, where a control rod can
+// drive the same judgement over a fixture page in the same real browser.
+// ===========================================================================
+
+const HERO_PAIR_SNAPSHOT = (minAreaShare, companyName) => {
+  window.scrollTo(0, 0);
+  const norm = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+  const round1 = (n) => Math.round(n * 10) / 10;
+  const round3 = (n) => Math.round(n * 1000) / 1000;
+
+  // THE REPAIRED VISIBILITY PREDICATE, the same one COVER_SHEET_SNAPSHOT
+  // carries and for the same reasons: a rect is LAYOUT and says nothing about
+  // PAINT; visibility inherits so the element's own computed value is the whole
+  // test; opacity does not inherit but composites down, so it is walked up.
+  const laidOut = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+  const opaqueChain = (el) => {
+    for (let n = el; n !== null && n.nodeType === 1; n = n.parentElement) {
+      if (parseFloat(getComputedStyle(n).opacity) === 0) return false;
+    }
+    return true;
+  };
+  const visible = (el) => laidOut(el) && getComputedStyle(el).visibility === 'visible' && opaqueChain(el);
+  const whyHidden = (el) => {
+    if (!laidOut(el)) return 'no box at all';
+    if (getComputedStyle(el).visibility !== 'visible') return `visibility:${getComputedStyle(el).visibility}`;
+    if (!opaqueChain(el)) return 'opacity:0 on it or on an ancestor';
+    return 'visible';
+  };
+
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const boxOf = (el) => {
+    const r = el.getBoundingClientRect();
+    return { top: round1(r.top), left: round1(r.left), right: round1(r.right), bottom: round1(r.bottom), width: round1(r.width), height: round1(r.height) };
+  };
+  const NO_BOX = { top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 };
+  // An SVG element's className is an SVGAnimatedString rather than a string,
+  // so it is read through baseVal and never becomes a hole the seal refuses.
+  const named = (el) => {
+    const raw = el.className;
+    const asString = typeof raw === 'string' ? raw : (raw !== null && typeof raw === 'object' && typeof raw.baseVal === 'string' ? raw.baseVal : '');
+    const cls = norm(asString).slice(0, 48);
+    return `${String(el.tagName || '').toLowerCase()}${cls === '' ? '' : `.${cls.split(' ').join('.')}`}`;
+  };
+
+  // A stud, reduced to the four numbers that ARE the geometry. Numeric, so
+  // "4.5" and "04.50" are one stud and not two, and an absent dimension is
+  // reported as absent rather than silently read as zero. This is the same key
+  // shape tests/provisioning-and-identity.test.mjs compares its stud sets by,
+  // so a reader can put a failure here beside a failure there.
+  const numeric = (v) => (v === null || v === '' || Number.isNaN(Number(v)) ? `absent(${v === null ? 'no attribute' : v})` : String(Number(v)));
+  const rectKeysOf = (svg) => [...svg.querySelectorAll('rect')].map((r) => `x=${numeric(r.getAttribute('x'))},y=${numeric(r.getAttribute('y'))},w=${numeric(r.getAttribute('width'))},h=${numeric(r.getAttribute('height'))}`);
+  const textRunsOf = (svg) => [...svg.querySelectorAll('text')].map((t) => norm(t.textContent).slice(0, 40));
+  const accessibleNameOf = (svg) => {
+    if (String(svg.getAttribute('aria-hidden') || '') === 'true') return '';
+    const t = svg.querySelector('title');
+    if (t !== null && norm(t.textContent) !== '') return norm(t.textContent);
+    return norm(svg.getAttribute('aria-label') || '');
+  };
+  const describeSvg = (svg) => ({
+    name: named(svg),
+    accessibleName: accessibleNameOf(svg),
+    painted: visible(svg),
+    why: whyHidden(svg),
+    box: boxOf(svg),
+    rectKeys: rectKeysOf(svg),
+    textRuns: textRunsOf(svg),
+  });
+
+  // ---- the masthead's own drawing -----------------------------------------
+  //
+  // Selected by its ACCESSIBLE NAME, never by its geometry: the guard on this
+  // drawing is its stud set, and a gate that selected by the value it guards
+  // would report agreement it had arranged. The masthead also carries the
+  // navigation's chevron, which is why "every svg in the header" is not the
+  // selection.
+  const headerRoot = document.querySelector('header');
+  const headerSvgs = headerRoot === null ? [] : [...headerRoot.querySelectorAll('svg')];
+  const headerDrawings = headerSvgs.map(describeSvg);
+  const lockups = headerDrawings.filter((d) => d.painted && d.accessibleName.toLowerCase().includes(String(companyName).toLowerCase()));
+
+  // ---- the hero ------------------------------------------------------------
+  //
+  // The hero is the direct child of <main> that carries the page's first
+  // painted h1. Not a class, not a nth-child: the section the masthead heading
+  // is in is what a reader calls the hero, and finding it that way survives any
+  // wrapper the implementation chooses.
+  const mainRoot = document.querySelector('main');
+  const h1All = [...document.querySelectorAll('h1')];
+  const h1Painted = h1All.filter((h) => visible(h) && norm(h.textContent) !== '');
+  const sectionEls = mainRoot === null ? [] : [...mainRoot.children].filter((el) => el.nodeType === 1);
+  let heroEl = null;
+  let heroH1 = null;
+  for (const s of sectionEls) {
+    const h = h1Painted.find((x) => s.contains(x));
+    if (h !== undefined) { heroEl = s; heroH1 = h; break; }
+  }
+
+  // ---- the drawing in the hero --------------------------------------------
+  const heroSvgs = heroEl === null ? [] : [...heroEl.querySelectorAll('svg')];
+  const heroDrawings = heroSvgs.map(describeSvg);
+  const paintedHeroDrawings = heroDrawings.filter((d) => d.painted);
+  const glyphIndex = paintedHeroDrawings.length === 1 ? heroDrawings.findIndex((d) => d.painted) : -1;
+  const glyphEl = glyphIndex === -1 ? null : heroSvgs[glyphIndex];
+
+  // ---- the text block ------------------------------------------------------
+  //
+  // THE OPERATOR'S "ACTUAL BLOCK", measured rather than named: walk up from the
+  // h1 while the parent is still inside the hero, is not the hero itself, and
+  // does not contain the drawing. The last element that holds is the block the
+  // glyph is set beside. If the implementation left the eyebrow and the subline
+  // as siblings of the glyph rather than grouping them, this resolves to the h1
+  // alone and the height contract fails - which is the correct red, because
+  // that is not the block the operator described.
+  let textBlockEl = null;
+  if (heroEl !== null && heroH1 !== null) {
+    let node = heroH1;
+    for (;;) {
+      const parent = node.parentElement;
+      if (parent === null || parent === heroEl || !heroEl.contains(parent)) break;
+      if (glyphEl !== null && parent.contains(glyphEl)) break;
+      node = parent;
+    }
+    textBlockEl = node;
+  }
+  const ownText = (el) => norm([...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.nodeValue).join(' '));
+  const textBearing = textBlockEl === null ? [] : [textBlockEl, ...textBlockEl.querySelectorAll('*')]
+    .filter((el) => visible(el) && ownText(el) !== '')
+    .map((el) => named(el));
+
+  // ---- the pictures the pair could be centred in ---------------------------
+  //
+  // Same definition of a cover this file already uses: an <img>, or an element
+  // painting a background-image with a url() in it, big enough to set type
+  // over. A gradient is not a photograph. The frame is CHOSEN in node, not
+  // here, so the choice is a thing a control rod can drive.
+  const coverScan = heroEl === null ? [] : [heroEl, ...heroEl.querySelectorAll('*')];
+  const covers = [];
+  for (const el of coverScan) {
+    const isImg = String(el.tagName || '').toLowerCase() === 'img';
+    const bgi = String(getComputedStyle(el).backgroundImage || 'none');
+    if (!isImg && !bgi.includes('url(')) continue;
+    const box = boxOf(el);
+    const areaShare = round3((box.width * box.height) / (vw * vh));
+    covers.push({
+      kind: isImg ? 'img' : 'background-image',
+      name: named(el),
+      box,
+      areaShare,
+      painted: visible(el),
+      why: whyHidden(el),
+      qualifies: visible(el) && areaShare >= minAreaShare,
+    });
+  }
+
+  // ---- what the hero says in type -----------------------------------------
+  //
+  // textContent, never innerText: innerText APPLIES text-transform, and this
+  // theme uppercases every heading, so an innerText read would be comparing
+  // against a string the source never wrote. Every painted text node inside the
+  // hero is collected, svg <text> runs included, because a wordmark drawn as
+  // type is type a reader sees. Nodes the page lays out but never paints are
+  // COUNTED and excluded, so the denominator can never shrink in silence.
+  const pieces = [];
+  const heroTextNodes = [];
+  let hiddenTextNodes = 0;
+  let svgRunNodes = 0;
+  if (heroEl !== null) {
+    const walker = document.createTreeWalker(heroEl, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n !== null; n = walker.nextNode()) {
+      const parent = n.parentElement;
+      if (parent === null) continue;
+      const tag = String(parent.tagName || '').toLowerCase();
+      if (tag === 'script' || tag === 'style') continue;
+      const t = norm(n.nodeValue);
+      if (t === '') continue;
+      if (!visible(parent)) { hiddenTextNodes += 1; continue; }
+      if (tag === 'text') svgRunNodes += 1;
+      heroTextNodes.push(named(parent));
+      pieces.push(t);
+    }
+  }
+  const heroText = norm(pieces.join(' '));
+  const needle = String(companyName).toLowerCase();
+  const hay = heroText.toLowerCase();
+  let occurrences = 0;
+  if (needle !== '') {
+    for (let i = hay.indexOf(needle); i !== -1; i = hay.indexOf(needle, i + needle.length)) occurrences += 1;
+  }
+  // WHICH elements carry it, for a reader of a failure. The deepest painted
+  // element whose own subtree text carries the name, so an ancestor is never
+  // reported as a second copy of its child. The TEXT itself is not printed:
+  // page copy could contain a token the diagnostic seal refuses, and a name
+  // beside a count is enough to act on.
+  const carriers = [];
+  if (heroEl !== null && needle !== '') {
+    for (const el of [heroEl, ...heroEl.querySelectorAll('*')]) {
+      if (!visible(el)) continue;
+      if (!norm(el.textContent).toLowerCase().includes(needle)) continue;
+      const deeper = [...el.querySelectorAll('*')].some((c) => visible(c) && norm(c.textContent).toLowerCase().includes(needle));
+      if (!deeper) carriers.push(named(el));
+    }
+  }
+
+  return {
+    viewport: { innerWidth: vw, innerHeight: vh, scrollY: window.scrollY, documentHeight: document.documentElement.scrollHeight },
+    mainPresent: mainRoot !== null,
+    sectionCount: sectionEls.length,
+    h1Total: h1All.length,
+    h1Painted: h1Painted.length,
+    hero: {
+      present: heroEl !== null,
+      name: heroEl === null ? '(no section under <main> carries a painted h1)' : named(heroEl),
+      box: heroEl === null ? NO_BOX : boxOf(heroEl),
+    },
+    drawings: {
+      total: heroDrawings.length,
+      painted: paintedHeroDrawings.length,
+      hidden: heroDrawings.length - paintedHeroDrawings.length,
+      list: heroDrawings.map((d) => ({ name: d.name, painted: d.painted, why: d.why, box: d.box, rects: d.rectKeys.length, runs: d.textRuns.length })),
+    },
+    glyph: {
+      present: glyphIndex !== -1,
+      name: glyphIndex === -1 ? '(no single painted drawing in the hero)' : heroDrawings[glyphIndex].name,
+      box: glyphIndex === -1 ? NO_BOX : heroDrawings[glyphIndex].box,
+      rectKeys: glyphIndex === -1 ? [] : heroDrawings[glyphIndex].rectKeys,
+      textRuns: glyphIndex === -1 ? [] : heroDrawings[glyphIndex].textRuns,
+    },
+    textBlock: {
+      present: textBlockEl !== null,
+      name: textBlockEl === null ? '(no painted h1 under <main> to walk up from)' : named(textBlockEl),
+      box: textBlockEl === null ? NO_BOX : boxOf(textBlockEl),
+      textBearing,
+    },
+    masthead: {
+      headerPresent: headerRoot !== null,
+      svgTotal: headerDrawings.length,
+      lockupCount: lockups.length,
+      lockup: lockups.length === 1
+        ? { present: true, name: lockups[0].name, box: lockups[0].box, rectKeys: lockups[0].rectKeys, textRuns: lockups[0].textRuns }
+        : { present: false, name: '(no single painted drawing in the masthead is named for the business)', box: NO_BOX, rectKeys: [], textRuns: [] },
+      list: headerDrawings.map((d) => ({ name: d.name, painted: d.painted, why: d.why, rects: d.rectKeys.length, runs: d.textRuns.length, accessibleName: d.accessibleName.slice(0, 40) })),
+    },
+    covers,
+    heroText: {
+      chars: heroText.length,
+      nodes: heroTextNodes.length,
+      hiddenNodes: hiddenTextNodes,
+      svgRunNodes,
+      occurrences,
+      carriers: carriers.slice(0, 6),
+    },
+  };
+};
+
+// One door to every hero reading, with the same two viewport self-checks the
+// cover reading goes through and for the same reason: a resize that silently
+// no-ops hands back confident numbers from a viewport nobody asked for.
+async function heroSnapshotAt(url, viewport, label) {
+  const browser = await browserOrFail();
+  await browser.viewport(viewport.width, viewport.height);
+  await browser.goto(url);
+  const settle = await browser.evaluate(SETTLE_IMAGES);
+  const snapshot = await browser.evaluate(HERO_PAIR_SNAPSHOT, MIN_COVER_AREA_SHARE, COMPANY_NAME);
+  const where = `${label} at ${vpLabel(viewport)}`;
+  assertViewportMatches(snapshot.viewport, viewport, where);
+  const reported = await browser.evaluate(REPORT_VIEWPORT);
+  assertViewportMatches(reported, viewport, `${where}, re-read after the hero snapshot`);
+  const measured = {
+    width: viewport.width,
+    height: viewport.height,
+    innerWidth: reported.innerWidth,
+    innerHeight: reported.innerHeight,
+    scrollY: reported.scrollY,
+    documentHeight: reported.documentHeight,
+  };
+  return { ...snapshot, settle, label, requested: { ...viewport }, viewport: measured };
+}
+
+// --- shared shapes for the five hero judgements ----------------------------
+
+const pct = (share) => `${Math.round(share * 1000) / 10} percent`;
+const boxLabel = (b) => `${b.width}x${b.height} at left ${b.left}px, top ${b.top}px`;
+const centreOf = (b) => ({ x: Math.round(((b.left + b.right) / 2) * 10) / 10, y: Math.round(((b.top + b.bottom) / 2) * 10) / 10 });
+const unionOf = (a, b) => {
+  const left = Math.min(a.left, b.left);
+  const top = Math.min(a.top, b.top);
+  const right = Math.max(a.right, b.right);
+  const bottom = Math.max(a.bottom, b.bottom);
+  return { left, top, right, bottom, width: Math.round((right - left) * 10) / 10, height: Math.round((bottom - top) * 10) / 10 };
+};
+
+// The census EVERY hero judgement opens with, so no verdict below can be read
+// without the denominator it was reached over.
+function heroCensus(snapshot, vp) {
+  const d = snapshot.drawings;
+  const t = snapshot.textBlock;
+  return `examined the ${snapshot.sectionCount} direct child section(s) of <main> at ${vp.innerWidth}x${vp.innerHeight} and found ${snapshot.h1Painted} painted h1 of ${snapshot.h1Total} in the document; the hero is ${snapshot.hero.name} (${boxLabel(snapshot.hero.box)}); it carries ${d.total} inline <svg> element(s), ${d.painted} of them painted and ${d.hidden} laid out but NOT painted where a reader can see them; the text block resolved to ${t.name} (${boxLabel(t.box)}) carrying ${t.textBearing.length} painted text-bearing element(s)`;
+}
+
+// A pair judgement can only speak once BOTH boxes exist. These three gates are
+// shared so every one of them refuses the same empty worlds in the same words,
+// and none of them can read as a pass over a hero that has nothing in it.
+function pairPreconditionFailure(snapshot, vp, contract) {
+  const where = `at ${vp.innerWidth}x${vp.innerHeight} on ${snapshot.label}`;
+  if (snapshot.mainPresent !== true) {
+    return `CONTRACT: ${contract} -> WORLD: ${where}, the page renders no <main> element at all, so 0 sections were examined -> FAILURE: there is no hero to measure and a check over nothing must not read as a pass`;
+  }
+  if (snapshot.hero.present !== true) {
+    return `CONTRACT: ${contract} -> WORLD: ${where}, <main> carries ${snapshot.sectionCount} direct child section(s) and ${snapshot.h1Painted} of the document's ${snapshot.h1Total} h1 element(s) are painted, and no section carries one -> FAILURE: the hero is identified as the section holding the page's first painted h1, and there is no such section, so nothing was measured`;
+  }
+  if (snapshot.glyph.present !== true) {
+    const list = snapshot.drawings.list.map((s) => `${s.name} (${s.painted ? 'painted' : s.why}, ${s.rects} rect(s), ${s.runs} type run(s), ${boxLabel(s.box)})`).join('; ');
+    return `CONTRACT: ${contract} -> WORLD: ${heroCensus(snapshot, vp)} -> FAILURE: the hero carries ${snapshot.drawings.painted} painted drawing(s) where exactly 1 is needed before "the glyph" names anything at all${list === '' ? ', and it draws nothing but type' : `: ${list}`}`;
+  }
+  if (snapshot.textBlock.present !== true) {
+    return `CONTRACT: ${contract} -> WORLD: ${heroCensus(snapshot, vp)} -> FAILURE: no text block could be resolved, so there is nothing for the glyph to stand beside and no verdict is returned`;
+  }
+  if (snapshot.glyph.box.height <= 0 || snapshot.textBlock.box.height <= 0) {
+    return `CONTRACT: ${contract} -> WORLD: ${heroCensus(snapshot, vp)} -> FAILURE: the glyph's box measures ${boxLabel(snapshot.glyph.box)} and the text block's ${boxLabel(snapshot.textBlock.box)}; a box with no height is not a rendering, so no comparison between them means anything`;
+  }
+  return null;
+}
+
+// --- 5. the glyph and the text block stand on ONE axis ---------------------
+//
+// CONTRACT: at 1440x900 the hero renders the drawing and the text block beside
+// each other: their vertical extents overlap by at least
+// PAIR_VERTICAL_OVERLAP_SHARE of the shorter box and their horizontal extents
+// do not overlap at all.
+// WORLD: today the hero carries no drawing whatsoever - the cover's inner
+// container holds one group of eyebrow, h1 and subline and nothing else.
+// FAILURE: the operator asked for the logo alongside the text and got a column.
+
+const PAIR_AXIS_CONTRACT = `the hero sets the mark glyph and the text block side by side on ONE axis at 1440x900: their vertical extents overlap by at least ${pct(PAIR_VERTICAL_OVERLAP_SHARE)} of the shorter of the two boxes, and their horizontal extents overlap by no more than ${PAIR_HORIZONTAL_OVERLAP_TOLERANCE_PX}px. This is measured as geometry and never as DOM adjacency, because two siblings in source order are stacked or beside each other depending on one display declaration and adjacency is therefore not a layout fact`;
+
+function judgeHeroPairAxisRaw(snapshot) {
+  const vp = viewportOf(snapshot);
+  const early = pairPreconditionFailure(snapshot, vp, PAIR_AXIS_CONTRACT);
+  if (early !== null) return { ok: false, message: early };
+  const g = snapshot.glyph.box;
+  const t = snapshot.textBlock.box;
+  // Clamped at zero on purpose: two boxes that do not meet have NO overlap, and
+  // a negative one reported as a share would read as a small overlap rather
+  // than as none at all.
+  const verticalOverlap = Math.max(0, Math.round((Math.min(g.bottom, t.bottom) - Math.max(g.top, t.top)) * 10) / 10);
+  const shorter = Math.min(g.height, t.height);
+  const overlapShare = shorter > 0 ? verticalOverlap / shorter : 0;
+  const horizontalOverlap = Math.round((Math.min(g.right, t.right) - Math.max(g.left, t.left)) * 10) / 10;
+  const world = `${heroCensus(snapshot, vp)}; the glyph ${snapshot.glyph.name} measures ${boxLabel(g)} and the text block ${boxLabel(t)}; their vertical extents overlap by ${verticalOverlap}px, which is ${pct(overlapShare)} of the shorter box (${shorter}px), and their horizontal extents overlap by ${horizontalOverlap}px (a negative number there is a clear gap between the two boxes, which is what a pair standing beside each other looks like)`;
+  const problems = [];
+  if (!(overlapShare >= PAIR_VERTICAL_OVERLAP_SHARE)) {
+    problems.push(`${pct(overlapShare)} of vertical overlap against the ${pct(PAIR_VERTICAL_OVERLAP_SHARE)} owed, so the two are on different lines rather than on one axis`);
+  }
+  if (horizontalOverlap > PAIR_HORIZONTAL_OVERLAP_TOLERANCE_PX) {
+    problems.push(`${horizontalOverlap}px of horizontal overlap against the ${PAIR_HORIZONTAL_OVERLAP_TOLERANCE_PX}px allowed, so the drawing is behind or on top of the type rather than beside it`);
+  }
+  if (problems.length > 0) {
+    return { ok: false, message: `CONTRACT: ${PAIR_AXIS_CONTRACT} -> WORLD: ${world} -> FAILURE: ${problems.join('; ')}` };
+  }
+  return { ok: true, message: `CONTRACT: ${PAIR_AXIS_CONTRACT} -> WORLD: ${world} -> FAILURE: none, the two boxes share a horizontal axis and stand clear of each other` };
+}
+
+const judgeHeroPairAxis = sealed('judgeHeroPairAxis', judgeHeroPairAxisRaw);
+
+// --- 6. the glyph renders at the text block's own height -------------------
+//
+// CONTRACT: the two rendered heights agree within PAIR_HEIGHT_TOLERANCE_SHARE
+// of the taller.
+// WORLD: today there is no glyph at all.
+// FAILURE: "same size" was the operator's phrase, and a mark two thirds the
+// height of the type beside it reads as an afterthought pinned to a headline.
+
+const PAIR_HEIGHT_CONTRACT = `the glyph's RENDERED drawing box and the text block's rendered box are the same size at 1440x900, within ${pct(PAIR_HEIGHT_TOLERANCE_SHARE)} of the taller of the two. The tolerance is a percentage rather than a pixel count because the text block's height is set by font metrics and line-height rounding over an eyebrow, three h1 lines and a subline, which no declared square can be typed to match exactly; at the roughly 430px that block measures at this viewport it allows about 65px, which is less than one h1 line box, and it still catches a glyph at half or twice the height`;
+
+function judgeHeroPairHeightsRaw(snapshot) {
+  const vp = viewportOf(snapshot);
+  const early = pairPreconditionFailure(snapshot, vp, PAIR_HEIGHT_CONTRACT);
+  if (early !== null) return { ok: false, message: early };
+  const gh = snapshot.glyph.box.height;
+  const th = snapshot.textBlock.box.height;
+  const taller = Math.max(gh, th);
+  const difference = Math.round(Math.abs(gh - th) * 10) / 10;
+  const share = taller > 0 ? difference / taller : 0;
+  const world = `${heroCensus(snapshot, vp)}; the glyph ${snapshot.glyph.name} renders ${gh}px tall and the text block ${th}px tall, a difference of ${difference}px, which is ${pct(share)} of the taller box (${taller}px)`;
+  if (share > PAIR_HEIGHT_TOLERANCE_SHARE) {
+    return { ok: false, message: `CONTRACT: ${PAIR_HEIGHT_CONTRACT} -> WORLD: ${world} -> FAILURE: ${pct(share)} apart against the ${pct(PAIR_HEIGHT_TOLERANCE_SHARE)} allowed, so the two blocks are not the same size and the pair does not read as one composition` };
+  }
+  return { ok: true, message: `CONTRACT: ${PAIR_HEIGHT_CONTRACT} -> WORLD: ${world} -> FAILURE: none, the two boxes are within ${pct(PAIR_HEIGHT_TOLERANCE_SHARE)} of each other` };
+}
+
+const judgeHeroPairHeights = sealed('judgeHeroPairHeights', judgeHeroPairHeightsRaw);
+
+// --- 7. the PAIR is centred in the frame -----------------------------------
+//
+// CONTRACT: the union of the two boxes is centred in the hero's frame on both
+// axes, within PAIR_CENTRE_TOLERANCE_SHARE of the frame's own width and height.
+// WORLD: today there is no pair to centre.
+// FAILURE: "center them in the hero" was the instruction, and a pair centred on
+// one axis only is the shape that looks accidental.
+//
+// THE FRAME is the qualifying cover picture the pair actually sits on - chosen
+// by OVERLAP with the pair, never by the offset being judged - and falls back
+// to the hero section's own box when the hero paints no picture large enough,
+// which is a real state of this site: core/cover with useFeaturedImage paints
+// only its dim when the resolved job carries no thumbnail. The fallback is
+// named in the message, so a reader always knows which box the centring was
+// measured against.
+
+const PAIR_CENTRE_CONTRACT = `the glyph and the text block, taken together as ONE bounding box, sit centred in the hero's frame at 1440x900 within ${pct(PAIR_CENTRE_TOLERANCE_SHARE)} of the frame's own width and of its own height. Both axes are measured, because a pair centred horizontally and sitting high in the frame is the shape a reader cannot tell from a mistake`;
+
+function judgeHeroPairCentredRaw(snapshot) {
+  const vp = viewportOf(snapshot);
+  const early = pairPreconditionFailure(snapshot, vp, PAIR_CENTRE_CONTRACT);
+  if (early !== null) return { ok: false, message: early };
+  const pair = unionOf(snapshot.glyph.box, snapshot.textBlock.box);
+  const covers = Array.isArray(snapshot.covers) ? snapshot.covers : [];
+  const qualifying = covers.filter((c) => c.qualifies);
+  const overlapWith = (b) => {
+    const w = Math.min(pair.right, b.right) - Math.max(pair.left, b.left);
+    const h = Math.min(pair.bottom, b.bottom) - Math.max(pair.top, b.top);
+    return w > 0 && h > 0 ? w * h : 0;
+  };
+  let frame = { box: snapshot.hero.box, source: `the hero section's own box, because ${qualifying.length} of the ${covers.length} picture(s) in the hero cover at least ${pct(MIN_COVER_AREA_SHARE)} of the viewport` };
+  let best = null;
+  for (const c of qualifying) {
+    const area = overlapWith(c.box);
+    if (best === null || area > best.area) best = { cover: c, area: Math.round(area) };
+  }
+  if (best !== null && best.area > 0) {
+    frame = { box: best.cover.box, source: `the cover picture ${best.cover.name} (${best.cover.kind}, ${pct(best.cover.areaShare)} of the viewport), chosen out of ${qualifying.length} qualifying picture(s) by its overlap with the pair (${best.area} square pixels) and never by the offset being judged` };
+  }
+  if (frame.box.width <= 0 || frame.box.height <= 0) {
+    return { ok: false, message: `CONTRACT: ${PAIR_CENTRE_CONTRACT} -> WORLD: ${heroCensus(snapshot, vp)}; the frame resolved to ${frame.source} and measures ${boxLabel(frame.box)} -> FAILURE: a frame with no area cannot have a centre, so no offset was computed and this must not read as a pass` };
+  }
+  const pairCentre = centreOf(pair);
+  const frameCentre = centreOf(frame.box);
+  const dx = Math.round(Math.abs(pairCentre.x - frameCentre.x) * 10) / 10;
+  const dy = Math.round(Math.abs(pairCentre.y - frameCentre.y) * 10) / 10;
+  const shareX = dx / frame.box.width;
+  const shareY = dy / frame.box.height;
+  const world = `${heroCensus(snapshot, vp)}; the pair's bounding box is ${pair.width}x${pair.height} at left ${pair.left}px, top ${pair.top}px, centred on ${pairCentre.x}, ${pairCentre.y}; the frame is ${frame.source}, measuring ${boxLabel(frame.box)} and centred on ${frameCentre.x}, ${frameCentre.y}; the pair is off centre by ${dx}px horizontally (${pct(shareX)} of the frame's width) and ${dy}px vertically (${pct(shareY)} of its height)`;
+  const problems = [];
+  if (shareX > PAIR_CENTRE_TOLERANCE_SHARE) problems.push(`${pct(shareX)} off horizontally against the ${pct(PAIR_CENTRE_TOLERANCE_SHARE)} allowed`);
+  if (shareY > PAIR_CENTRE_TOLERANCE_SHARE) problems.push(`${pct(shareY)} off vertically against the ${pct(PAIR_CENTRE_TOLERANCE_SHARE)} allowed`);
+  if (problems.length > 0) {
+    return { ok: false, message: `CONTRACT: ${PAIR_CENTRE_CONTRACT} -> WORLD: ${world} -> FAILURE: ${problems.join('; ')}` };
+  }
+  return { ok: true, message: `CONTRACT: ${PAIR_CENTRE_CONTRACT} -> WORLD: ${world} -> FAILURE: none, the pair is centred on both axes within ${pct(PAIR_CENTRE_TOLERANCE_SHARE)} of the frame` };
+}
+
+const judgeHeroPairCentred = sealed('judgeHeroPairCentred', judgeHeroPairCentredRaw);
+
+// --- 8. at 390 the pair STACKS ---------------------------------------------
+//
+// CONTRACT: at 390x844 the glyph's box lies entirely above the text block's and
+// the two share a centre line.
+// WORLD: today there is no glyph at either viewport.
+// FAILURE: a side by side at 390 leaves the h1 about 170px of column, which
+// breaks the name across five or six lines.
+
+const PAIR_STACK_CONTRACT = `at ${MOBILE.width}x${MOBILE.height} the pair STACKS: the glyph's box lies entirely above the text block's, within ${STACK_ORDER_TOLERANCE_PX}px for sub-pixel drift, and the two share a centre line within ${pct(STACK_CENTRE_TOLERANCE_SHARE)} of the viewport width. A side by side at this width leaves the h1 a fraction of the column and crushes it, so the pairing contract at 1440 must NOT hold here and this rod says which shape replaces it rather than leaving the phone unmeasured`;
+
+function judgeHeroPairStacksRaw(snapshot) {
+  const vp = viewportOf(snapshot);
+  const early = pairPreconditionFailure(snapshot, vp, PAIR_STACK_CONTRACT);
+  if (early !== null) return { ok: false, message: early };
+  const g = snapshot.glyph.box;
+  const t = snapshot.textBlock.box;
+  const overhang = Math.round((g.bottom - t.top) * 10) / 10;
+  const gCentre = centreOf(g).x;
+  const tCentre = centreOf(t).x;
+  const dx = Math.round(Math.abs(gCentre - tCentre) * 10) / 10;
+  const allowed = Math.round(STACK_CENTRE_TOLERANCE_SHARE * vp.innerWidth * 10) / 10;
+  const world = `${heroCensus(snapshot, vp)}; the glyph ${snapshot.glyph.name} measures ${boxLabel(g)} and the text block ${boxLabel(t)}; the glyph's bottom edge sits ${overhang}px past the text block's top edge and their centre lines are ${dx}px apart against the ${allowed}px allowed at this viewport`;
+  const problems = [];
+  if (overhang > STACK_ORDER_TOLERANCE_PX) {
+    problems.push(`the glyph does not lie entirely above the text block: its bottom overhangs by ${overhang}px against the ${STACK_ORDER_TOLERANCE_PX}px allowed, so at this width the two are still side by side or overlapping`);
+  }
+  if (dx > allowed) {
+    problems.push(`the two centre lines are ${dx}px apart, ${pct(dx / vp.innerWidth)} of the ${vp.innerWidth}px viewport, against the ${pct(STACK_CENTRE_TOLERANCE_SHARE)} allowed`);
+  }
+  if (problems.length > 0) {
+    return { ok: false, message: `CONTRACT: ${PAIR_STACK_CONTRACT} -> WORLD: ${world} -> FAILURE: ${problems.join('; ')}` };
+  }
+  return { ok: true, message: `CONTRACT: ${PAIR_STACK_CONTRACT} -> WORLD: ${world} -> FAILURE: none, the glyph stands above the text block and both stand on one centre line` };
+}
+
+const judgeHeroPairStacks = sealed('judgeHeroPairStacks', judgeHeroPairStacksRaw);
+
+// --- 9. the hero says the name ONCE, as type -------------------------------
+//
+// CONTRACT: the painted text inside the hero carries the company name exactly
+// HERO_NAME_RENDERINGS time(s), svg <text> runs counted in.
+// WORLD: today the hero carries one h1 and no drawing, so it says the name
+// once. This rod PINS that rather than driving it, and it is written down here
+// because a rod that cannot fail on today's tree must never be reported as one
+// that drives the change.
+// FAILURE: the whole LOCKUP dropped beside the heading, which renders GROVES
+// and RESIDENTIAL FRAMING as type and makes the frame say the name twice. That
+// is the substitution this contract exists to catch, and the control rod below
+// drives exactly it.
+
+const HERO_NAME_CONTRACT = `the hero carries exactly ${HERO_NAME_RENDERINGS} rendering of "${COMPANY_NAME}" as type. An svg <text> run counts, because a wordmark drawn as type is type a reader sees and a text walker reads; the glyph, having no text runs at all, contributes zero, which is the entire reason the hero takes the GLYPH and not the lockup. The count is over textContent rather than innerText, because this theme uppercases every heading with text-transform and innerText would be comparing against a string the source never wrote`;
+
+function judgeHeroNameTypeRaw(snapshot) {
+  const vp = viewportOf(snapshot);
+  const where = `at ${vp.innerWidth}x${vp.innerHeight} on ${snapshot.label}`;
+  if (snapshot.mainPresent !== true || snapshot.hero.present !== true) {
+    return { ok: false, message: `CONTRACT: ${HERO_NAME_CONTRACT} -> WORLD: ${where}, <main> is ${snapshot.mainPresent === true ? 'present' : 'absent'} and ${snapshot.h1Painted} of the document's ${snapshot.h1Total} h1 element(s) are painted, and no direct child section of <main> carries one -> FAILURE: there is no hero region to count in, and a count over nothing must not read as a pass` };
+  }
+  const h = snapshot.heroText;
+  const census = `${where}: read ${h.chars} character(s) of painted text across ${h.nodes} text node(s) inside the hero ${snapshot.hero.name}, of which ${h.svgRunNodes} sit inside an svg <text> run; ${h.hiddenNodes} further text node(s) laid out but NOT painted where a reader can see them were excluded from this census; the hero carries ${snapshot.drawings.painted} painted drawing(s) of ${snapshot.drawings.total}`;
+  if (h.nodes === 0 || h.chars === 0) {
+    return { ok: false, message: `CONTRACT: ${HERO_NAME_CONTRACT} -> WORLD: ${census} -> FAILURE: a hero that renders no painted text at all was not measured, and a count of ${h.occurrences} over an empty reading means nothing in either direction` };
+  }
+  const world = `${census}; the name appears ${h.occurrences} time(s), carried by ${h.carriers.length} painted element(s): ${h.carriers.length === 0 ? 'none of them carries it whole, so it is composed across sibling runs' : h.carriers.join(', ')}`;
+  if (h.occurrences !== HERO_NAME_RENDERINGS) {
+    const why = h.occurrences > HERO_NAME_RENDERINGS
+      ? `the frame says the business name ${h.occurrences} times where ${HERO_NAME_RENDERINGS} belongs; a lockup set beside a heading that already reads it is the name twice in one frame, which is what the glyph exists to avoid`
+      : `the frame never says whose site this is in type where ${HERO_NAME_RENDERINGS} rendering belongs; a drawing is not a name a reader or a search result can read`;
+    return { ok: false, message: `CONTRACT: ${HERO_NAME_CONTRACT} -> WORLD: ${world} -> FAILURE: ${why}` };
+  }
+  return { ok: true, message: `CONTRACT: ${HERO_NAME_CONTRACT} -> WORLD: ${world} -> FAILURE: none, the hero states the name exactly ${HERO_NAME_RENDERINGS} time(s)` };
+}
+
+const judgeHeroNameType = sealed('judgeHeroNameType', judgeHeroNameTypeRaw);
+
+// --- 10. the hero draws the GLYPH, and it is the masthead's own drawing ----
+//
+// CONTRACT: the drawing in the hero renders the same stud set as the masthead's
+// lockup, compared as a SET so re-ordering the tags is not a difference and a
+// moved, dropped or invented stud is, and it renders no type run of its own.
+// WORLD: today the hero renders no drawing at all.
+// FAILURE: two drawings that disagree, which is exactly what a mark swap
+// produces the day the geometry is typed in two places.
+//
+// WHY THIS IS THE OUTCOME AND NOT A MECHANISM. Nothing here names a file, a
+// partial, a function or an include. It measures the only thing that actually
+// matters: that what the masthead shows and what the hero shows are the same
+// drawing. Its static half - exactly ONE file under themes/groves types stud
+// geometry, and its studs are the supplied nine - lives in
+// tests/provisioning-and-identity.test.mjs. With both green, a rendered stud
+// that did not come from that one file would have to be typed somewhere else,
+// and the static half forbids that; so editing the one source necessarily moves
+// both renders. Neither half can be satisfied by choosing a filename.
+//
+// THE SELECTION CANNOT BE THE GUARD. The masthead's drawing is picked by its
+// ACCESSIBLE NAME, which is how the served rod already identifies it, and the
+// hero's by being the one painted drawing in the hero. Picking either by its
+// geometry and then comparing geometry would be a gate reading the value it
+// guards, and it would report an agreement it had arranged.
+
+const GLYPH_GEOMETRY_CONTRACT = 'the drawing beside the hero text is the GLYPH of the client\'s own mark and not the lockup: it renders the same stud rects the masthead\'s drawing renders, compared as a set on x, y, width and height, and it renders no <text> run of its own. The lockup carries the wordmark; a lockup in the hero says the name a second time in one frame';
+
+function judgeHeroGlyphGeometryRaw(snapshot) {
+  const vp = viewportOf(snapshot);
+  const where = `at ${vp.innerWidth}x${vp.innerHeight} on ${snapshot.label}`;
+  const m = snapshot.masthead;
+  const mastheadCensus = `the masthead is ${m.headerPresent === true ? 'present' : 'absent'} and carries ${m.svgTotal} inline <svg> element(s), ${m.lockupCount} of them painted and named for the business: ${m.list.length === 0 ? 'none' : m.list.map((s) => `${s.name} (${s.painted ? 'painted' : s.why}, accessible name "${s.accessibleName}", ${s.rects} rect(s), ${s.runs} type run(s))`).join('; ')}`;
+  if (snapshot.hero.present !== true || snapshot.glyph.present !== true) {
+    const list = snapshot.drawings.list.map((s) => `${s.name} (${s.painted ? 'painted' : s.why}, ${s.rects} rect(s), ${s.runs} type run(s))`).join('; ');
+    return { ok: false, message: `CONTRACT: ${GLYPH_GEOMETRY_CONTRACT} -> WORLD: ${where}, the hero is ${snapshot.hero.name} and carries ${snapshot.drawings.painted} painted drawing(s) of ${snapshot.drawings.total}${list === '' ? '' : `: ${list}`}; ${mastheadCensus} -> FAILURE: exactly 1 painted drawing in the hero is needed before its geometry can be compared with anything, and there ${snapshot.drawings.painted === 1 ? 'is 1 but no hero was resolved' : `are ${snapshot.drawings.painted}`}` };
+  }
+  const heroKeys = snapshot.glyph.rectKeys.slice().sort();
+  const mastheadKeys = m.lockup.rectKeys.slice().sort();
+  if (m.lockup.present !== true || mastheadKeys.length === 0) {
+    return { ok: false, message: `CONTRACT: ${GLYPH_GEOMETRY_CONTRACT} -> WORLD: ${where}, ${mastheadCensus}; the hero's drawing ${snapshot.glyph.name} renders ${heroKeys.length} rect(s) -> FAILURE: the masthead offers ${mastheadKeys.length} stud(s) to compare against, so there is no second render to agree with and a comparison against an empty set would pass whatever the hero drew` };
+  }
+  const missing = mastheadKeys.filter((k) => !heroKeys.includes(k));
+  const extra = heroKeys.filter((k) => !mastheadKeys.includes(k));
+  const runs = snapshot.glyph.textRuns;
+  const world = `${where}: ${mastheadCensus}; the hero's drawing ${snapshot.glyph.name} renders ${heroKeys.length} rect(s) and ${runs.length} <text> run(s); the masthead's drawing ${m.lockup.name} renders ${mastheadKeys.length} rect(s) and ${m.lockup.textRuns.length} <text> run(s); ${mastheadKeys.length - missing.length} of ${mastheadKeys.length} masthead stud(s) are present in the hero and ${extra.length} hero rect(s) are in no masthead stud`;
+  const problems = [];
+  if (missing.length > 0 || extra.length > 0 || heroKeys.length !== mastheadKeys.length) {
+    problems.push(`${missing.length} missing: ${missing.length === 0 ? 'none' : missing.join(' | ')}; ${extra.length} not in the masthead's drawing: ${extra.length === 0 ? 'none' : extra.join(' | ')} - the two bars are showing two different drawings, which is exactly what a mark swap produces the day the geometry is typed in more than one place`);
+  }
+  if (runs.length > 0) {
+    problems.push(`the hero's drawing carries ${runs.length} type run(s) of its own (${runs.map((t) => `"${t}"`).join(', ')}), so it is the LOCKUP and not the glyph, and the frame reads the business name once in the heading and again in the drawing`);
+  }
+  if (problems.length > 0) {
+    return { ok: false, message: `CONTRACT: ${GLYPH_GEOMETRY_CONTRACT} -> WORLD: ${world} -> FAILURE: ${problems.join('; ')}` };
+  }
+  return { ok: true, message: `CONTRACT: ${GLYPH_GEOMETRY_CONTRACT} -> WORLD: ${world} -> FAILURE: none, both drawings render the same ${mastheadKeys.length} stud(s) and the hero's carries no type of its own` };
+}
+
+const judgeHeroGlyphGeometry = sealed('judgeHeroGlyphGeometry', judgeHeroGlyphGeometryRaw);
+
 const SEALED_JUDGEMENTS = [
   ['judgeCoverHeading', judgeCoverHeading],
   ['judgeBandAlternation', judgeBandAlternation],
   ['judgeNoFlatCards', judgeNoFlatCards],
   ['judgeSingleSource', judgeSingleSource],
+  ['judgeHeroPairAxis', judgeHeroPairAxis],
+  ['judgeHeroPairHeights', judgeHeroPairHeights],
+  ['judgeHeroPairCentred', judgeHeroPairCentred],
+  ['judgeHeroPairStacks', judgeHeroPairStacks],
+  ['judgeHeroNameType', judgeHeroNameType],
+  ['judgeHeroGlyphGeometry', judgeHeroGlyphGeometry],
 ];
 
 function readTemplateOrNull() {
@@ -1147,4 +1846,262 @@ test('control rod: this file contains no skip construct anywhere in its own sour
   const found = SKIP_CONSTRUCTS.filter((c) => c.re.test(ownSource));
   assert.deepEqual(found.map((c) => c.label), [], `checked ${SKIP_CONSTRUCTS.length} skip construct(s) against ${ownSource.length} bytes of this file's own source: a live rod that skips when the stack or the browser is down records no measurement and prints beside a pass; found: ${found.map((c) => c.label).join(', ')}`);
   assert.ok(ownSource.includes('This rod does not skip'), `checked this file's own source (${ownSource.length} bytes) for the loud unreachable message: it must state, in the failure the reader actually sees, that an unmeasured site is a failed measurement`);
+});
+
+// ===========================================================================
+// THE HERO PAIR, measured on the rendered front page.
+//
+// Five rendered contracts and one geometry contract. Everything about the
+// glyph is DRIVING: there is no drawing in the hero on this tree at all, so
+// every rod that needs one fails on the reading rather than on the threshold,
+// and the failure names the census it reached that verdict over. The one
+// exception is written down where it sits: the name-as-type count PINS
+// today's single h1 rather than driving anything, and it is here because it is
+// the contract that stops the implementation reaching for the lockup.
+// ===========================================================================
+
+test('front page look: the hero sets the mark glyph and the text block side by side on ONE axis at 1440x900, measured as an overlap of their vertical extents and a horizontal separation rather than as DOM adjacency', async () => {
+  const snap = await heroSnapshotAt(HOME, NARROW, HOME_LABEL);
+  const verdict = judgeHeroPairAxis(snap);
+  assert.ok(verdict.ok, verdict.message);
+});
+
+test('front page look: the mark glyph and the text block render at the same size at 1440x900, their heights within 15 percent of the taller of the two', async () => {
+  const snap = await heroSnapshotAt(HOME, NARROW, HOME_LABEL);
+  const verdict = judgeHeroPairHeights(snap);
+  assert.ok(verdict.ok, verdict.message);
+});
+
+test('front page look: the glyph and the text block, taken as one pair, sit centred in the hero frame at 1440x900 within 5 percent of the frame on BOTH axes', async () => {
+  const snap = await heroSnapshotAt(HOME, NARROW, HOME_LABEL);
+  const verdict = judgeHeroPairCentred(snap);
+  assert.ok(verdict.ok, verdict.message);
+});
+
+test('front page look: at 390x844 the pair STACKS - the glyph lies entirely above the text block and the two share a centre line', async () => {
+  const snap = await heroSnapshotAt(HOME, MOBILE, `${HOME_LABEL}, on the phone`);
+  const verdict = judgeHeroPairStacks(snap);
+  assert.ok(verdict.ok, verdict.message);
+});
+
+test('front page look: the hero carries exactly one rendering of the company name as type at 1440x900, counting an svg <text> run as type a reader sees', async () => {
+  const snap = await heroSnapshotAt(HOME, NARROW, HOME_LABEL);
+  const verdict = judgeHeroNameType(snap);
+  assert.ok(verdict.ok, verdict.message);
+});
+
+test('front page look: the drawing beside the hero text is the GLYPH and not the lockup - the same stud set the masthead renders, compared as a set, and no type run of its own', async () => {
+  const snap = await heroSnapshotAt(HOME, NARROW, HOME_LABEL);
+  const verdict = judgeHeroGlyphGeometry(snap);
+  assert.ok(verdict.ok, verdict.message);
+});
+
+// ===========================================================================
+// Control rods for the six hero judgements. Every one is driven over a fixture
+// page in the SAME real browser, so what each rod catches and what it passes is
+// a thing that fired rather than a thing a comment claims.
+//
+// THE FIXTURE STUDS ARE NOT THE CLIENT'S. Three invented rects stand in for the
+// nine, on purpose: these rods compare the hero's set against the MASTHEAD's
+// set, so the geometry itself is arbitrary here and copying the supplied
+// drawing into a test file would be a second place it is typed - which is the
+// exact defect the static half of this contract forbids.
+// ===========================================================================
+
+const FIXTURE_STUDS = [
+  '<rect x="1" y="2" width="3" height="40"></rect>',
+  '<rect x="7" y="5" width="3" height="37"></rect>',
+  '<rect x="13" y="9" width="3" height="33"></rect>',
+];
+const FIXTURE_STUD_MOVED = '<rect x="1" y="3" width="3" height="40"></rect>';
+const FIXTURE_LOCKUP_RUNS = '<text x="64" y="30" font-size="28">GROVES</text><text x="64.5" y="43" font-size="8">RESIDENTIAL FRAMING</text>';
+// The same two runs written INSIDE a 48 by 48 box, for the fixture that drops
+// a wordmark into the hero. Coordinates outside the viewBox would still be
+// laid out, but a run the browser clips out of the drawing is a weaker thing
+// to build a control rod on than one it plainly paints.
+const GLYPH_TYPE_RUNS = '<text x="2" y="28" font-size="6">GROVES</text><text x="2" y="38" font-size="4">RESIDENTIAL FRAMING</text>';
+
+const fixtureSvg = (viewBox, inner, attrs, style) => `<svg viewBox="${viewBox}" ${attrs} style="${style}">${inner}</svg>`;
+const MASTHEAD_LOCKUP = fixtureSvg('0 0 236 48', `<g>${FIXTURE_STUDS.join('')}</g>${FIXTURE_LOCKUP_RUNS}`, 'role="img" aria-label="Groves Residential Framing"', 'display:block;width:236px;height:48px;fill:currentColor');
+const MASTHEAD_WITHOUT_STUDS = fixtureSvg('0 0 236 48', FIXTURE_LOCKUP_RUNS, 'role="img" aria-label="Groves Residential Framing"', 'display:block;width:236px;height:48px;fill:currentColor');
+
+// The glyph: the same studs, a square box, and no type at all.
+const heroGlyph = (studs, runs, size) => fixtureSvg('0 0 48 48', `<g>${studs.join('')}</g>${runs}`, 'aria-hidden="true"', `display:block;width:${size}px;height:${size}px;fill:currentColor`);
+const GLYPH_400 = heroGlyph(FIXTURE_STUDS, '', 400);
+const GLYPH_200 = heroGlyph(FIXTURE_STUDS, '', 200);
+const GLYPH_WITH_WORDMARK_400 = heroGlyph(FIXTURE_STUDS, GLYPH_TYPE_RUNS, 400);
+const GLYPH_REDRAWN_400 = heroGlyph([FIXTURE_STUD_MOVED, ...FIXTURE_STUDS.slice(1)], '', 400);
+
+const textBlockFixture = (width, height) => `<div style="display:flex;flex-direction:column;justify-content:center;gap:16px;width:${width}px;height:${height}px"><p style="margin:0;font-size:14px">Sonoma, Marin and Napa Counties</p><h1 style="margin:0;font-size:64px;line-height:1">Groves Residential Framing</h1><p style="margin:0;font-size:16px">Thirty years in the trade.</p></div>`;
+const TEXT_BLOCK_400 = textBlockFixture(560, 400);
+const TEXT_BLOCK_PHONE = textBlockFixture(320, 300);
+
+// One page shape, three declarations of difference: which drawing is in the
+// hero, how the pair is laid out, and which masthead the header carries.
+const heroFixturePage = (drawing, rowStyle, textBlock, masthead) => `<body style="margin:0;background:#111111;color:#ffffff"><header style="padding:8px"><span style="display:block">${masthead}</span></header><main style="margin:0"><section style="position:relative;width:100%;height:700px"><img src="${GIF}" alt="a cover frame" style="display:block;position:absolute;left:0;top:0;width:100%;height:100%"><div style="position:absolute;left:0;top:0;width:100%;height:100%;display:flex;${rowStyle}">${drawing}${textBlock}</div></section></main>`;
+
+const CENTRED_ROW = 'align-items:center;justify-content:center;gap:48px';
+const COLUMN = 'flex-direction:column;align-items:center;justify-content:center;gap:24px';
+
+const PAIR_COMPOSED = heroFixturePage(GLYPH_400, CENTRED_ROW, TEXT_BLOCK_400, MASTHEAD_LOCKUP);
+const PAIR_STACKED_AT_DESKTOP = heroFixturePage(GLYPH_400, COLUMN, TEXT_BLOCK_400, MASTHEAD_LOCKUP);
+const PAIR_HALF_HEIGHT_GLYPH = heroFixturePage(GLYPH_200, CENTRED_ROW, TEXT_BLOCK_400, MASTHEAD_LOCKUP);
+const PAIR_PUSHED_LEFT = heroFixturePage(GLYPH_400, 'align-items:center;justify-content:flex-start;gap:48px', TEXT_BLOCK_400, MASTHEAD_LOCKUP);
+const HERO_WITH_NO_DRAWING = heroFixturePage('', CENTRED_ROW, TEXT_BLOCK_400, MASTHEAD_LOCKUP);
+const HERO_WITH_TWO_DRAWINGS = heroFixturePage(`${GLYPH_400}<svg viewBox="0 0 10 10" aria-hidden="true" style="display:block;width:40px;height:40px"><circle cx="5" cy="5" r="4"></circle></svg>`, CENTRED_ROW, TEXT_BLOCK_400, MASTHEAD_LOCKUP);
+const HERO_CARRIES_THE_LOCKUP = heroFixturePage(GLYPH_WITH_WORDMARK_400, CENTRED_ROW, TEXT_BLOCK_400, MASTHEAD_LOCKUP);
+const HERO_REDRAWS_THE_MARK = heroFixturePage(GLYPH_REDRAWN_400, CENTRED_ROW, TEXT_BLOCK_400, MASTHEAD_LOCKUP);
+const MASTHEAD_HAS_NO_STUDS = heroFixturePage(GLYPH_400, CENTRED_ROW, TEXT_BLOCK_400, MASTHEAD_WITHOUT_STUDS);
+
+const PHONE_STACKED = heroFixturePage(GLYPH_200, COLUMN, TEXT_BLOCK_PHONE, MASTHEAD_LOCKUP);
+const PHONE_SIDE_BY_SIDE = heroFixturePage(GLYPH_200, CENTRED_ROW, TEXT_BLOCK_PHONE, MASTHEAD_LOCKUP);
+const PHONE_STACKED_OFF_AXIS = heroFixturePage(GLYPH_200, 'flex-direction:column;align-items:flex-start;justify-content:center;gap:24px', TEXT_BLOCK_PHONE, MASTHEAD_LOCKUP);
+
+test('control rod: the side-by-side judgement passes a glyph beside the text block, catches the same two boxes stacked in a column, catches a hero carrying no drawing at all, and refuses a hero carrying two', async () => {
+  const composed = await heroSnapshotAt(fixture(PAIR_COMPOSED), NARROW, 'composed-pair fixture');
+  const rComposed = judgeHeroPairAxis(composed);
+  assert.equal(rComposed.ok, true, `a 400px glyph beside a 400px text block, both centred on one axis, is the shape this contract asks for and must pass: ${rComposed.message}`);
+  assert.match(rComposed.message, /their vertical extents overlap by 400px, which is 100 percent of the shorter box \(400px\)/, 'the passing message must report the overlap it measured and its share of the shorter box, which is the whole quantity this contract turns on');
+  assert.match(rComposed.message, /their horizontal extents overlap by -48px/, 'the passing message must report the horizontal separation too, so a reader can tell a pair standing clear from a pair overlapping');
+
+  const stacked = await heroSnapshotAt(fixture(PAIR_STACKED_AT_DESKTOP), NARROW, 'stacked-at-desktop fixture');
+  const rStacked = judgeHeroPairAxis(stacked);
+  assert.equal(rStacked.ok, false, `the same two boxes in a column are exactly what the operator did not ask for at this width, and must be caught: ${rStacked.message}`);
+  assert.match(rStacked.message, /0 percent of vertical overlap against the 60 percent owed/, 'the failure must report the overlap share it measured against the share owed');
+
+  // The pair above is the whole argument, so it is worth saying out loud: the
+  // caught page and the passed page differ in ONE declaration.
+  assert.equal(PAIR_COMPOSED.replace(CENTRED_ROW, COLUMN), PAIR_STACKED_AT_DESKTOP, 'sanity: swap the row declaration for the column declaration and the two pages must be byte-identical, or the caught page and the passed page differ in something this rod did not name');
+
+  const none = await heroSnapshotAt(fixture(HERO_WITH_NO_DRAWING), NARROW, 'no-drawing fixture');
+  const rNone = judgeHeroPairAxis(none);
+  assert.equal(rNone.ok, false, "todays real shape - a hero carrying a heading and no drawing at all - must be caught rather than passing on an empty comparison");
+  assert.match(rNone.message, /the hero carries 0 painted drawing\(s\) where exactly 1 is needed/, 'the empty failure must report its own denominator');
+
+  const two = await heroSnapshotAt(fixture(HERO_WITH_TWO_DRAWINGS), NARROW, 'two-drawings fixture');
+  const rTwo = judgeHeroPairAxis(two);
+  assert.equal(rTwo.ok, false, 'two painted drawings in the hero make "the glyph" ambiguous, and measuring an arbitrary one of them must not read as a pass');
+  assert.match(rTwo.message, /the hero carries 2 painted drawing\(s\)/, 'the ambiguity failure must report how many drawings it found');
+});
+
+test('control rod: the same-size judgement passes two 400px boxes, catches a glyph at half the text block height, and reports both heights and the share between them', async () => {
+  const composed = await heroSnapshotAt(fixture(PAIR_COMPOSED), NARROW, 'composed-pair fixture');
+  const rComposed = judgeHeroPairHeights(composed);
+  assert.equal(rComposed.ok, true, `a glyph rendered at the text block's own height is the shape this contract asks for and must pass: ${rComposed.message}`);
+  assert.match(rComposed.message, /renders 400px tall and the text block 400px tall, a difference of 0px, which is 0 percent of the taller box \(400px\)/, 'the passing message must print both measured heights, their difference and its share of the taller box');
+
+  const half = await heroSnapshotAt(fixture(PAIR_HALF_HEIGHT_GLYPH), NARROW, 'half-height-glyph fixture');
+  const rHalf = judgeHeroPairHeights(half);
+  assert.equal(rHalf.ok, false, `a glyph at half the height of the type beside it is not "same size" and must be caught: ${rHalf.message}`);
+  assert.match(rHalf.message, /renders 200px tall and the text block 400px tall/, 'the failure must print both measured heights, not merely that they differ');
+  assert.match(rHalf.message, /50 percent apart against the 15 percent allowed/, 'the failure must name the tolerance it was measured against, stated as a percentage');
+
+  assert.equal(PAIR_COMPOSED.replace(GLYPH_400, GLYPH_200), PAIR_HALF_HEIGHT_GLYPH, 'sanity: the caught page and the passed page must differ only in the size the glyph is drawn at');
+
+  // The tolerance has to be a real gate in BOTH directions: it must not be so
+  // wide that half a text block passes, and not so tight that the composed pair
+  // fails. The two verdicts above are that proof, and this states the middle.
+  const axis = judgeHeroPairAxis(half);
+  assert.equal(axis.ok, true, `the half-height glyph still stands BESIDE the text block, so the axis rod must pass it: that is what proves the two rods measure different things rather than one of them being decoration: ${axis.message}`);
+});
+
+test('control rod: the centring judgement passes a pair centred in its cover, catches the same pair pushed to the left edge, names the frame it measured against, and refuses a frame with no area', async () => {
+  const composed = await heroSnapshotAt(fixture(PAIR_COMPOSED), NARROW, 'composed-pair fixture');
+  const rComposed = judgeHeroPairCentred(composed);
+  assert.equal(rComposed.ok, true, `a pair centred on both axes of the cover it sits on is the instruction, and must pass: ${rComposed.message}`);
+  assert.match(rComposed.message, /the frame is the cover picture img/, 'the passing message must name the frame it measured against, because a centring verdict means nothing without the box it was measured in');
+  assert.match(rComposed.message, /chosen out of 1 qualifying picture\(s\) by its overlap with the pair/, 'the passing message must report how the frame was chosen and out of how many, so it is visible that the frame was not selected by the offset being judged');
+
+  const pushed = await heroSnapshotAt(fixture(PAIR_PUSHED_LEFT), NARROW, 'pair-pushed-left fixture');
+  const rPushed = judgeHeroPairCentred(pushed);
+  assert.equal(rPushed.ok, false, `a pair sitting against the left edge of the frame is not centred in the hero and must be caught: ${rPushed.message}`);
+  assert.match(rPushed.message, /off horizontally against the 5 percent allowed/, 'the failure must name the tolerance it was measured against');
+  assert.match(rPushed.message, /off centre by 216px horizontally/, 'the failure must print the offset it measured in pixels, so a reader can act on it without opening a browser');
+
+  // Vertical centring is half the contract and has to fire on its own, or a
+  // pair centred across and sitting high would pass on the strength of one axis.
+  const high = judgeHeroPairCentred({
+    ...composed,
+    glyph: { ...composed.glyph, box: { ...composed.glyph.box, top: 0, bottom: 400 } },
+    textBlock: { ...composed.textBlock, box: { ...composed.textBlock.box, top: 0, bottom: 400 } },
+  });
+  assert.equal(high.ok, false, 'a pair centred horizontally and sitting at the top of the frame must be caught by the vertical half of this contract');
+  assert.match(high.message, /off vertically against the 5 percent allowed/, 'the vertical failure must name its own tolerance');
+
+  const noFrame = judgeHeroPairCentred({ ...composed, covers: [], hero: { ...composed.hero, box: { top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 } } });
+  assert.equal(noFrame.ok, false, 'a frame with no area has no centre, and a verdict computed against it would be a comparison against nothing');
+  assert.match(noFrame.message, /a frame with no area cannot have a centre/, 'the empty-frame failure must say why no offset was computed');
+});
+
+test('control rod: the stack judgement passes a glyph above the text block at 390x844, catches the two side by side at that width, and catches a stack whose centre lines disagree', async () => {
+  const stacked = await heroSnapshotAt(fixture(PHONE_STACKED), MOBILE, 'stacked-phone fixture');
+  const rStacked = judgeHeroPairStacks(stacked);
+  assert.equal(rStacked.ok, true, `a glyph above a text block, both on one centre line, is the shape the phone is owed and must pass: ${rStacked.message}`);
+  assert.match(rStacked.message, /their centre lines are 0px apart against the 15.6px allowed/, 'the passing message must report the centre-line difference and the tolerance it was measured against at this viewport');
+
+  const beside = await heroSnapshotAt(fixture(PHONE_SIDE_BY_SIDE), MOBILE, 'side-by-side-phone fixture');
+  const rBeside = judgeHeroPairStacks(beside);
+  assert.equal(rBeside.ok, false, `a side by side at 390 leaves the h1 a fraction of the column and must be caught: ${rBeside.message}`);
+  assert.match(rBeside.message, /the glyph does not lie entirely above the text block/, 'the failure must say which half of the stack contract broke');
+
+  assert.equal(PHONE_STACKED.replace(COLUMN, CENTRED_ROW), PHONE_SIDE_BY_SIDE, 'sanity: the caught page and the passed page must differ only in the direction declaration');
+
+  const offAxis = await heroSnapshotAt(fixture(PHONE_STACKED_OFF_AXIS), MOBILE, 'off-axis-phone fixture');
+  const rOffAxis = judgeHeroPairStacks(offAxis);
+  assert.equal(rOffAxis.ok, false, `a glyph stacked above the text block but hung off its left edge shares no centre line with it, and the "both centred" half of this contract has to fire on its own: ${rOffAxis.message}`);
+  assert.match(rOffAxis.message, /centre lines are 60px apart/, 'the off-axis failure must print the distance it measured');
+});
+
+test('control rod: the name-as-type count passes a hero whose only rendering of the name is its heading, catches the full lockup dropped beside that heading, does not count the masthead lockup outside the hero, and refuses a hero with no rendered text', async () => {
+  const composed = await heroSnapshotAt(fixture(PAIR_COMPOSED), NARROW, 'composed-pair fixture');
+  const rComposed = judgeHeroNameType(composed);
+  assert.equal(rComposed.ok, true, `a heading and a glyph that draws no type is one rendering of the name, which is the shape this contract asks for: ${rComposed.message}`);
+  assert.match(rComposed.message, /of which 0 sit inside an svg <text> run/, 'the passing message must report how much of the hero text came from a drawing, because that is the number the lockup would move');
+  assert.match(rComposed.message, /the name appears 1 time\(s\)/, 'the passing message must report the count it reached');
+
+  // THE POINT of scoping this count to the hero: the masthead in the same
+  // fixture draws GROVES and RESIDENTIAL FRAMING as type, and it is not in the
+  // hero, so it must not count. A rod that pooled the document would red on a
+  // page that is correct.
+  assert.equal(composed.masthead.lockup.textRuns.length, 2, `the fixture masthead must actually render its two type runs, or the claim that they were not counted measures nothing; it renders ${composed.masthead.lockup.textRuns.length}`);
+
+  const lockupInHero = await heroSnapshotAt(fixture(HERO_CARRIES_THE_LOCKUP), NARROW, 'lockup-in-the-hero fixture');
+  const rLockup = judgeHeroNameType(lockupInHero);
+  assert.equal(rLockup.ok, false, `the whole lockup set beside a heading that already reads the name says it twice in one frame, and that is the substitution this contract exists to catch: ${rLockup.message}`);
+  assert.match(rLockup.message, /the name appears 2 time\(s\)/, 'the failure must report the count it measured');
+  assert.match(rLockup.message, /of which 2 sit inside an svg <text> run/, 'the failure must report that the second rendering came from a drawing, which is the thing an innerText-blind rod would have missed');
+
+  assert.equal(PAIR_COMPOSED.replace(GLYPH_400, GLYPH_WITH_WORDMARK_400), HERO_CARRIES_THE_LOCKUP, 'sanity: the caught page and the passed page must differ only in whether the drawing carries the two type runs');
+
+  const empty = judgeHeroNameType({ ...composed, heroText: { chars: 0, nodes: 0, hiddenNodes: 0, svgRunNodes: 0, occurrences: 0, carriers: [] } });
+  assert.equal(empty.ok, false, 'a hero that renders no painted text at all was not measured, and a count of zero over an empty reading must not read as a pass');
+  assert.match(empty.message, /a hero that renders no painted text at all was not measured/, 'the empty failure must say why it concluded nothing');
+});
+
+test('control rod: the glyph-geometry judgement passes a hero drawing that renders the masthead drawing\'s own studs, catches one that moved a stud by a single unit, catches the lockup by the type runs it carries, and refuses a masthead with no studs to compare against', async () => {
+  const composed = await heroSnapshotAt(fixture(PAIR_COMPOSED), NARROW, 'composed-pair fixture');
+  const rComposed = judgeHeroGlyphGeometry(composed);
+  assert.equal(rComposed.ok, true, `the same studs in a square box, with no type of its own, is the glyph this contract asks for: ${rComposed.message}`);
+  assert.match(rComposed.message, /3 of 3 masthead stud\(s\) are present in the hero and 0 hero rect\(s\) are in no masthead stud/, 'the passing message must report both sides of its own denominator');
+
+  const redrawn = await heroSnapshotAt(fixture(HERO_REDRAWS_THE_MARK), NARROW, 'redrawn-glyph fixture');
+  const rRedrawn = judgeHeroGlyphGeometry(redrawn);
+  assert.equal(rRedrawn.ok, false, `a stud moved by a single unit means the two bars are showing two different drawings, which is what a mark swap produces the day the geometry is typed in two places: ${rRedrawn.message}`);
+  assert.match(rRedrawn.message, /1 missing: x=1,y=2,w=3,h=40/, 'the failure must name the stud the hero lost, by geometry');
+  assert.match(rRedrawn.message, /1 not in the masthead's drawing: x=1,y=3,w=3,h=40/, 'the failure must name the geometry that is in no masthead stud');
+
+  const lockup = await heroSnapshotAt(fixture(HERO_CARRIES_THE_LOCKUP), NARROW, 'lockup-in-the-hero fixture');
+  const rLockup = judgeHeroGlyphGeometry(lockup);
+  assert.equal(rLockup.ok, false, 'a hero drawing carrying the wordmark is the LOCKUP, and the studs agreeing must not carry it to a pass');
+  assert.match(rLockup.message, /carries 2 type run\(s\) of its own \("GROVES", "RESIDENTIAL FRAMING"\)/, 'the failure must quote the runs that make it a lockup');
+
+  const noStuds = await heroSnapshotAt(fixture(MASTHEAD_HAS_NO_STUDS), NARROW, 'studless-masthead fixture');
+  const rNoStuds = judgeHeroGlyphGeometry(noStuds);
+  assert.equal(rNoStuds.ok, false, 'a masthead rendering no studs offers nothing to agree with, and a set comparison against an empty set would pass whatever the hero drew');
+  assert.match(rNoStuds.message, /the masthead offers 0 stud\(s\) to compare against/, 'the empty failure must report its own denominator');
+
+  // The selection is not the guard: the masthead drawing is chosen by its
+  // accessible name and judged on its geometry, so this rod cannot arrange the
+  // agreement it reports.
+  assert.match(rComposed.message, /accessible name "Groves Residential Framing"/, 'the message must show which drawing was selected and on what, so a reader can see the selection was not made on the value being guarded');
 });

@@ -23,6 +23,94 @@ Text Domain: groves
    What is here is the part a block attribute cannot express: proportions
    between two elements, a grid, a crop, and one piece of state. */
 
+/* -------------------------------------- THIS SHEET'S DEBT TO THEME.JSON
+   THE MASTHEAD AND LOCKUP WORK BELOW REACHES INTO THEME.JSON IN FOUR PLACES,
+   and all four are listed here rather than left to be found in a diff.
+   theme.json is the shared file: it is the one file a re-skin rewrites, every
+   other rung reads it, and tests/theme-structure.test.mjs keeps a rod of its
+   own over it. A dependency on it is a ledger entry, so it gets written down
+   in the sheet that has the dependency.
+
+   WHAT THIS LIST CLAIMS, STATED EXACTLY, because an earlier wording claimed
+   more than a reader could check and a reader caught it. It claims that
+   entries 1 to 4 are the COMPLETE set of theme.json entries the masthead and
+   lockup rules in this file depend on. Entry 5 arrived later, belongs to
+   neither of those two pieces of work, and is listed for the same reason they
+   are rather than being covered by their claim. That is checkable without a diff and without
+   trusting this comment: grep this file for `--wp--custom--header--`,
+   `--wp--custom--hero-lockup--` and `--wp--custom--tap--` and every hit is
+   accounted for by entries 1, 2 and 4, and entry 3 is a global whose effect is
+   named at the masthead rule that depends on it.
+
+   WHAT IT DOES NOT CLAIM is authorship. It does not say which rung wrote which
+   entry, and it is not a substitute for a diff, because a comment cannot be
+   one: nothing a reader can do to these two files tells them who typed a line.
+   Some of these four arrived with the header lock, some with the lockup, and a
+   later rung that adds a fifth dependency adds a fifth entry here whether or
+   not it is the rung that wrote the token. The way to learn what a given
+   change touched is to read that change, not to read this list.
+
+   1. settings.custom.header - `height` and `ground`, reached below as
+      var(--wp--custom--header--height) and var(--wp--custom--header--ground).
+      The height is a floor that binds, and the arithmetic that chose it is
+      set out beside the rule it governs rather than repeated here.
+
+   2. settings.custom.heroLockup - `mark`, `markPhone` and `measure`, reached
+      as var(--wp--custom--hero-lockup--mark), --hero-lockup--mark-phone and
+      --hero-lockup--measure. The lockup section says what each one sizes,
+      and why not one of them is a height.
+
+   3. styles.spacing.padding.top, which is 0. This is the entry that will
+      surprise a later rung, because it is a change to an existing global
+      rather than a new token: the sticky masthead is the first child of
+      .wp-site-blocks and useRootPaddingAwareAlignments moves the root TOP
+      padding onto that element, so any non-zero value there stands the bar
+      down the viewport at rest and the stick snaps it flush on the reader's
+      first scroll. The sides and the bottom are untouched.
+
+   4. settings.custom.tap - `min` and `pad`, reached below as
+      var(--wp--custom--tap--min) and var(--wp--custom--tap--pad). `min` is
+      2.75rem, which is 44px: the enhanced target size WCAG success criterion
+      2.5.5 asks for and the size Apple's guidelines have asked for since the
+      first iPhone. It is declared once because TWO rules in this sheet reach
+      for it, across five selectors between them - the menu button on its own,
+      and then the lockup in either bar, each masthead number, the colophon's
+      site title and the record card's title sharing one body - and five copies
+      of a minimum are five numbers to move the day anybody moves it.
+      `pad` is 0.625rem, which is 10px, and it exists because the menu button
+      is grown to the minimum by PADDING rather than by enlarging the glyph
+      inside it: the navigation block draws a 24px icon, and 24 + 10 + 10 is
+      exactly 44. Growing the drawing instead would have made the icon read as
+      a different mark on a telephone than on a desk.
+
+   5. settings.custom.lede - `phone`, reached below as
+      var(--wp--custom--lede--phone). It is the size the Large-tier lede steps
+      down to inside this sheet's one breakpoint, and it is the only entry here
+      that belongs to neither the masthead nor the lockup, so the completeness
+      claim above does not cover it and does not need to. The arithmetic that
+      chose the number is set out beside the rule it governs, at the foot of
+      the sheet-furniture section, rather than repeated here.
+
+   The first, second, fourth and fifth go through settings.custom, which is exactly
+   the escape hatch THEME LAW 1 points a new literal at: the numbers live in
+   the file a re-skin rewrites and this sheet only ever refers to them. The
+   third is the one that will surprise a later rung, because it is a change to
+   an existing global rather than a new token.
+
+   AND A WARNING ABOUT THE ROD OVER THAT FILE, because it is easy to read as
+   more than it is. The byte-exact re-serialisation check on theme.json proves
+   the file is still in the compiler's own formatting. It does NOT compare the
+   content against any earlier baseline, so it stays green across a legal
+   content edit and it is never evidence that theme.json went untouched.
+
+   NOTHING IN THIS REPOSITORY IS THAT EVIDENCE, AND THAT IS THE POINT OF THIS
+   PARAGRAPH. An earlier draft ended by offering the list above as the proof
+   that file went untouched, which it is not and cannot be: a list is a claim
+   about a file, and a claim by the same hand that made the change is not a
+   check on it. Whether theme.json changed is settled by a diff and by nothing
+   else. What the list above gives a reader is the other thing, the one a diff
+   does not: which entries this sheet would BREAK on if they moved. */
+
 .measure {
 	font-family: var(--wp--preset--font-family--mono);
 }
@@ -85,41 +173,75 @@ button:focus-visible {
 
 /* ------------------------------------------------------------------ header
    Three rows under a hard height budget: the regulated facts, the lockup and
-   the phones, then the menu. The whole bar is sticky, so it has to be opaque:
+   the menu, then both numbers. The whole bar is sticky, so it has to be opaque:
    a translucent masthead sliding over photography is a band of text whose
    contrast against its own ground cannot be resolved by anybody, reader or
-   instrument.
+   instrument. The ground is unconditional for the same reason: there is no
+   state in which this bar is transparent, at the top of the page or anywhere
+   else, so there is no scroll position at which its text is sitting on a
+   ground no instrument can name.
 
-   TWO ELEMENTS, AND WHICH ONE CARRIES WHAT IS THE WHOLE OF THIS SECTION.
+   ONE LOCKED UNIT, ONE HEIGHT, AND THAT IS THE POINT OF THIS SECTION. The bar
+   used to have two heights: a class on the document element dropped the
+   utility strip once the reader had scrolled past the bar's own height, and
+   the bar stood at a shorter declared floor for the rest of the page. That is
+   deleted, and what removed it was a loop rather than a preference.
+
+   Dropping a row SHORTENS THE DOCUMENT. The browser keeps the reader's place
+   by moving the scroll position up by the height that left, and the moved
+   position is back under the threshold, so the row returns, so the document
+   lengthens, so the position moves down again. A reader who stops anywhere
+   near the boundary is standing inside that cycle and watches the masthead
+   flicker for as long as they stay there. It is not a threshold that was
+   tuned wrong; a shortening bar whose own height is the trigger has no
+   threshold that settles. So every row is present at every scroll position:
+   the licence line, the counties, the lockup, both telephone numbers and the
+   menu are all in front of the reader wherever they are on the page, and
+   nothing inside the bar can move or resize relative to the bar itself.
+
+   TWO ELEMENTS, AND WHICH ONE CARRIES WHAT IS THE REST OF THIS SECTION.
    WordPress renders a template part inside a wrapper of its own, so the bar
    arrives as .site-header inside .site-header-outer. The wrapper carries the
-   STICK and nothing else; .site-header carries every declared height, the
+   STICK and nothing else; .site-header carries the declared height, the
    ground and the hairline.
 
-   That split is not a preference. Sticky positioning is bounded by the
+   That split is not a preference either. Sticky positioning is bounded by the
    element's own containing block, so a sticky bar whose parent is exactly its
    own height has no distance to travel and scrolls away like anything else:
-   the stick has to sit on the wrapper. The heights have to sit on the bar,
+   the stick has to sit on the wrapper. The height has to sit on the bar,
    because the bar is the only <header> in the document now that the wrapper
-   is a div, and the live condense contract reads min-height off the outermost
-   <header> it can find. Painting is on the bar as well, so the worst a lost
-   wrapper class can cost is the stick, never a masthead with no ground under
-   its text.
+   is a div, and the live header contract reads the box and the min-height off
+   the outermost <header> it can find. Painting is on the bar as well, so the
+   worst a lost wrapper class can cost is the stick, never a masthead with no
+   ground under its text.
 
-   BOTH NUMBERS WERE CHOSEN FROM THE BAR'S OWN CONTENT, and they are written
-   down here because a declared floor that never binds is a declaration that
-   governs nothing. The rest bar carries 0.5rem of padding top and bottom (8px
-   + 8px), two 0.5rem row gaps (8px + 8px), the utility strip at the x-small
+   THE NUMBER WAS CHOSEN FROM THE BAR'S OWN CONTENT, and it is written down
+   here because a declared floor that never binds is a declaration that
+   governs nothing. The bar carries 0.5rem of padding top and bottom (8px +
+   8px), two 0.5rem row gaps (8px + 8px), the utility strip at the x-small
    tier on body leading (12 x 1.6 = 19.2px), the lockup row at the height
-   style.css gives the mark (2rem = 32px) and the menu at the small tier
-   (14 x 1.6 = 22.4px): 105.6px in total, plus its own padding and the 1px
-   hairline, which the declared height NOW INCLUDES because the height moved
-   onto the padded element from the bare wrapper above it. So 106.6px against
-   the 7rem = 112px theme.json declares: the floor BINDS with 5.4px of slack
-   rather than sitting under the content and doing nothing. Condensed the strip
-   and one gap leave, which is 79.4px, and theme.json declares 5.5rem = 88px,
-   which binds too. The two states therefore differ by a declared 24px as well
-   as by a rendered one.
+   style.css gives the mark (2rem = 32px, which is taller than the telephone
+   numbers beside it at the small tier and therefore sets the row) and the
+   navigation on the row under them at the small tier (14 x 1.6 = 22.4px):
+   105.6px in total, plus the 1px
+   hairline, which the declared height INCLUDES because the height sits on the
+   padded element rather than on the bare wrapper above it. So 106.6px against
+   the 7rem = 112px theme.json declares as --wp--custom--header--height: the
+   floor BINDS with 5.4px of slack rather than sitting under the content and
+   doing nothing. There is no second budget to reconcile it with any more: one
+   state, one arithmetic, and a bar whose measured height is the same number
+   whenever anybody looks at it.
+
+   NONE OF THOSE THREE ROWS MOVED IN THIS RUNG, and that is a decision rather
+   than an oversight. The telephone viewport below needs the mark and the menu
+   button on one line, which they are not here; the reachable way to get that
+   was to move the numbers out of the lockup row in parts/header.html, and
+   markup has no breakpoint, so the same edit would have re-laid the wide
+   masthead that was signed off on 2026-08-06. No rod in this repository states
+   anything about the ARRANGEMENT of this bar - only about its height - so that
+   drift would have shipped green. The rearrangement therefore lives entirely
+   in the media query below, where it applies to the width it was measured for
+   and to no other.
 
    That arithmetic is why box-sizing is stated on the rule rather than left to
    WordPress: the block library does set a group to border-box, but the whole
@@ -129,7 +251,18 @@ button:focus-visible {
 
    The bar is a centred column rather than a plain block, because a min-height
    that binds leaves slack, and slack that all falls under the last row reads
-   as the menu having come loose from the bar. */
+   as the menu having come loose from the bar.
+
+   WHY THE TOP EDGE IS AT THE VIEWPORT'S TOP EDGE IS A THEME.JSON FACT, not a
+   rule in this file, and it is recorded here because this is where a reader
+   will come looking for it. The wrapper is the first child of .wp-site-blocks,
+   and useRootPaddingAwareAlignments moves the root TOP and BOTTOM padding onto
+   .wp-site-blocks itself. A non-zero root padding-top therefore stood the bar
+   that far down the viewport at rest and the stick snapped it flush the
+   instant the reader scrolled: a jump of exactly the root padding, which is
+   the same defect as the condense in a smaller size. styles.spacing.padding.top
+   is 0 for that reason. The sides and the bottom are untouched; nothing sits
+   above the masthead for a top padding to space it from. */
 
 .site-header-outer {
 	position: sticky;
@@ -142,27 +275,9 @@ button:focus-visible {
 	display: flex;
 	flex-direction: column;
 	justify-content: center;
-	min-height: var(--wp--custom--header--rest);
+	min-height: var(--wp--custom--header--height);
 	background-color: var(--wp--custom--header--ground);
 	border-block-end: var(--wp--custom--stroke--hair) solid var(--wp--preset--color--border);
-}
-
-/* The condensed state, toggled on the document element by
-   assets/header-condense.js. The class carries no height of its own: the
-   utility strip leaves, and the bar loses exactly the row it was carrying,
-   which is what gives the reader the screen space back.
-
-   The change is deliberately NOT animated. A height that eases over a third
-   of a second is a height that is neither of its two values while it eases,
-   and a bar whose measured height depends on when you looked at it is a bar
-   nothing can hold to a budget. The strip is there or it is not. */
-
-:root.is-condensed .site-header {
-	min-height: var(--wp--custom--header--condensed);
-}
-
-:root.is-condensed .utility-strip {
-	display: none;
 }
 
 /* The regulated facts, quietest tier, quietest ink: the licence number a
@@ -237,7 +352,14 @@ button:focus-visible {
    The numbers themselves are not typed in the bar either. The plugin block
    renders one paragraph per number out of the options that own them, so the
    row is laid out here rather than by a block attribute: the block's own
-   wrapper is the flex line and each paragraph is an item on it. */
+   wrapper is the flex line and each paragraph is an item on it.
+
+   NO WIDTH IS STATED HERE, deliberately. This group is the right-hand item of
+   the lockup row, and the row's space-between is what puts it at the right
+   edge; a width of 100 percent would make it a flex line of its own and push the pair
+   under the mark at EVERY viewport. The one width where the pair does want its
+   own line is a telephone, and that is declared in the media query that makes
+   that line, on the element that makes it, and nowhere else. */
 
 .header-phones {
 	margin: 0;
@@ -284,6 +406,317 @@ button:focus-visible {
 .wp-block-navigation.site-nav a:hover,
 .wp-block-navigation.site-nav a:focus {
 	color: var(--wp--preset--color--ink);
+}
+
+/* --------------------------------------------- the bar meets the first band
+   THE ONE RULE IN THIS FILE THAT IS ABOUT A GAP RATHER THAN ABOUT A THING.
+   front-page.html says this site is composed of bands that "meet edge to edge
+   the way a printed sheet does", and until this rung they did not: a strip of
+   page ground stood between the masthead and whatever the first band was, on
+   every route, at every viewport, 48px of it. It belonged to no section, it
+   painted the page's own colour, it moved with nothing, and it is what made
+   the bar read as having come loose from the document under it.
+
+   WHERE IT CAME FROM is styles.spacing.blockGap, which is the step between the
+   TOP-LEVEL children of .wp-site-blocks - and this bar's wrapper and <main>
+   are two of those children, so the site's stacking rhythm was being spent
+   once, invisibly, in the one place a band has to start flush.
+
+   WHY THE GLOBAL IS NOT THE THING THAT MOVED, stated because retuning it is
+   the obvious fix and it is the wrong one. That token is read by every stacked
+   block on the site; changing it to close one gap would retune the rhythm of
+   hundreds of blocks that are correct today, to fix two elements. So the rule
+   is stated where the defect is: between the header's wrapper and whatever
+   follows it, and nowhere else. Everything under <main> keeps the step.
+
+   WHAT THIS DOES NOT FORBID is air under the masthead. A band that states its
+   OWN padding still starts flush and pushes its content down, and that padding
+   is the band's: it paints the band's ground and it moves when the band moves.
+   The strip this rule deletes could do neither.
+
+   The selector carries the wrapper's class as well as the root's so it beats
+   the layout rule it is overriding whether or not WordPress wraps that rule in
+   :where(); a tie decided by which stylesheet the browser happened to read
+   last is not a decision this sheet is willing to leave to chance. */
+
+.wp-site-blocks > .site-header-outer + * {
+	margin-block-start: 0;
+}
+
+/* ------------------------------------------- the masthead on a telephone
+   ONE BREAKPOINT, THE ONE THIS SHEET ALREADY SWITCHES AT, and everything in
+   this block is the same bar as above with two facts about a telephone
+   applied to it: a thumb is not a cursor, and 326px is not 1376px.
+
+   THE OPERATOR'S RULING, 2026-08-07, is what this block is stated against and
+   it is not a taste call: "strip stays, tightened". Shown that the bar
+   measured 170px of an 844px screen, he kept the licence line AND the counties
+   sentence visible at all times and asked for the height back out of the bar's
+   own spacing instead, because the regulated CSLB credential has to be above
+   the fold on every page - that is what a licensed contractor carries in
+   advertising. Dropping a row was offered and DECLINED, so nothing here hides
+   one. The bar gets shorter with every row still in it.
+
+   THE ARITHMETIC, THE WAY THE DESK BUDGET ABOVE STATES ITS OWN - AND WITH ONE
+   DIFFERENCE FROM IT THAT IS STATED FIRST BECAUSE IT CHANGES HOW THE NUMBERS
+   BELOW SHOULD BE READ. The desk budget above describes a bar that EXISTS and
+   that the live rods have already read. This table describes one that does
+   NOT: the arrangement it adds up is the arrangement the rules under it
+   create, so there is no reading of it anywhere and there could not be. Every
+   figure below is DERIVED - from the declared tier, the declared leading and
+   the declared minimum - and NOTHING IN IT WAS MEASURED IN A BROWSER. It is
+   the same standing of evidence as the two derived figures in the tap-target
+   block further down this file, which say so about themselves, and it gets the
+   same flag here rather than borrowing the desk budget's confidence by sitting
+   next to it.
+
+   WHAT THAT MEANS FOR THE MARGIN, since the margin is thin. The table lands on
+   132.6px under a 140px ceiling: 7.4px, which is a little over half of one of
+   the strip's 13.8px line boxes. Three ordinary things could spend it and none
+   of them would be a mistake by anybody - a font whose ascent and descent
+   round a line box up rather than down, a browser that resolves the 44px
+   minimum against a border-box the block library sized differently, or the web
+   font arriving with metrics that differ from the fallback the derivation
+   assumed. So this table is a REASON TO EXPECT the rod to pass, not a claim
+   that it does. The live rod at tests-live/responsive.test.mjs is the only
+   thing that settles it, and if it comes back over 140 the first place to look
+   is a line box that grew, not a declaration that is missing.
+
+   Derived for 390x844, where the root inset leaves the bar 326px of width:
+
+     padding, 0.5rem top and bottom .............................  8 +  8
+     the utility strip, two lines at the x-small tier on
+       snug leading (12 x 1.15 = 13.8px), the licence line
+       over the counties sentence, row gap closed ............... 13.8 + 13.8
+     the lockup line: the mark's 2rem drawing in a target at
+       the declared minimum, the menu button beside it at the
+       same minimum ............................................. 44
+     the numbers line: both telephone links at that minimum,
+       side by side, 118 + 16 + 118 = 252px of the 326 ..........  44
+     the step between lines, closed ............................   0 +  0
+     the hairline ..............................................   1
+                                                                 -------
+                                                                  132.6
+
+   against the 140px the live rod judges and the "about 135px" the operator
+   ruled. The 7rem floor does not bind here: at this viewport the content is
+   derived taller than it, which is the one place in this sheet where that is
+   expected to be true and is why the floor is a floor rather than a height.
+   That too is a derivation, and it is worth saying because it is the one line
+   in this block whose failure would be silent: if the content came out SHORTER
+   than 112px the floor would hold the bar at 112px, the rod would still pass,
+   and the arrangement above would be doing less than this comment says.
+
+   THE TWO REQUIREMENTS PULL AGAINST EACH OTHER AND THAT IS THE WHOLE DESIGN
+   PROBLEM OF THIS BLOCK. Growing four targets from 18, 24 and 32px to 44
+   ADDS height to a bar that has to lose 35 of it. It resolves three ways and
+   all three are above: the menu shares a line with the lockup so two targets
+   cost one line rather than two, the counties sentence stopped wrapping so
+   the strip costs two lines instead of three, and the step between lines went
+   to nothing because the targets now carry their own air - a 44px box around a
+   32px drawing and a 44px box around an 18px run of type are 6px and 13px of
+   clear space that the reader sees as separation whether or not a gap is
+   declared between them.
+
+   HOW A LINE IS REACHED FROM A STYLESHEET, which is the mechanism this whole
+   block turns on and the reason nothing moved in parts/header.html. The
+   markup's second row is a group holding the mark and the numbers; the menu is
+   that group's SIBLING, not its child, and no amount of order, alignment or
+   direction moves a box between two containers. So the group's own box is
+   dissolved at this width - display: contents leaves the element in the DOM
+   and in the accessibility tree and takes only its box out of the box tree -
+   and the bar itself becomes a wrapping row. Its item list is then the strip,
+   the mark, the numbers and the menu, and three declarations put those four on
+   three lines: the strip takes a full line, the numbers take a full line, and
+   the numbers are ordered last so the menu keeps the mark's company.
+
+   The alternative was to move the numbers out of the lockup row in the markup,
+   which is one line of edit and is what an earlier draft of this rung did. It
+   is rejected above the media query and the reason is repeated here because
+   this is where somebody will be tempted by it again: markup has no
+   breakpoint, so that edit re-lays the wide masthead too, and the wide
+   masthead is a signed-off surface no rod in this repository measures the
+   arrangement of.
+
+   WHY THE STEP BETWEEN LINES RATHER THAN THE PADDING. The bar's block padding
+   is stated as a block attribute, which WordPress compiles to an inline style,
+   and an inline style cannot be reached from a stylesheet at all. The step
+   comes from the constrained layout's margin rule and can be. Both would have
+   bought 16px; only one of them was reachable from here, and the one that was
+   is also the one whose air the targets have already replaced.
+
+   AND EXACTLY ONE DECLARATION CLOSES IT, WRITTEN TO WIN RATHER THAN TO TIE.
+   The constrained layout puts that step on the bar's children as
+   margin-block-start, through a `> * + *` selector. At this width the lockup
+   group has no box, so the only child of the bar still carrying that margin
+   AND still having a box is the navigation: one rule, on one element, rather
+   than a sweep over `> *`. That rule is written at three classes deep on
+   purpose. A `> *` override carries the same two-class specificity as the
+   layout rule it is overriding, and two rules of equal specificity in two
+   different stylesheets are decided by which one the browser read last - so
+   the 132.6px above would have rested on a print order nothing in this repo
+   pins, exactly the bet the dead-band rule higher up this file declines to
+   make and says so. The same reasoning is why the strip's row-gap and the
+   lockup group's display are qualified by the bar as well as by their own
+   class. Where a rule below overrides another rule in THIS file at equal
+   specificity, that is not a bet: one file has one order.
+
+   THE STRIP CHANGES FACE HERE, and this is the change in this block that a
+   reader will want a reason for. The counties sentence is 45 characters. Set
+   in the mono face in capitals with the caps tracking, which is how the strip
+   reads at a desk, a character costs 0.6em of advance plus 0.14em of tracking:
+   45 x 0.74 x 12px is 400px, and the bar has 326. There is no tracking value
+   that closes 74px, the tier cannot go under 12px because that is the floor
+   this theme's own smallest step sets, and the sentence is the client's own
+   copy that six other surfaces also carry, so it is not the theme's to shorten.
+   A monospaced capital setting simply does not fit a telephone. The same two
+   facts in the body face in sentence case cost about 0.47em a character: 255px
+   for the counties line and 204px for the licence line, 71px and 122px inside
+   the 326 the bar has. That margin is the point of choosing the face rather
+   than only the tracking: the counties line still fits on one line box if the
+   web font never arrives and the reader gets Arial, which is the widest thing
+   at the end of that stack and still lands near 292px. The strip is the
+   quietest tier and the quietest ink either way; what it stops being on a
+   telephone is wide.
+
+   WHAT IS DELIBERATELY NOT TOUCHED: prose. The colophon sets its two numbers
+   inside a sentence - "Call X or Y." - and WCAG 2.5.8 exempts a target whose
+   size is constrained by the line-height of the non-target text around it,
+   which is exactly that shape. Growing those two would break the paragraph
+   they live in to satisfy a criterion that does not ask it. They stay inline
+   and they stay excused. The same goes for the one prose link on the front
+   page. */
+
+@media (max-width: 38rem) {
+	/* The bar stops stacking its rows and starts wrapping them, so that two of
+	   its four items can land on one line. Direction, wrap and both alignments
+	   are all stated rather than left to inherit: the .site-header rule this
+	   overrides declares a COLUMN and centres it, and a centred row is four
+	   items adrift in the middle of the bar. Two rules of equal specificity in
+	   ONE file are ordered by the file, so this needs no qualifier to win. */
+	.site-header {
+		flex-direction: row;
+		flex-wrap: wrap;
+		align-items: center;
+		align-content: center;
+		justify-content: flex-start;
+	}
+
+	/* The lockup group's box, and only its box. Its two children become items
+	   of the bar itself, which is the one way the menu - their sibling, not
+	   their sibling's child - can share a line with the mark. */
+	.site-header > .wp-block-group.site-header__bar {
+		display: contents;
+	}
+
+	.site-header > .wp-block-group.utility-strip {
+		flex: 0 0 100%;
+		row-gap: 0;
+		font-family: var(--wp--preset--font-family--body);
+		letter-spacing: normal;
+		line-height: var(--wp--custom--leading--snug);
+		text-transform: none;
+	}
+
+	/* The numbers take the last line, both of them side by side on it: ordered
+	   after the menu so the menu can sit beside the mark, and given a full
+	   basis so they cannot be dragged up onto that line themselves. */
+	.site-header .header-phones {
+		order: 1;
+		flex: 0 0 100%;
+	}
+
+	/* The navigation is the one child of the bar that still has a box AND a
+	   step above it; this is where the step is closed. The inline margins are
+	   restated with it because the constrained layout sets both of them to
+	   auto, which on a flex item centres the menu in the space left beside the
+	   mark instead of standing it at the edge the wide bar puts it at. */
+	.site-header .wp-block-navigation.site-nav {
+		margin-block-start: 0;
+		margin-inline: auto 0;
+	}
+
+	/* The button is grown by its own padding and by a stated minimum, and its
+	   display is deliberately left alone: the navigation block hides this
+	   button itself above its own 600px threshold, and a display declared here
+	   would win that argument for the 8px band where the two breakpoints
+	   overlap and put a menu button beside a menu. */
+	.site-header .wp-block-navigation__responsive-container-open {
+		box-sizing: border-box;
+		min-width: var(--wp--custom--tap--min);
+		min-height: var(--wp--custom--tap--min);
+		padding: var(--wp--custom--tap--pad);
+	}
+
+	/* THE FLOOR UNDER EVERY STANDALONE TARGET ON THE PAGE, STATED ONCE.
+	   Four selectors, one body: the lockup in either bar, each masthead
+	   number, the COLOPHON's site title, and the title of a card on the record.
+	   None of them sits in a run of prose, so WCAG 2.5.8's inline exception
+	   excuses none of them, and the live census judges every one it can see on
+	   the front page at 390 - the colophon and the record are on that page as
+	   surely as the masthead is.
+
+	   WHY THE THIRD SELECTOR NAMES THE COLOPHON RATHER THAN EVERY SITE TITLE,
+	   which is the one line in this block that was written the other way first
+	   and had to be taken back. This theme renders core/site-title in exactly
+	   TWO places: parts/footer.html, at level 2, which is the colophon this
+	   rule is for, and templates/front-page.html, at level 1, inside
+	   .hero-lockup__text in the empty-record cover. A bare `.wp-block-site-title
+	   a` reaches BOTH, and the second one is a signed-off hero that this rung's
+	   brief does not cover.
+
+	   AND THE INERTNESS ARGUMENT BELOW DOES NOT CARRY THERE, which is the whole
+	   reason the scope is stated rather than the reach being taken for granted.
+	   It is an argument about min-height, and min-height alone really is inert
+	   over an element that already clears it - the hero's h1 is on the clamped
+	   sheet tier, far over 44px, so that declaration would do nothing. The
+	   other three declarations are not floors. display: flex changes the
+	   anchor's BOX TYPE, from an inline box that flows and wraps with the
+	   heading's text to a block-level flex container; width: fit-content then
+	   shrink-wraps it. On an h1 whose text wraps to more than one line inside
+	   the hero's constrained measure that is a different layout, not a taller
+	   one, and no rod in this repository would have caught it: the front page's
+	   look rod runs at 1440x900 only, and nothing cold or live selects
+	   .wp-block-site-title at all. So the rule is scoped to the bar it was
+	   derived for, and the hero renders at this width exactly as it did before
+	   this rung.
+
+	   WHAT THE NUMBERS ARE, since two of these four were not on the brief's
+	   list of offenders and are here on arithmetic rather than on a hunch.
+	   theme.json sets headings on the solid leading, 0.9, and an inline anchor
+	   inside one is as tall as the font's own content box, near 1.2em. The
+	   colophon's site title is the medium tier, 17px, so its link is about
+	   20px; a card title is the large tier, 28px, so its link is about 34px.
+	   Both are under 44 and neither is close to it. What is NOT claimed: no
+	   browser measured these two in the cage this was written in, and if the
+	   live census reports either of them already over the minimum, the rule
+	   below is inert on it rather than wrong - see the next paragraph.
+
+	   WHY THE BLAST RADIUS IS SMALL ENOUGH TO PUT ON A SIGNED-OFF SURFACE, now
+	   that the surface in question is the colophon and the record card rather
+	   than the hero. A min-height is a FLOOR: it cannot move an element that
+	   already meets it, so the only HEIGHT this rule can change is an
+	   under-sized target's. width: fit-content is what keeps the rest of the
+	   change to that height alone - without it, display: flex would blow each
+	   of these anchors out to the full width of its heading and take the hover
+	   and the focus ring with it, which is a visible change to a card and to
+	   the colophon that nothing here asked for. align-items is load bearing for
+	   a different reason: a flex container's default is stretch, so without it
+	   the run of type inside each of these anchors would sit at the TOP of a
+	   box grown to 44px rather than in the middle of it, and a number pushed to
+	   the ceiling of its own target is a worse bar than the one this rung
+	   started with. Each of the three remaining anchors holds a single short
+	   run - a drawing, a telephone number, one job title - so the box-type
+	   change that ruled the hero out is a shrink-wrap around one line here. */
+	.groves-mark a,
+	.header-phones a,
+	.site-footer .wp-block-site-title a,
+	.project-card .wp-block-post-title a {
+		display: flex;
+		align-items: center;
+		width: fit-content;
+		min-height: var(--wp--custom--tap--min);
+	}
 }
 
 /* ------------------------------------------------------------- photographs
@@ -469,6 +902,153 @@ ul.service-index {
 
 .cta-band .wp-block-buttons {
 	margin-block-start: var(--wp--preset--spacing--50);
+}
+
+/* -------------------------------------------------- the cover band's ground
+   THE COVER IS A BAND AND NOW PAINTS LIKE ONE. Every other band on the front
+   page states the ground it stands on: the title block on the cream field,
+   the record on the surface step. The cover painted nothing at all and fell
+   through to the page ground beneath it, which is a band by composition and
+   not by paint. That costs nothing for as long as a photograph fills the
+   frame, and it is two real defects the moment one does not, both of which
+   this site reaches on its own without anybody making a mistake:
+
+     - core/cover with useFeaturedImage paints ONLY its dim when the resolved
+       job carries no thumbnail. No img, no background-image, and a masthead
+       left standing on exactly the same near black as the paragraph two
+       screens below it. The band stops reading as a band at precisely the
+       moment it is carrying the most weight;
+     - the empty-record branch fits its placeholder drawing WHOLE rather than
+       cropping it, and that is deliberate, because cropping would cut the
+       very words that say the slot is unfilled. A contained drawing never
+       fills the frame, so the area around it was bare page ground at every
+       viewport. A ground of its own gives that drawing a mat to sit on.
+
+   THE PHOTOGRAPH IS UNCHANGED TO THE PIXEL. Core paints the image at z-index
+   0 and its own dim above it, and both are inside the cover; this ground is
+   the cover's own background and therefore sits under both. A frame with a
+   picture in it looks exactly as it did. What changes is the frame without.
+
+   IT IS ALSO WHAT MAKES THE MASTHEAD'S LEFT EDGE READ AS CHOSEN. The pair
+   centred in this frame cannot also begin on the reading measure's left edge
+   - the geometry does not permit both - and the rule this page's headings are
+   measured against has always allowed exactly one reason to leave that edge:
+   the heading sits inside a band painting its own ground, which is the same
+   reason the record band's heading has always left it. Until this rule the
+   cover could not offer that reason, because it painted nothing. Now it can,
+   and a reader sees the band rather than a heading adrift in a frame. */
+
+.wp-block-cover.cover-band {
+	background-color: var(--wp--preset--color--surface-2);
+}
+
+/* ------------------------------------------------------- the hero lockup
+   THE OPERATOR'S OWN WORDS, 2026-08-06, because they are the requirement and
+   not a paraphrase of one: "I would love the logo white alongside the text
+   block in the hero card ... if you look at the image all that text block is
+   an actual block alongside it place a block of the white frame logo. same
+   size and then center them in the hero."
+
+   So: two blocks, one axis, one height, and the PAIR centred in the frame.
+   Everything below exists to make those four things true at 1440 and to
+   replace them with the one shape that survives a phone.
+
+   THREE MEASURES AND NOT ONE MORE, and all three are in theme.json under
+   settings.custom.heroLockup, which the ledger at the top of this file
+   records along with everything else this work changed in that file. `mark`
+   is the glyph's width beside the type at desk width; `markPhone` is its
+   width once the pair has become a column; `measure` is not a number at all
+   but a reference to WordPress's own content-size global, with this sheet's
+   one breakpoint as the fallback. None of the three is a height, and the next
+   paragraph is why.
+
+   "SAME SIZE" IS SOLVED BY STRETCH AND NOT BY A NUMBER, and that is the load
+   bearing decision in this block. The text block's height is set by font
+   metrics and line-height rounding over an eyebrow, three lines of display
+   type and a sentence: it is not a number anybody can type, it moves with the
+   viewport because the h1 is on a clamped tier, and it would move again the
+   day the client's own sentence is a word longer. A declared square would
+   agree with it today and drift from it silently forever after. Both blocks
+   are flex items on a row that stretches its items instead, so each one's
+   height IS the row's height and the two are equal by construction rather
+   than by a value somebody kept up to date. The token below sizes the glyph's
+   WIDTH only; its height is whatever the type beside it turns out to be.
+
+   THE GLYPH FILLS ITS BOX AND IS NEVER STRETCHED BY IT. The drawing states a
+   viewBox and no box of its own - the same reason the two bars size the
+   lockup rather than the pattern - so it takes 100 percent of the span in
+   both directions and preserveAspectRatio, which is the default and is why it
+   is not written, fits the square drawing inside whatever rectangle that
+   turns out to be. A row taller than the glyph's width therefore shows the
+   mark centred in its own column, never a smeared one. The token is set close
+   to the height that column really measures so there is little to centre.
+
+   THE TEXT KEEPS THE READING MEASURE, and it is not a second copy of it: the
+   token resolves to WordPress's own content-size global, which is the same
+   number theme.json declares once under settings.layout. The three lines of
+   the masthead therefore break exactly where they broke when the block stood
+   alone in the frame, and the sentence under them sets the same line length.
+
+   THE ALIGNMENT IS ONE DECLARATION ON PURPOSE. text-align on the text block is
+   the whole of the left-versus-centred decision, and the operator has NOT
+   ruled on it yet. Left is shipped because centred type beside a drawing
+   leaves a ragged inner seam and a lockup wants a clean one. To render the
+   other variant for him, change that ONE value to center and change nothing
+   else: no rod in this repository asserts a text-align value, deliberately,
+   and every contract the pair is measured against holds under either. */
+
+.hero-lockup {
+	display: flex;
+	flex-wrap: nowrap;
+	justify-content: center;
+	align-items: stretch;
+	gap: var(--wp--preset--spacing--50);
+}
+
+.hero-lockup__mark {
+	display: block;
+	flex: 0 1 auto;
+	width: var(--wp--custom--hero-lockup--mark);
+	max-width: 100%;
+}
+
+.hero-lockup__mark svg {
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+
+.hero-lockup__text {
+	flex: 0 1 auto;
+	width: var(--wp--custom--hero-lockup--measure);
+	max-width: 100%;
+	text-align: left;
+}
+
+/* THE PAIR STOPS BEING A PAIR ON A PHONE, at the one breakpoint this sheet
+   already switches at and no other. Beside a drawing at that width the h1
+   would be left a fraction of the column and would break the company name
+   across five or six lines, which is worse than no drawing at all. So the row
+   becomes a column: the glyph over the type, both on one centre line, at a
+   size that reads as a mark rather than as a banner.
+
+   The glyph is the only thing that changes shape here. It stops stretching,
+   because in a column the stretch axis is the width and a stretched glyph
+   would be as wide as the phone; it takes its own smaller measure and a square
+   ratio instead, which is what gives the drawing inside it a definite height
+   to fill. The text block needs no rule at all: its width is already capped at
+   the container, so it fills the column and its centre line is the column's. */
+
+@media (max-width: 38rem) {
+	.hero-lockup {
+		flex-direction: column;
+	}
+
+	.hero-lockup__mark {
+		align-self: center;
+		width: var(--wp--custom--hero-lockup--mark-phone);
+		aspect-ratio: 1;
+	}
 }
 
 /* ==========================================================================
@@ -684,6 +1264,98 @@ ul.service-index {
 	background: var(--wp--preset--color--border);
 	border: 0;
 	margin: 0;
+}
+
+/* ------------------------------------------------ the lede on a telephone
+   THE ONE TIER ON THESE SHEETS THAT NEVER CLAMPED. A trade sheet opens with
+   the trade's name on the Sheet Display tier, which is a clamp and rides the
+   viewport from 115.2px at 1440 down to 56px at 390, and then with a lede set
+   FLAT on the Large tier, 1.75rem at every width there has ever been. A fixed
+   display tier is a display tier on a telephone: at 390x844 that one sentence
+   rendered 403.2px tall, 47.8 percent of the screen, on all six sheets, and a
+   reader who came to see the work met a wall of type before they met any. The
+   headline above it cost 50px. The lede cost eight times its own headline.
+
+   THE HARM IS THE SHARE OF THE SCREEN ONE PARAGRAPH EATS, not the size of its
+   type, so what follows is arithmetic about a HEIGHT and the tier is only the
+   lever that moves it. Nothing here caps a height directly: a height cap on a
+   paragraph clips the client's own words, which is a worse defect wearing a
+   green rod's clothes.
+
+   THE ARITHMETIC, AND EXACTLY ONE NUMBER IN IT WAS MEASURED. Derived for
+   390x844, the viewport the live rod judges:
+
+     the ceiling, 30 percent of an 844px screen ............... 253.2px
+     the narrowest column a lede is set in: the root inset
+       leaves the page 326px, and a BANDED masthead spends
+       3rem of padding on each side of it, 326 - 96 ............. 230px
+     the sentence patterns/service-page.php sets ......... 148 characters
+     what the browser really did at 1.75rem: 9 line boxes
+       of 44.8px, which is the 403.2px above. 148 characters
+       therefore cost AT MOST 9 x 230 = 2070px of advance,
+       which is 14.0px a character, 0.50em at 28px ......... <= 0.50em
+     the same sentence at 1.1875rem, taking that 0.50em as
+       an upper bound: 148 x 9.5 = 1406px of advance is 6.1
+       times a 230px column, so 7 line boxes
+       of 30.4px .............................................. 212.8px
+                                                              --------
+                                                        25.2 percent
+
+   AND THE STEP IS CHOSEN FOR THE LINE BOX IT DOES NOT SPEND. Eight line boxes
+   at 1.1875rem is 243.2px, still under the ceiling; at 1.25rem an eighth line
+   box is 256px and over it. 19px is the largest step on this scale at which the
+   paragraph can wrap ONE LINE FURTHER than the derivation above says it will
+   and still pass, and that margin is worth buying, because the advance factor
+   the derivation rests on was read off a single rendered height rather than
+   measured across the face. Everything in the table except that height is
+   DERIVED and nothing in it was measured in a browser: it is a reason to expect
+   the live rod to pass, not a claim that it does. tests-live/responsive.test.mjs
+   settles it, and if it comes back over 253.2px the first place to look is a
+   line box that grew, not a declaration that is missing.
+
+   WHY NOT THE MEDIUM TIER, WHICH WOULD HAVE BEEN THE OBVIOUS STEP. Medium is
+   1.0625rem, and it is the tier the body copy under this lede is already set
+   in. A lede set at body size is not a lede, it is the first paragraph; the
+   rung would have satisfied the rod by deleting the distinction the tier was
+   drawn for. The ceiling asks for 253.2px, not for a smaller design.
+
+   WHY THE BREAKPOINT AND NOT A CLAMP, since the h1 beside this paragraph is a
+   clamp and that is the precedent in this very theme. A clamp keyed to vw
+   changes the rendered size at EVERY viewport between the breakpoint and the
+   width at which it reaches its ceiling, and no rod in this repository stands
+   anywhere in that band: the live suite reads 390, 1440 and 1920 and nothing
+   between them. A rule inside the sheet's one existing breakpoint is provably
+   confined to the width it was derived for, so the 1440 composition signed off
+   on 2026-08-06 renders exactly as it did, and the change cannot drift onto a
+   surface nobody is measuring. The step at 38rem is also this sheet's own
+   idiom rather than a new one: the masthead re-lays there, the hero lockup
+   becomes a column there and the service index drops to one column there.
+
+   WHAT THIS RULE DELIBERATELY DOES NOT REACH, and the exclusion is by SHAPE
+   rather than by height. page-contact.html sets its two telephone numbers as
+   Large-tier paragraphs, each holding one number and nothing else. Those are a
+   control and not prose: they are one line box at any tier, they can never
+   approach this ceiling, and on a framing job the telephone IS the conversion,
+   so shrinking it on the one page a reader opens to call would be a real cost
+   paid for nothing. They sit inside .contact-phones, which is what the child
+   combinator below reads. Every other Large-tier paragraph under <main> IS a
+   lede of running prose - the six trade sheets, the crew, the hiring page and
+   the merchandise page - and every one of them steps down together, because a
+   fix scoped to the six sheets that happen to be over the ceiling today is a
+   fix the next lede walks straight past.
+
+   WHY !important IS WRITTEN HERE, in a file that reaches for it nowhere else.
+   WordPress compiles every font-size PRESET CLASS with !important on it, so an
+   override that is merely more specific loses to `.has-large-font-size`
+   outright. This declaration answers that one and nothing else. The selector is
+   more specific as well, at two classes and two types against one class, so the
+   result does not rest on which stylesheet the browser happened to read last -
+   the same bet the dead-band rule higher up this file declines to make. */
+
+@media (max-width: 38rem) {
+	main :not(.contact-phones) > p.has-large-font-size {
+		font-size: var(--wp--custom--lede--phone) !important;
+	}
 }
 
 /* ------------------------------------------------------------- sheet index
