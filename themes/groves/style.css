@@ -32,9 +32,11 @@ Text Domain: groves
    in the sheet that has the dependency.
 
    WHAT THIS LIST CLAIMS, STATED EXACTLY, because an earlier wording claimed
-   more than a reader could check and a reader caught it. It claims that these
-   four are the COMPLETE set of theme.json entries the masthead and lockup
-   rules in this file depend on. That is checkable without a diff and without
+   more than a reader could check and a reader caught it. It claims that
+   entries 1 to 4 are the COMPLETE set of theme.json entries the masthead and
+   lockup rules in this file depend on. Entry 5 arrived later, belongs to
+   neither of those two pieces of work, and is listed for the same reason they
+   are rather than being covered by their claim. That is checkable without a diff and without
    trusting this comment: grep this file for `--wp--custom--header--`,
    `--wp--custom--hero-lockup--` and `--wp--custom--tap--` and every hit is
    accounted for by entries 1, 2 and 4, and entry 3 is a global whose effect is
@@ -81,7 +83,15 @@ Text Domain: groves
       exactly 44. Growing the drawing instead would have made the icon read as
       a different mark on a telephone than on a desk.
 
-   The first, second and fourth go through settings.custom, which is exactly
+   5. settings.custom.lede - `phone`, reached below as
+      var(--wp--custom--lede--phone). It is the size the Large-tier lede steps
+      down to inside this sheet's one breakpoint, and it is the only entry here
+      that belongs to neither the masthead nor the lockup, so the completeness
+      claim above does not cover it and does not need to. The arithmetic that
+      chose the number is set out beside the rule it governs, at the foot of
+      the sheet-furniture section, rather than repeated here.
+
+   The first, second, fourth and fifth go through settings.custom, which is exactly
    the escape hatch THEME LAW 1 points a new literal at: the numbers live in
    the file a re-skin rewrites and this sheet only ever refers to them. The
    third is the one that will surprise a later rung, because it is a change to
@@ -1254,6 +1264,98 @@ ul.service-index {
 	background: var(--wp--preset--color--border);
 	border: 0;
 	margin: 0;
+}
+
+/* ------------------------------------------------ the lede on a telephone
+   THE ONE TIER ON THESE SHEETS THAT NEVER CLAMPED. A trade sheet opens with
+   the trade's name on the Sheet Display tier, which is a clamp and rides the
+   viewport from 115.2px at 1440 down to 56px at 390, and then with a lede set
+   FLAT on the Large tier, 1.75rem at every width there has ever been. A fixed
+   display tier is a display tier on a telephone: at 390x844 that one sentence
+   rendered 403.2px tall, 47.8 percent of the screen, on all six sheets, and a
+   reader who came to see the work met a wall of type before they met any. The
+   headline above it cost 50px. The lede cost eight times its own headline.
+
+   THE HARM IS THE SHARE OF THE SCREEN ONE PARAGRAPH EATS, not the size of its
+   type, so what follows is arithmetic about a HEIGHT and the tier is only the
+   lever that moves it. Nothing here caps a height directly: a height cap on a
+   paragraph clips the client's own words, which is a worse defect wearing a
+   green rod's clothes.
+
+   THE ARITHMETIC, AND EXACTLY ONE NUMBER IN IT WAS MEASURED. Derived for
+   390x844, the viewport the live rod judges:
+
+     the ceiling, 30 percent of an 844px screen ............... 253.2px
+     the narrowest column a lede is set in: the root inset
+       leaves the page 326px, and a BANDED masthead spends
+       3rem of padding on each side of it, 326 - 96 ............. 230px
+     the sentence patterns/service-page.php sets ......... 148 characters
+     what the browser really did at 1.75rem: 9 line boxes
+       of 44.8px, which is the 403.2px above. 148 characters
+       therefore cost AT MOST 9 x 230 = 2070px of advance,
+       which is 14.0px a character, 0.50em at 28px ......... <= 0.50em
+     the same sentence at 1.1875rem, taking that 0.50em as
+       an upper bound: 148 x 9.5 = 1406px of advance is 6.1
+       times a 230px column, so 7 line boxes
+       of 30.4px .............................................. 212.8px
+                                                              --------
+                                                        25.2 percent
+
+   AND THE STEP IS CHOSEN FOR THE LINE BOX IT DOES NOT SPEND. Eight line boxes
+   at 1.1875rem is 243.2px, still under the ceiling; at 1.25rem an eighth line
+   box is 256px and over it. 19px is the largest step on this scale at which the
+   paragraph can wrap ONE LINE FURTHER than the derivation above says it will
+   and still pass, and that margin is worth buying, because the advance factor
+   the derivation rests on was read off a single rendered height rather than
+   measured across the face. Everything in the table except that height is
+   DERIVED and nothing in it was measured in a browser: it is a reason to expect
+   the live rod to pass, not a claim that it does. tests-live/responsive.test.mjs
+   settles it, and if it comes back over 253.2px the first place to look is a
+   line box that grew, not a declaration that is missing.
+
+   WHY NOT THE MEDIUM TIER, WHICH WOULD HAVE BEEN THE OBVIOUS STEP. Medium is
+   1.0625rem, and it is the tier the body copy under this lede is already set
+   in. A lede set at body size is not a lede, it is the first paragraph; the
+   rung would have satisfied the rod by deleting the distinction the tier was
+   drawn for. The ceiling asks for 253.2px, not for a smaller design.
+
+   WHY THE BREAKPOINT AND NOT A CLAMP, since the h1 beside this paragraph is a
+   clamp and that is the precedent in this very theme. A clamp keyed to vw
+   changes the rendered size at EVERY viewport between the breakpoint and the
+   width at which it reaches its ceiling, and no rod in this repository stands
+   anywhere in that band: the live suite reads 390, 1440 and 1920 and nothing
+   between them. A rule inside the sheet's one existing breakpoint is provably
+   confined to the width it was derived for, so the 1440 composition signed off
+   on 2026-08-06 renders exactly as it did, and the change cannot drift onto a
+   surface nobody is measuring. The step at 38rem is also this sheet's own
+   idiom rather than a new one: the masthead re-lays there, the hero lockup
+   becomes a column there and the service index drops to one column there.
+
+   WHAT THIS RULE DELIBERATELY DOES NOT REACH, and the exclusion is by SHAPE
+   rather than by height. page-contact.html sets its two telephone numbers as
+   Large-tier paragraphs, each holding one number and nothing else. Those are a
+   control and not prose: they are one line box at any tier, they can never
+   approach this ceiling, and on a framing job the telephone IS the conversion,
+   so shrinking it on the one page a reader opens to call would be a real cost
+   paid for nothing. They sit inside .contact-phones, which is what the child
+   combinator below reads. Every other Large-tier paragraph under <main> IS a
+   lede of running prose - the six trade sheets, the crew, the hiring page and
+   the merchandise page - and every one of them steps down together, because a
+   fix scoped to the six sheets that happen to be over the ceiling today is a
+   fix the next lede walks straight past.
+
+   WHY !important IS WRITTEN HERE, in a file that reaches for it nowhere else.
+   WordPress compiles every font-size PRESET CLASS with !important on it, so an
+   override that is merely more specific loses to `.has-large-font-size`
+   outright. This declaration answers that one and nothing else. The selector is
+   more specific as well, at two classes and two types against one class, so the
+   result does not rest on which stylesheet the browser happened to read last -
+   the same bet the dead-band rule higher up this file declines to make. */
+
+@media (max-width: 38rem) {
+	main :not(.contact-phones) > p.has-large-font-size {
+		font-size: var(--wp--custom--lede--phone) !important;
+	}
 }
 
 /* ------------------------------------------------------------- sheet index

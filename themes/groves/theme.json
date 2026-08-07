@@ -336,6 +336,9 @@
 			},
 			"rule": {
 				"eyebrow": "3rem"
+			},
+			"lede": {
+				"phone": "1.1875rem"
 			}
 		}
 	},
