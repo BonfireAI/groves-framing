@@ -94,6 +94,77 @@
 // contrast. It does not measure taste, and it cannot tell a true sentence from
 // a plausible one. These are floors under a design, not a substitute for the
 // client reading his own pages.
+//
+// ---------------------------------------------------------------------------
+// THE SIX SHEETS: WHAT THIS RUNG ADDED, AND WHAT THE MEASUREMENT SAYS
+// ---------------------------------------------------------------------------
+//
+// THE OPENING. A trade sheet has an OVERTURE: everything a reader meets above
+// the first section heading. Measured on this tree, at both viewports, all six
+// sheets open with the IDENTICAL block, because one pattern is drawn six times
+// and it varies nothing. A reader paging from Framing to Rough Carpentry to
+// Remodelling cannot tell one sheet from the next by looking at the top of it,
+// and six sheets that open the same way are one sheet shown six times.
+//
+// The opening brief for this rung said a rotation table at service-page.php:70
+// collapsed at sheets three, four and five. THAT ACCOUNT OF THE CAUSE IS
+// WRONG and it is recorded here so nobody re-derives it: there is no rotation
+// on this tree at all, so the collapse is total rather than partial. The rod
+// is unchanged by the correction; only the story was.
+//
+// THE SIGNATURE IS AUTHORED FROM THE READER, NEVER FROM THE CODE. An opening
+// is signed by five things a reader can tell apart across a room, and each is
+// argued rather than assumed:
+//
+//   1 whether the opening carries a PHOTOGRAPH at all. The single loudest
+//     difference between two openings, and the only one that survives being
+//     seen out of the corner of an eye.
+//   2 whether that photograph runs FULL BLEED. A plate touching both edges of
+//     the window and a plate sitting inside the reading column are two
+//     different kinds of page, not two sizes of the same one. Bucketed against
+//     the viewport width READ FROM THE PAGE, so the buckets do not depend on a
+//     number this file chose.
+//   3 where the HEADING STANDS relative to that photograph: on it, above it,
+//     below it, beside it. This is the compositional decision a designer would
+//     name first.
+//   4 whether the opening PAINTS ITS OWN BAND, that is, whether it sits on a
+//     ground different from the page's. A band is what makes an opening read
+//     as a masthead rather than as the first paragraph.
+//   5 the HEADING COLUMN'S WIDTH, quantised into eighths of the viewport. A
+//     full width heading and a half width heading are different pages; a
+//     heading three pixels wider than another is the same page, and the
+//     quantisation is what stops this rod from inventing a distinction no
+//     reader could see.
+//
+// All five components the original brief named are kept, none is added, and
+// none is dropped. Every one of them is read off the rendered page and NOT off
+// a class name, a template path or an attribute, because a signature built out
+// of whatever the implementation happens to vary is a signature that can be
+// satisfied by varying a class name and changing nothing a reader sees.
+//
+// ADJACENCY IS THE CLIENT'S ORDER AND IS NOT THIS ROD'S TO CHOOSE. The sheets
+// are adjacent in the order the client's own navigation presents them, and
+// that order is DERIVED AT RUN TIME from the provisioner's own menu loop in
+// compose.yaml rather than typed here. It matters: the cheapest way to make
+// three identical openings non adjacent is to reorder the trades, and that is
+// a decision about how a licensed contractor presents his own services. Read
+// from the provisioner, a reorder is a deliberate, visible edit somebody made
+// on the client's behalf, and never a quiet way to close a red.
+//
+// THE SHEET MARK. Each sheet carries a distinct mark, S-01 to S-06, as real
+// selectable text. It is read from TEXT NODES and from nothing else, and the
+// diagnostic says where a mark was found if it was found somewhere that is not
+// text: measured on this project, innerText applies text-transform AND
+// includes inline SVG <text>, and a mark painted by a ::before rule or living
+// in an alt attribute is a mark no reader can select, copy or search for.
+//
+// WHAT WAS RE-CUT RATHER THAN ADDED. The two edge rods below used to pin the
+// primary HEADING and the primary PLATE against one left edge across the whole
+// page and across the whole set. The new overture breaks the top of the sheet
+// ON PURPOSE, so those contracts would now forbid the thing this rung exists
+// to build. They are rewritten in place to pin the agreement BELOW the
+// overture, and the contract they used to carry is quoted at each of them so
+// the exchange is visible rather than lost in a diff.
 
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -194,6 +265,115 @@ const WITHHELD_SLUGS = ['frame-walls-mark-west', 'foundation-forestville'];
 // the record. It is honest and it is allowed on any page.
 const PLACEHOLDER_SOURCE = 'placeholder-hero.svg';
 
+// ---------------------------------------------------------------------------
+// THE PROVISIONER, READ AT RUN TIME. compose.yaml is what actually seeds this
+// stack, so two things this rung must not choose for itself are read out of
+// it: which frames are WITHHELD, and the ORDER the client's own navigation
+// presents the six trades in.
+//
+// BOTH DERIVATIONS FAIL CLOSED. A rod that cannot derive the withheld set and
+// carries on anyway is checking six pages against an empty list of forbidden
+// names, which is a scan that cannot fail. A rod that cannot derive the order
+// and falls back to the order it was written with is choosing the adjacency it
+// is about to judge.
+// ---------------------------------------------------------------------------
+
+const COMPOSE_PATH = fileURLToPath(new URL('../compose.yaml', import.meta.url));
+const THEME_ASSETS = fileURLToPath(new URL('../themes/groves/assets/', import.meta.url));
+
+function readComposeText() {
+  try {
+    return { ok: true, text: fs.readFileSync(COMPOSE_PATH, 'utf8'), label: COMPOSE_PATH };
+  } catch (err) {
+    return { ok: false, text: '', label: `${COMPOSE_PATH} (${err.code || err.message})` };
+  }
+}
+
+// The withheld frames, derived from the provisioner's own project rows. Each
+// row declares post_status=publish or post_status=draft as its first column;
+// the draft rows ARE the withheld frames. Law 6 is then measured against what
+// the stack really seeds rather than against two names somebody remembered,
+// and a third frame withheld tomorrow is covered the day it is withheld.
+//
+// A ROD THAT ONLY CHECKED THE PUBLISHED SET WOULD PASS VACUOUSLY. Both frames
+// are drafts today, so nothing queries them and nothing renders them. The
+// contract below is therefore stated over SERVED BYTES, which a template that
+// pastes a literal plate would carry whether the record publishes it or not.
+function withheldFrom(composeText, sourceLabel) {
+  if (typeof composeText !== 'string' || composeText.length === 0) {
+    return { ok: false, reason: `${sourceLabel} could not be read, or held 0 byte(s)`, rows: [], drafts: [], tokens: [] };
+  }
+  const rows = [];
+  const re = /groves_project\s+post_status=(publish|draft)\s+(\S+)\s+(\S+)\s/g;
+  let m = re.exec(composeText);
+  while (m !== null) {
+    rows.push({ status: m[1], image: m[2], slug: m[3] });
+    m = re.exec(composeText);
+  }
+  if (rows.length === 0) {
+    return { ok: false, reason: `${sourceLabel} (${composeText.length} bytes) parsed into 0 project row(s)`, rows: [], drafts: [], tokens: [] };
+  }
+  const drafts = rows.filter((r) => r.status === 'draft');
+  if (drafts.length === 0) {
+    return { ok: false, reason: `${sourceLabel} parsed into ${rows.length} project row(s) of which 0 declare post_status=draft`, rows, drafts: [], tokens: [] };
+  }
+  // Every string a served page could carry a withheld frame by: the post slug,
+  // the seeded filename, and the filename with its width suffix and extension
+  // stripped, because WordPress serves resized derivatives named
+  // <stem>-800x450.jpg off the same stem.
+  const tokens = [];
+  for (const d of drafts) {
+    const stem = d.image.replace(/\.[a-z0-9]+$/i, '').replace(/-\d+w$/i, '');
+    for (const t of [d.slug, d.image, stem]) if (!tokens.includes(t)) tokens.push(t);
+  }
+  return { ok: true, reason: `${sourceLabel} parsed into ${rows.length} project row(s), ${drafts.length} of them post_status=draft, yielding ${tokens.length} forbidden token(s)`, rows, drafts, tokens };
+}
+
+// The order the client's own navigation presents the six trades in, derived
+// from the provisioner's menu loop. This is the adjacency every rotation
+// judgement below is stated over, and it is deliberately not this rod's to
+// choose.
+function clientOrderFrom(composeText, sourceLabel) {
+  if (typeof composeText !== 'string' || composeText.length === 0) {
+    return { ok: false, reason: `${sourceLabel} could not be read, or held 0 byte(s)`, order: [] };
+  }
+  const m = /for\s+s\s+in\s+((?:[a-z0-9-]+\s+)*[a-z0-9-]+)\s*;\s*do/.exec(composeText);
+  if (m === null) {
+    return { ok: false, reason: `${sourceLabel} (${composeText.length} bytes) carries no trade loop this rod can read`, order: [] };
+  }
+  const order = m[1].split(/\s+/).filter((s) => s !== '');
+  if (order.length === 0) {
+    return { ok: false, reason: `${sourceLabel} carries a trade loop over 0 slug(s)`, order: [] };
+  }
+  return { ok: true, reason: `${sourceLabel} declares the trades in the order ${order.join(', ')}`, order };
+}
+
+// ---------------------------------------------------------------------------
+// THE FIXTURE PLATE, INLINED FROM THE SHIPPED FILE'S OWN BYTES.
+//
+// THIS BURN HAS ALREADY PAID FOR THE OTHER WAY. A fixture is a data: url, so
+// its origin is not the site's; an <img> on it pointing at a real asset over
+// http is CROSS ORIGIN, and a cross origin SVG reports naturalWidth 0 while
+// decode() rejects with EncodingError. A control rod built that way fails on
+// the instrument and reads exactly like the defect it was written to catch.
+//
+// So the asset's own bytes are read off disk and inlined, and the filename is
+// carried as a fragment so a judgement that recognises a plate by its basename
+// still recognises this one. If the file cannot be read the constant carries
+// the reason and every control rod built on it fails loudly rather than
+// quietly drawing nothing.
+// ---------------------------------------------------------------------------
+function inlineAsset(filename) {
+  try {
+    const text = fs.readFileSync(join(THEME_ASSETS, filename), 'utf8');
+    return { ok: true, url: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}#${filename}`, bytes: Buffer.byteLength(text) };
+  } catch (err) {
+    return { ok: false, url: `about:blank#${filename}-could-not-be-read`, bytes: 0, error: err.code || err.message };
+  }
+}
+const PLACEHOLDER_ASSET = inlineAsset(PLACEHOLDER_SOURCE);
+const PLACEHOLDER_URL = PLACEHOLDER_ASSET.url;
+
 const FRONT_PATH = '/';
 const jobPath = (slug) => `/projects/${slug}/`;
 
@@ -241,6 +421,19 @@ const AA_NORMAL = 4.5;            // WCAG AA, normal text
 const AA_LARGE = 3;               // WCAG AA, large text
 const LARGE_PX = 24;              // at or above this, text is large
 const LARGE_BOLD_PX = 18.66;      // at or above this AND bold, text is large
+
+// The opening signature's buckets. Every one is a FRACTION OF THE VIEWPORT
+// WIDTH THE PAGE ITSELF REPORTS, never a pixel count, so the same signature is
+// read at 1440 and at 1920 and a sheet cannot change its signature by being
+// looked at on a wider monitor.
+const BLEED_FULL = 0.98;          // a plate touching both edges of the window
+const BLEED_WIDE = 0.75;          // wider than the reading column, short of the window
+const COLUMN_BUCKETS = 8;         // the heading column, quantised into eighths
+
+// The sheet marks, one per sheet. Read case insensitively, because a renderer
+// may upper case them and the number is still in plain sight to a reader.
+const SHEET_MARKS = ['S-01', 'S-02', 'S-03', 'S-04', 'S-05', 'S-06'];
+const SHEET_MARK_SOURCE = '\\bS-0[1-6]\\b';
 
 // The claims and inventions this rod refuses to let these six pages carry. The
 // licence is RECENT and the trade experience is thirty years: they are two
@@ -899,7 +1092,205 @@ const SERVICE_SNAPSHOT = (config) => {
     sample: norm(el.textContent).slice(0, 60),
   }));
 
+  // =========================================================================
+  // THE OVERTURE, THE SECTIONS BELOW IT, AND THE SHEET MARK.
+  //
+  // Everything from here down is RAW: it reports rectangles, sources, colours
+  // and strings, and it decides nothing. Every threshold and every bucket
+  // lives in a pure function on the node side, so a control rod can drive the
+  // same judgement over a fixture page in this same real browser.
+  // =========================================================================
+
+  // THE REPAIRED VISIBILITY PREDICATE. visibility is inherited, so a computed
+  // style already carries an ancestor's hidden down onto the element, and
+  // display:none collapses the box to nothing. OPACITY IS NOT INHERITED: a
+  // wrapper at opacity:0 leaves every descendant reporting opacity 1 and a
+  // full rectangle, so the chain is walked. A predicate built on
+  // getBoundingClientRect alone counts an invisible sheet mark as rendered.
+  const opaqueChain = (el) => {
+    for (let n = el; n !== null && n !== document.documentElement.parentElement; n = n.parentElement) {
+      if (Number(getComputedStyle(n).opacity) === 0) return false;
+    }
+    return true;
+  };
+  const visibleStrict = (el) => visible(el) && opaqueChain(el);
+  const rectOf = (el) => {
+    const r = el.getBoundingClientRect();
+    return { left: round1(r.left), right: round1(r.right), top: round1(r.top), bottom: round1(r.bottom), width: round1(r.width), height: round1(r.height) };
+  };
+  // CONDUCTOR REPAIR (Catrina, 2026-08-06). This compared EVERY class, which made the skeleton limb
+  // unable to pass across two different pages no matter how identically they were built.
+  // MEASURED on the served tree: /framing/ emits wp-container-core-group-is-layout-1..18,
+  // /remodelling/ 1..15, /grading/ 1..12. WordPress numbers that class per RENDER, counting the
+  // layout-supporting blocks it has already emitted on that page, so section 1 of framing was
+  // "-14" while the byte-identical section 1 of remodelling was "-11" and the rod read them as
+  // "a different thing". The count encodes RENDER ORDER, not structure, and it necessarily differs
+  // the moment two pages differ anywhere ABOVE the sections being compared -- which is exactly what
+  // this rung's varying overture is for.
+  // Dropped, and nothing structural goes with it: wp-block-group, wp-block-group-is-layout-flow,
+  // is-layout-flow, has-background and has-surface-background-color all survive, so a section that
+  // really is a different kind of block still reads as one. The control rod below
+  // ("catches ... a section of the same rank that is a different block") is what proves that, and
+  // it must keep firing; if this filter ever swallows a real difference, that control goes green
+  // and the repair is wrong.
+  const VOLATILE_CLASS = /^wp-container-.*-is-layout-\d+$/;
+  const classListOf = (el) => String(el.className || '').trim().split(/\s+/).filter((c) => c !== '' && !VOLATILE_CLASS.test(c)).sort().join(' ').slice(0, 160);
+
+  // THE BOUNDARY BETWEEN THE OPENING AND THE REST, defined by what a reader
+  // sees and not by a class name: the overture is everything above the first
+  // SECTION HEADING under <main>. A sheet with no section heading at all has
+  // no boundary, and that is reported rather than guessed at.
+  const mainChildren = main === null ? [] : [...main.children].filter((el) => !['script', 'style', 'noscript', 'template', 'link'].includes(tagOf(el)));
+  const isSectionHeading = (el) => tagOf(el) === 'h2' && visibleStrict(el) && norm(el.textContent) !== '';
+  const carriesSectionHeading = (el) => isSectionHeading(el) || [...el.querySelectorAll('h2')].some((h) => isSectionHeading(h));
+  let overtureCount = mainChildren.length;
+  let boundaryFound = false;
+  for (let i = 0; i < mainChildren.length; i += 1) {
+    if (carriesSectionHeading(mainChildren[i])) { overtureCount = i; boundaryFound = true; break; }
+  }
+
+  const overtureEls = mainChildren.slice(0, overtureCount).filter((el) => visibleStrict(el));
+  const belowEls = mainChildren.slice(overtureCount);
+
+  const imgsUnder = (els) => els.flatMap((el) => [...(tagOf(el) === 'img' ? [el] : []), ...el.querySelectorAll('img')]);
+  const describeImg = (img) => ({
+    src: String(img.currentSrc || img.getAttribute('src') || '(no source at all)').slice(-96),
+    alt: String(img.getAttribute('alt') === null ? '(no alt attribute)' : img.getAttribute('alt')).slice(0, 120),
+    naturalWidth: Number(img.naturalWidth) || 0,
+    naturalHeight: Number(img.naturalHeight) || 0,
+    seen: visibleStrict(img),
+    ...rectOf(img),
+  });
+
+  // A BAND IS A GROUND OF ITS OWN. Walked DOWNWARD from the overture rather
+  // than upward from a heading, because what is being asked is whether the
+  // opening paints itself, not what the opening happens to sit on.
+  const paintsOwnGround = (el) => {
+    const cs = getComputedStyle(el);
+    if (cs.backgroundImage && cs.backgroundImage !== 'none') return true;
+    const c = parseColor(cs.backgroundColor);
+    if (c === null || c.a === 0) return false;
+    return String(cs.backgroundColor).replace(/\s+/g, '') !== String(pageBackground).replace(/\s+/g, '');
+  };
+  const overtureBandEls = [];
+  for (const el of overtureEls) {
+    for (const n of [el, ...el.querySelectorAll('*')]) {
+      if (!visibleStrict(n)) continue;
+      if (!paintsOwnGround(n)) continue;
+      overtureBandEls.push({ tag: tagOf(n), className: classOf(n), color: String(getComputedStyle(n).backgroundColor) });
+      break;
+    }
+    if (overtureBandEls.length > 0) break;
+  }
+
+  const overtureHeadingEl = overtureEls.map((el) => (tagOf(el) === 'h1' ? el : el.querySelector('h1'))).find((h) => h !== null && h !== undefined && visibleStrict(h) && norm(h.textContent) !== '') || null;
+  const overture = {
+    mainPresent: main !== null,
+    boundaryFound,
+    sectionsInOpening: overtureEls.length,
+    sectionsUnderMain: mainChildren.length,
+    pageBackground: String(pageBackground),
+    band: overtureBandEls.length > 0 ? overtureBandEls[0] : null,
+    images: imgsUnder(overtureEls).map(describeImg),
+    heading: overtureHeadingEl === null ? null : { text: fold(norm(overtureHeadingEl.textContent)).slice(0, 80), ...rectOf(overtureHeadingEl) },
+    headingOutsideOpening: overtureHeadingEl === null && h1El !== null,
+  };
+
+  const sectionsBelow = belowEls.filter((el) => visibleStrict(el)).map((el, k) => ({
+    k,
+    tag: tagOf(el),
+    classes: classListOf(el),
+    carriesHeading: carriesSectionHeading(el),
+    ...rectOf(el),
+  }));
+
+  const sectionHeadings = main === null ? [] : [...main.querySelectorAll('h2')]
+    .filter((h) => isSectionHeading(h))
+    .map((h, index) => {
+      const r = h.getBoundingClientRect();
+      const cs = getComputedStyle(h);
+      return {
+        index,
+        text: norm(h.textContent).slice(0, 44),
+        boxLeft: round1(r.left + parseFloat(cs.borderLeftWidth || '0') + parseFloat(cs.paddingLeft || '0')),
+        width: round1(r.width),
+        top: round1(r.top),
+        band: bandOf(h),
+      };
+    });
+
+  // THE PLATE BELOW THE OVERTURE, selected by HAVING A BOX and by nothing
+  // else. Its LEFT EDGE is the quantity about to be judged, so selecting it by
+  // that edge would build a gate that can never catch a plate off the spine.
+  const belowPlateEl = imgsUnder(belowEls).find((img) => {
+    const r = img.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && visibleStrict(img);
+  }) || null;
+  const belowPlate = belowPlateEl === null ? null : describeImg(belowPlateEl);
+  const belowImages = imgsUnder(belowEls).map(describeImg);
+
+  // --- the sheet mark, read from TEXT NODES and from nothing else ----------
+  //
+  // Measured on this project: innerText APPLIES text-transform and INCLUDES
+  // inline SVG <text>. A mark drawn inside an <svg>, painted by a ::before
+  // rule, or parked in an alt attribute is a mark no reader can select, copy
+  // or search for, and a rod reading innerText would count all three as real
+  // text. Each is collected SEPARATELY so the failure can say exactly where
+  // the mark went, which is the difference between a diagnostic and a label.
+  const markSource = String(config.sheetMarkSource || '');
+  const markRe = markSource === '' ? null : new RegExp(markSource, 'gi');
+  const marksIn = (s) => {
+    if (markRe === null) return [];
+    markRe.lastIndex = 0;
+    const out = [];
+    let m = markRe.exec(String(s));
+    while (m !== null) { out.push(m[0]); m = markRe.exec(String(s)); }
+    return out;
+  };
+  const selectableMarks = [];
+  const marksElsewhere = [];
+  if (main !== null && markRe !== null) {
+    const walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT, null);
+    for (let n = walker.nextNode(); n !== null; n = walker.nextNode()) {
+      const parent = n.parentElement;
+      if (parent === null) continue;
+      const tag = tagOf(parent);
+      if (['script', 'style', 'noscript', 'template', 'title'].includes(tag)) continue;
+      const hits = marksIn(n.nodeValue);
+      if (hits.length === 0) continue;
+      const sample = norm(n.nodeValue).slice(0, 60);
+      if (parent.closest('svg') !== null) {
+        for (const h of hits) marksElsewhere.push({ mark: h, tag, where: 'inside an inline <svg>, which innerText reports as text and no reader can select as text', sample });
+        continue;
+      }
+      if (!visibleStrict(parent)) {
+        for (const h of hits) marksElsewhere.push({ mark: h, tag, where: 'in a text node whose element is not visible to a reader', sample });
+        continue;
+      }
+      for (const h of hits) selectableMarks.push({ mark: h, tag, sample });
+    }
+    for (const el of main.querySelectorAll('*')) {
+      for (const attr of ['alt', 'aria-label', 'title', 'data-mark', 'content', 'value']) {
+        const v = typeof el.getAttribute === 'function' ? el.getAttribute(attr) : null;
+        if (v === null) continue;
+        for (const h of marksIn(v)) marksElsewhere.push({ mark: h, tag: tagOf(el), where: `in the ${attr} attribute, which is not text on the page`, sample: String(v).slice(0, 60) });
+      }
+      for (const pseudo of ['::before', '::after']) {
+        const c = getComputedStyle(el, pseudo).content;
+        if (typeof c !== 'string' || c === 'none' || c === 'normal') continue;
+        for (const h of marksIn(c)) marksElsewhere.push({ mark: h, tag: tagOf(el), where: `drawn by a ${pseudo} rule, which no reader can select, copy or search for`, sample: c.slice(0, 60) });
+      }
+    }
+  }
+
   return {
+    overture,
+    sectionsBelow,
+    sectionHeadings,
+    belowPlate,
+    belowImages,
+    selectableMarks,
+    marksElsewhere,
     viewport: { innerWidth: window.innerWidth, innerHeight: window.innerHeight, scrollY: window.scrollY, documentHeight: document.documentElement.scrollHeight },
     mainPresent: main !== null,
     documentTitle: String(document.title || '').slice(0, 120),
@@ -950,6 +1341,9 @@ async function snapshotAt(url, viewport, label, config = {}) {
     // hands its own list so it can drive the same judgement over a fixture
     // whose index it controls.
     servicePaths: Array.isArray(config.servicePaths) ? config.servicePaths : SERVICES.map((s) => s.path),
+    // The mark pattern is handed IN rather than typed in the page function, so
+    // the one place it is stated is the one place a control rod can vary it.
+    sheetMarkSource: SHEET_MARK_SOURCE,
   });
   const where = `${label} at ${vpLabel(viewport)}`;
   assertViewportMatches(snapshot.viewport, viewport, where);
@@ -1526,7 +1920,32 @@ function judgeGapRaw(readings, minGap) {
 }
 const judgeGap = sealed('judgeGap', judgeGapRaw);
 
-// --- L2, first limb: one left edge WITHIN a page ----------------------------
+// --- L2, first limb, RE-CUT: one left edge BELOW THE OVERTURE ---------------
+//
+// THE CONTRACT THIS REPLACES, QUOTED SO THE EXCHANGE IS VISIBLE:
+//
+//   "on every one of the six service pages the primary heading and the primary
+//    plate stand on ONE left edge within 4px, and the section headings outside
+//    a band stand on one edge too. Four of the six disagree with themselves
+//    today: the heading at x=416 over a photograph at x=112."
+//
+// WHY IT COULD NOT SURVIVE THIS RUNG UNCHANGED. The primary heading is the h1,
+// and the h1 lives in the OVERTURE. This rung's whole purpose is that the six
+// openings stop being one opening drawn six times: an opening that runs its
+// plate full bleed under a heading set half across the window is exactly what
+// is being asked for, and the old contract forbids it. A rod that forbids the
+// thing the rung exists to build is not a pin, it is a wall.
+//
+// WHAT IS KEPT, AND IT IS THE PART THAT WAS ALWAYS THE POINT. Below the
+// overture the sheets are a SET OF DRAWINGS and must read like one: the
+// section headings stand on one left edge, and the first plate below the
+// overture stands on that same edge. The top of the sheet may sing; the body
+// of it may not wander.
+//
+// NEITHER LIMB SELECTS BY THE EDGE IT GUARDS. The plate is chosen by having a
+// box, the headings by being h2 elements carrying text, and the band exemption
+// by an ancestor painting a ground of its own. All three are independent of
+// where anything sits.
 
 function clusterEdges(values, tolerance) {
   const sorted = [...values].sort((a, b) => a - b);
@@ -1535,65 +1954,77 @@ function clusterEdges(values, tolerance) {
   return edges;
 }
 
-function judgeEdgesRaw(readings, tolerance, clusterPx) {
-  if (readings.length === 0) return { ok: false, message: 'an edge check handed 0 reading(s) examined nothing, and an empty measurement is not a pass' };
+function judgeSectionSpineRaw(readings, tolerance, clusterPx) {
+  if (readings.length === 0) return { ok: false, message: 'a section spine check handed 0 reading(s) examined nothing, and an empty measurement is not a pass' };
   const failures = [];
   let spineJudged = 0;
   let spineHeadings = 0;
   let banded = 0;
-  let primaryJudged = 0;
+  let pairJudged = 0;
   for (const reading of readings) {
     viewportOf(reading);
-    const headings = Array.isArray(reading.headings) ? reading.headings : [];
+    const headings = Array.isArray(reading.sectionHeadings) ? reading.sectionHeadings : [];
     const free = headings.filter((h) => h.band === null);
     banded += headings.length - free.length;
+    // The multi heading limb concludes only where two or more free headings
+    // exist, because one heading agrees with itself by construction. It is
+    // selected by HOW MANY headings a sheet carries, never by where they stand.
     if (free.length >= 2) {
       spineJudged += 1;
       spineHeadings += free.length;
       const edges = clusterEdges(free.map((h) => h.boxLeft), clusterPx);
       if (edges.length > 1) {
         const home = edges[0];
-        const strays = free.filter((h) => Math.abs(h.boxLeft - home) > clusterPx).map((h) => `"${h.text}" ${h.level} left edge ${h.boxLeft}px`);
+        const strays = free.filter((h) => Math.abs(h.boxLeft - home) > clusterPx).map((h) => `"${h.text}" left edge ${h.boxLeft}px`);
         failures.push(`${at(reading)}: ${free.length} section heading(s) outside a band stand on ${edges.length} distinct left edge(s) (${edges.join('px, ')}px), with ${strays.join(', ')} away from the ${home}px spine`);
       }
     }
 
-    const h1 = reading.h1;
-    const plate = reading.primaryPlate;
-    if (h1 === null || h1 === undefined) {
-      failures.push(`${at(reading)} renders no h1 carrying text under <main>, so the page has no primary heading to hold an edge with`);
+    const first = free.length > 0 ? free[0] : null;
+    const plate = reading.belowPlate;
+    if (first === null) {
+      failures.push(`${at(reading)} renders no section heading outside a band under <main>, so the sheet has no spine below its opening and nothing under the opening is anchored to anything`);
       continue;
     }
     if (plate === null || plate === undefined) {
-      failures.push(`${at(reading)} renders no image with a box under <main>, so the primary heading has no plate to agree with`);
+      failures.push(`${at(reading)} renders no image with a box below its opening, so the section spine has no plate to agree with`);
       continue;
     }
-    primaryJudged += 1;
-    const drift = Math.round(Math.abs(h1.left - plate.left) * 10) / 10;
+    pairJudged += 1;
+    const drift = Math.round(Math.abs(first.boxLeft - plate.left) * 10) / 10;
     if (drift > tolerance) {
-      failures.push(`${at(reading)}: the h1 ${JSON.stringify(h1.text)} sits at x=${h1.left} and the primary photograph ${plate.src} sits at x=${plate.left}, ${drift}px apart, which is two left edges on one page`);
+      failures.push(`${at(reading)}: the section heading ${JSON.stringify(first.text)} sits at x=${first.boxLeft} and the first plate below the opening ${plate.src} sits at x=${plate.left}, ${drift}px apart, which is two left edges on one sheet below the line where they were supposed to agree`);
     }
   }
-  const denominator = `examined ${scopeOf(readings)}: the spine limb concluded on ${spineJudged} of them over ${spineHeadings} heading(s) outside a band, exempting ${banded} heading(s) that sit inside a block painting its own background colour, and the primary pair limb concluded on ${primaryJudged} of them`;
+  const denominator = `examined ${scopeOf(readings)}: the multi heading limb concluded on ${spineJudged} of them over ${spineHeadings} heading(s) outside a band, exempting ${banded} heading(s) that sit inside a block painting its own background colour, and the heading and plate limb concluded on ${pairJudged} of them`;
   if (failures.length > 0) {
-    return { ok: false, message: `CONTRACT: on every one of the six service pages the primary heading and the primary plate stand on ONE left edge within ${tolerance}px, and the section headings outside a band stand on one edge too. Four of the six disagree with themselves today: the heading at x=416 over a photograph at x=112. WORLD: ${denominator}. FAILURE: ${failures.length} problem(s): ${cap(failures, 12)}.` };
+    return { ok: false, message: `CONTRACT: BELOW ITS OVERTURE every sheet holds ONE left edge: the section headings outside a band stand on one spine, and the first plate below the opening stands on that spine within ${tolerance}px. The top of a sheet is free to sing, and this rung requires that it does; the body of it may not wander. This REPLACES an earlier contract that pinned the h1 and the primary plate across the WHOLE page, which the new opening breaks on purpose. WORLD: ${denominator}. FAILURE: ${failures.length} problem(s): ${cap(failures, 12)}.` };
   }
-  if (primaryJudged !== readings.length) {
-    return { ok: false, message: `CONTRACT: the primary pair limb concludes on every reading of the set. WORLD: ${denominator}. FAILURE: it concluded on ${primaryJudged} of ${readings.length} reading(s), and a page it could not conclude on is a page this contract did not cover.` };
+  if (pairJudged !== readings.length) {
+    return { ok: false, message: `CONTRACT: the heading and plate limb concludes on every reading of the set. WORLD: ${denominator}. FAILURE: it concluded on ${pairJudged} of ${readings.length} reading(s), and a sheet it could not conclude on is a sheet this contract did not cover.` };
   }
-  return { ok: true, message: `${denominator}: every page holds one spine and every primary heading agrees with its plate within ${tolerance}px` };
+  return { ok: true, message: `${denominator}: every sheet holds one spine below its opening and every first section heading agrees with its plate within ${tolerance}px` };
 }
-const judgeEdges = sealed('judgeEdges', judgeEdgesRaw);
+const judgeSectionSpine = sealed('judgeSectionSpine', judgeSectionSpineRaw);
 
-// --- L2, second limb: the six pages agree WITH EACH OTHER -------------------
+// --- L2, second limb, RE-CUT: the six sheets agree WITH EACH OTHER ----------
 //
-// A separate quantity from the one above and the reason this rung exists. Four
-// pages disagree with themselves; the SET disagrees with itself as well, with
-// the plate at x=112 on four pages and x=416 on two while the heading holds
-// 416 everywhere. A reader moving between two trades sees the page jump.
+// THE CONTRACT THIS REPLACES, QUOTED SO THE EXCHANGE IS VISIBLE:
+//
+//   "the six service pages agree WITH EACH OTHER on one left edge, per
+//    viewport, for the primary heading and for the primary plate alike. This
+//    is a different quantity from a page agreeing with itself, and the set
+//    fails it today: the plate stands at x=112 on four pages and x=416 on two
+//    while the heading holds x=416 on all six."
+//
+// The quantity is unchanged and it is still the reason a reader paging between
+// two trades must not watch the page jump. What moved is WHERE the agreement
+// is owed: the primary heading now belongs to the opening, which this rung
+// requires to differ from sheet to sheet, so the edges compared across the set
+// are the SECTION heading and the first plate BELOW the opening.
 
-function judgeSetEdgesRaw(readings, clusterPx) {
-  if (readings.length === 0) return { ok: false, message: 'a set edge check handed 0 reading(s) examined nothing, and an empty measurement is not a pass' };
+function judgeSetSectionEdgesRaw(readings, clusterPx) {
+  if (readings.length === 0) return { ok: false, message: 'a set section edge check handed 0 reading(s) examined nothing, and an empty measurement is not a pass' };
   const failures = [];
   const widths = [...new Set(readings.map((r) => viewportOf(r).innerWidth))].sort((a, b) => a - b);
   let contributed = 0;
@@ -1604,38 +2035,123 @@ function judgeSetEdgesRaw(readings, clusterPx) {
     const headingEdges = [];
     const plateEdges = [];
     for (const reading of group) {
-      const h1 = reading.h1;
-      const plate = reading.primaryPlate;
-      if (h1 === null || h1 === undefined) { failures.push(`${at(reading)} contributes no primary heading edge to the comparison across the set`); continue; }
-      if (plate === null || plate === undefined) { failures.push(`${at(reading)} contributes no primary plate edge to the comparison across the set`); continue; }
+      const free = (Array.isArray(reading.sectionHeadings) ? reading.sectionHeadings : []).filter((h) => h.band === null);
+      const heading = free.length > 0 ? free[0] : null;
+      const plate = reading.belowPlate;
+      if (heading === null) { failures.push(`${at(reading)} contributes no section heading edge to the comparison across the set`); continue; }
+      if (plate === null || plate === undefined) { failures.push(`${at(reading)} contributes no below-the-opening plate edge to the comparison across the set`); continue; }
       contributed += 1;
-      headingEdges.push({ label: reading.label, x: h1.left });
+      headingEdges.push({ label: reading.label, x: heading.boxLeft });
       plateEdges.push({ label: reading.label, x: plate.left });
     }
-    perViewport.push(`${width}px wide: ${headingEdges.length} of ${pages.size} page(s) contributed both edges`);
-    for (const limb of [{ name: 'primary heading', list: headingEdges }, { name: 'primary plate', list: plateEdges }]) {
+    perViewport.push(`${width}px wide: ${headingEdges.length} of ${pages.size} sheet(s) contributed both edges`);
+    for (const limb of [{ name: 'section heading', list: headingEdges }, { name: 'first plate below the opening', list: plateEdges }]) {
       if (limb.list.length < 2) {
-        failures.push(`at ${width}px only ${limb.list.length} page(s) offered a ${limb.name} edge, so the pages were never compared against each other and an untaken comparison is not a passed one`);
+        failures.push(`at ${width}px only ${limb.list.length} sheet(s) offered a ${limb.name} edge, so the sheets were never compared against each other and an untaken comparison is not a passed one`);
         continue;
       }
       const edges = clusterEdges(limb.list.map((e) => e.x), clusterPx);
       if (edges.length > 1) {
         const home = edges[0];
         const strays = limb.list.filter((e) => Math.abs(e.x - home) > clusterPx).map((e) => `${e.label} at x=${e.x}`);
-        failures.push(`at ${width}px the ${limb.name} stands on ${edges.length} distinct left edge(s) across the set (${edges.join('px, ')}px), with ${strays.join(', ')} away from the ${home}px edge the rest of the pages hold`);
+        failures.push(`at ${width}px the ${limb.name} stands on ${edges.length} distinct left edge(s) across the set (${edges.join('px, ')}px), with ${strays.join(', ')} away from the ${home}px edge the rest of the sheets hold`);
       }
     }
   }
-  const denominator = `examined ${scopeOf(readings)} grouped into ${widths.length} viewport width(s) (${perViewport.join('; ')}), ${contributed} reading(s) contributing both a heading edge and a plate edge`;
+  const denominator = `examined ${scopeOf(readings)} grouped into ${widths.length} viewport width(s) (${perViewport.join('; ')}), ${contributed} reading(s) contributing both a section heading edge and a below-the-opening plate edge`;
   if (failures.length > 0) {
-    return { ok: false, message: `CONTRACT: the six service pages agree WITH EACH OTHER on one left edge, per viewport, for the primary heading and for the primary plate alike. This is a different quantity from a page agreeing with itself, and the set fails it today: the plate stands at x=112 on four pages and x=416 on two while the heading holds x=416 on all six. WORLD: ${denominator}. FAILURE: ${failures.length} problem(s): ${cap(failures, 12)}.` };
+    return { ok: false, message: `CONTRACT: BELOW THEIR OPENINGS the six sheets agree WITH EACH OTHER on one left edge, per viewport, for the section heading and for the first plate alike. This is a different quantity from a sheet agreeing with itself. This REPLACES an earlier contract that compared the h1 across the set, which the new opening breaks on purpose. WORLD: ${denominator}. FAILURE: ${failures.length} problem(s): ${cap(failures, 12)}.` };
   }
   if (contributed !== readings.length || contributed === 0) {
-    return { ok: false, message: `CONTRACT: every reading contributes both edges to the comparison across the set. WORLD: ${denominator}. FAILURE: ${contributed} of ${readings.length} did, and a page left out of the comparison is a page free to disagree.` };
+    return { ok: false, message: `CONTRACT: every reading contributes both edges to the comparison across the set. WORLD: ${denominator}. FAILURE: ${contributed} of ${readings.length} did, and a sheet left out of the comparison is a sheet free to disagree.` };
   }
-  return { ok: true, message: `${denominator}: at every viewport the whole set stands on one heading edge and one plate edge` };
+  return { ok: true, message: `${denominator}: at every viewport the whole set stands on one section heading edge and one plate edge below its openings` };
 }
-const judgeSetEdges = sealed('judgeSetEdges', judgeSetEdgesRaw);
+const judgeSetSectionEdges = sealed('judgeSetSectionEdges', judgeSetSectionEdgesRaw);
+
+// --- the SECTION SKELETON: section N stands where section N stands ----------
+//
+// The third half of "the sheets agree below the overture", and the one neither
+// old rod ever measured. Two sheets can hold one heading edge and one plate
+// edge and STILL not be a set of drawings: one can carry three sections where
+// the other carries four, or hold its third section in a column half as wide.
+// A reader paging between two trades reads the sheets as the same document
+// only if the same section stands in the same place carrying the same shape.
+//
+// THE COMPARISON IS ACROSS SHEETS AND NEVER AGAINST A NUMBER THIS ROD CHOSE.
+// The skeleton is whatever the set holds; what is forbidden is DISAGREEING
+// about it. So a rung that adds a seventh section to all six sheets passes,
+// and a rung that adds it to five of them fails.
+//
+// VERTICAL POSITION IS DELIBERATELY NOT COMPARED. A trade with two jobs sets a
+// taller grid than a trade with one, and demanding that section four begin at
+// the same y on both would demand that every trade carry the same amount of
+// work. What is compared is the left edge and the width, which is what a
+// reader means by two pages being laid out the same way.
+
+function judgeSectionSkeletonRaw(readings, clusterPx) {
+  if (readings.length === 0) return { ok: false, message: 'a section skeleton check handed 0 reading(s) examined nothing, and an empty measurement is not a pass' };
+  const failures = [];
+  const widths = [...new Set(readings.map((r) => viewportOf(r).innerWidth))].sort((a, b) => a - b);
+  const perViewport = [];
+  let sectionsCompared = 0;
+  for (const width of widths) {
+    const group = readings.filter((r) => viewportOf(r).innerWidth === width);
+    const shapes = group.map((reading) => ({
+      label: reading.label,
+      boundaryFound: reading.overture ? reading.overture.boundaryFound === true : false,
+      sections: Array.isArray(reading.sectionsBelow) ? reading.sectionsBelow : [],
+    }));
+    perViewport.push(`${width}px wide: ${shapes.length} sheet(s), holding ${shapes.map((s) => s.sections.length).join('/')} section(s) below their openings`);
+    const noBoundary = shapes.filter((s) => !s.boundaryFound).map((s) => s.label);
+    if (noBoundary.length > 0) {
+      failures.push(`at ${width}px, ${noBoundary.length} of ${shapes.length} sheet(s) render no section heading at all, so there is no line between the opening and the body of them and the skeleton could not be located: ${noBoundary.join('; ')}`);
+    }
+    if (shapes.length < 2) {
+      failures.push(`at ${width}px only ${shapes.length} sheet(s) were read, so no skeleton was compared against another and an untaken comparison is not a passed one`);
+      continue;
+    }
+    const counts = [...new Set(shapes.map((s) => s.sections.length))];
+    if (counts.length > 1) {
+      failures.push(`at ${width}px the sheets hold ${counts.sort((a, b) => a - b).join(' and ')} section(s) below their openings, so they are not the same document: ${shapes.map((s) => `${s.label} holds ${s.sections.length}`).join('; ')}`);
+      continue;
+    }
+    const depth = counts[0];
+    if (depth === 0) {
+      failures.push(`at ${width}px every sheet renders 0 section(s) below its opening, so the skeleton comparison had nothing to compare and a comparison over nothing is vacuously true`);
+      continue;
+    }
+    const home = shapes[0];
+    for (let k = 0; k < depth; k += 1) {
+      sectionsCompared += 1;
+      const ref = home.sections[k];
+      const shape = `<${ref.tag} class="${ref.classes}">`;
+      for (const other of shapes.slice(1)) {
+        const got = other.sections[k];
+        const gotShape = `<${got.tag} class="${got.classes}">`;
+        if (gotShape !== shape) {
+          failures.push(`at ${width}px section ${k + 1} of ${other.label} renders ${gotShape} where section ${k + 1} of ${home.label} renders ${shape}, so the same position in the two sheets is a different thing`);
+          continue;
+        }
+        if (Math.abs(got.left - ref.left) > clusterPx) {
+          failures.push(`at ${width}px section ${k + 1} of ${other.label} stands at x=${got.left} where section ${k + 1} of ${home.label} stands at x=${ref.left}, ${Math.round(Math.abs(got.left - ref.left) * 10) / 10}px apart`);
+        }
+        if (Math.abs(got.width - ref.width) > clusterPx) {
+          failures.push(`at ${width}px section ${k + 1} of ${other.label} is ${got.width}px wide where section ${k + 1} of ${home.label} is ${ref.width}px wide, ${Math.round(Math.abs(got.width - ref.width) * 10) / 10}px apart`);
+        }
+      }
+    }
+  }
+  const denominator = `examined ${scopeOf(readings)} grouped into ${widths.length} viewport width(s) (${perViewport.join('; ')}), comparing ${sectionsCompared} section position(s) against the first sheet of each group`;
+  if (failures.length > 0) {
+    return { ok: false, message: `CONTRACT: below their openings the six sheets carry the SAME SECTION SKELETON: the same number of sections, section N of one sheet being the same kind of block as section N of every other, standing on the same left edge and set to the same width within ${clusterPx}px. Vertical position is deliberately not compared, because a trade carrying two jobs sets a taller grid than one carrying a single job and that is the record speaking rather than the layout drifting. WORLD: ${denominator}. FAILURE: ${failures.length} problem(s): ${cap(failures, 12)}.` };
+  }
+  if (sectionsCompared === 0) {
+    return { ok: false, message: `CONTRACT: a skeleton comparison compares real rendered sections. WORLD: ${denominator}. FAILURE: it compared none, and a comparison over nothing is vacuously true.` };
+  }
+  return { ok: true, message: `${denominator}: every sheet holds the same sections below its opening, each in the same place and at the same width` };
+}
+const judgeSectionSkeleton = sealed('judgeSectionSkeleton', judgeSectionSkeletonRaw);
 
 // --- L5: the measure, in characters per line --------------------------------
 
@@ -1715,6 +2231,329 @@ function judgeContrastRaw(readings) {
 }
 const judgeContrast = sealed('judgeContrast', judgeContrastRaw);
 
+// ===========================================================================
+// THE OPENING SIGNATURE. Five components, each argued in the head of this file,
+// each read off the RENDERED page, none of them a class name or a template
+// path. A signature built out of whatever the implementation happens to vary
+// can be satisfied by renaming a class, and this rung exists because a
+// previous attempt at it was reverse engineered from an implementation instead
+// of authored from what the sheets owe a reader.
+//
+// EVERY BUCKET IS A FRACTION OF THE VIEWPORT THE PAGE ITSELF REPORTS, so the
+// same opening signs the same way at 1440 and at 1920 and a sheet cannot
+// change its signature by being looked at on a wider monitor.
+//
+// THE QUANTISATION CUTS BOTH WAYS AND THAT IS THE POINT. Eighths of the window
+// for the heading column and three named bands for the plate mean two openings
+// a reader could not tell apart read as the SAME here. A rod that treated a
+// three pixel difference as a difference would pass a set of six sheets that
+// still all look identical, which is the exact failure this rung is closing.
+// ===========================================================================
+
+const OPENING_COMPONENTS = ['photograph', 'bleed', 'heading placement', 'own band', 'heading column'];
+
+function openingSignatureOf(reading) {
+  const vp = viewportOf(reading);
+  const o = (reading && reading.overture) ? reading.overture : null;
+  if (o === null || o.mainPresent !== true) {
+    return { ok: false, why: 'renders no <main> region at all, so it has no opening to sign', signature: null, components: null };
+  }
+  if (o.boundaryFound !== true) {
+    return { ok: false, why: `renders no section heading under <main>, so the line between its opening and its body cannot be located and the whole sheet reads as one undivided run of ${o.sectionsUnderMain} child element(s)`, signature: null, components: null };
+  }
+  const width = vp.innerWidth;
+  const painted = (Array.isArray(o.images) ? o.images : []).filter((i) => i.naturalWidth > 0 && i.width > 0 && i.height > 0 && i.seen === true);
+  // The plate that signs the opening is the WIDEST painted one, which is what
+  // a reader means by the photograph at the top of a page. Selected by width,
+  // and the bleed bucket is then read off that same width: that is a
+  // measurement of one quantity, not a gate selecting by the value it guards,
+  // because there is no threshold in the selection at all.
+  const plate = painted.slice().sort((a, b) => b.width - a.width)[0] || null;
+  const heading = (o.heading === null || o.heading === undefined) ? null : o.heading;
+
+  const photograph = plate === null ? 'no-photograph' : 'photograph';
+  let bleed = 'no-plate';
+  if (plate !== null) {
+    const ratio = plate.width / width;
+    bleed = ratio >= BLEED_FULL ? 'full-bleed-plate' : (ratio >= BLEED_WIDE ? 'wide-plate' : 'column-plate');
+  }
+  let placement = 'no-heading-in-the-opening';
+  if (heading !== null) {
+    if (plate === null) {
+      placement = 'heading-with-no-plate';
+    } else {
+      const vOverlap = Math.min(heading.bottom, plate.bottom) - Math.max(heading.top, plate.top);
+      const hOverlap = Math.min(heading.right, plate.right) - Math.max(heading.left, plate.left);
+      if (hOverlap <= 0) placement = 'heading-beside-the-plate';
+      else if (vOverlap > 0) placement = 'heading-on-the-plate';
+      else if (heading.bottom <= plate.top) placement = 'heading-above-the-plate';
+      else placement = 'heading-below-the-plate';
+    }
+  }
+  const band = (o.band === null || o.band === undefined) ? 'no-band' : 'own-band';
+  const column = heading === null ? 'no-heading-column' : `${Math.round((heading.width / width) * COLUMN_BUCKETS)}-of-${COLUMN_BUCKETS}-column`;
+
+  const components = { photograph, bleed, 'heading placement': placement, 'own band': band, 'heading column': column };
+  return { ok: true, why: '', components, signature: OPENING_COMPONENTS.map((c) => components[c]).join(' | ') };
+}
+
+// --- DRIVING: no two ADJACENT sheets open the same way -----------------------
+//
+// Adjacency is the client's own order, handed in from the provisioner rather
+// than chosen here, so reordering the trades to separate two identical
+// openings is a deliberate edit to how a licensed contractor presents his own
+// services and never a quiet way to close this red.
+
+function judgeOpeningRotationRaw(readings, order) {
+  if (readings.length === 0) return { ok: false, message: 'an opening rotation check handed 0 reading(s) examined nothing, and an empty measurement is not a pass' };
+  if (!Array.isArray(order) || order.length < 2) {
+    return { ok: false, message: `CONTRACT: adjacency is read from the client's own trade order. WORLD: this check was handed an order of ${Array.isArray(order) ? order.length : 0} trade(s). FAILURE: an order shorter than two forms no adjacent pair at all, and a rod that cannot form a pair cannot fail.` };
+  }
+  const failures = [];
+  const widths = [...new Set(readings.map((r) => viewportOf(r).innerWidth))].sort((a, b) => a - b);
+  const observedByViewport = [];
+  let pairsCompared = 0;
+  let signaturesRead = 0;
+  const distinctPerViewport = [];
+  for (const width of widths) {
+    const group = readings.filter((r) => viewportOf(r).innerWidth === width);
+    const row = [];
+    for (const slug of order) {
+      const found = group.filter((r) => r.service !== null && r.service !== undefined && r.service.slug === slug);
+      if (found.length === 0) {
+        failures.push(`at ${width}px no reading was taken of the ${slug} sheet, so it signed no opening and the sheets either side of it were never compared through it`);
+        row.push(null);
+        continue;
+      }
+      if (found.length > 1) {
+        failures.push(`at ${width}px ${found.length} reading(s) claim the ${slug} sheet, so which opening belongs to it is not decided`);
+      }
+      const sig = openingSignatureOf(found[0]);
+      if (sig.ok) signaturesRead += 1; else failures.push(`at ${width}px the ${slug} sheet ${sig.why}`);
+      row.push({ slug, label: found[0].label, sig });
+    }
+    const shown = row.map((e, i) => (e === null || !e.sig.ok
+      ? `${i + 1} ${order[i]}: NO SIGNATURE`
+      : `${i + 1} ${e.slug}: ${e.sig.signature}`));
+    observedByViewport.push(`at ${width}px, in the client's own order -- ${shown.join(' -- ')}`);
+    const signed = row.filter((e) => e !== null && e.sig.ok);
+    distinctPerViewport.push(`${new Set(signed.map((e) => e.sig.signature)).size} distinct opening(s) across ${signed.length} signed sheet(s) at ${width}px`);
+    for (let i = 0; i + 1 < row.length; i += 1) {
+      const a = row[i];
+      const b = row[i + 1];
+      if (a === null || b === null || !a.sig.ok || !b.sig.ok) continue;
+      pairsCompared += 1;
+      if (a.sig.signature === b.sig.signature) {
+        failures.push(`at ${width}px the ${a.slug} sheet and the ${b.slug} sheet stand next to each other in the client's own order and open IDENTICALLY, signing "${a.sig.signature}", so a reader paging from one trade to the next cannot tell that the page changed`);
+      }
+    }
+  }
+  const denominator = `signed ${signaturesRead} of ${readings.length} reading(s) over ${order.length} trade(s) in the client's own order at ${widths.length} viewport width(s), compared ${pairsCompared} adjacent pair(s), and observed ${distinctPerViewport.join('; ')}. THE OPENINGS OBSERVED: ${observedByViewport.join(' || ')}`;
+  if (failures.length > 0) {
+    return { ok: false, message: `CONTRACT: no two ADJACENT sheets open the same way. An opening is signed by five things a reader can tell apart: ${OPENING_COMPONENTS.join(', ')}. Every one is read off the rendered page at both viewports, and the signature is quantised so two openings a reader could not tell apart read as the same here. Six sheets that open identically are one sheet shown six times, and a client paging through his own trades learns nothing from the top of any of them. WORLD: ${denominator}. FAILURE: ${failures.length} problem(s): ${cap(failures, 12)}.` };
+  }
+  if (pairsCompared === 0) {
+    return { ok: false, message: `CONTRACT: an adjacency check compares real adjacent pairs of rendered openings. WORLD: ${denominator}. FAILURE: it compared none, and a comparison over no pair is vacuously true.` };
+  }
+  return { ok: true, message: `${denominator}: no adjacent pair opens the same way` };
+}
+const judgeOpeningRotation = sealed('judgeOpeningRotation', judgeOpeningRotationRaw);
+
+// --- DRIVING: every sheet carries its own sheet mark, as real text ----------
+//
+// A set of drawings is numbered. The mark is what lets the client say "the
+// fourth sheet" on the telephone and what lets a reader searching the page for
+// S-04 find it, so it is owed as TEXT: selectable, copyable, findable. Marks
+// living in an alt attribute, drawn by a ::before rule or set inside an inline
+// <svg> are none of those things, and each is reported by name rather than
+// simply counted absent, because "the mark is missing" and "the mark is there
+// and unreachable" are two different repairs.
+
+function judgeSheetMarksRaw(readings, marks) {
+  if (readings.length === 0) return { ok: false, message: 'a sheet mark check handed 0 reading(s) examined nothing, and an empty measurement is not a pass' };
+  const failures = [];
+  let examined = 0;
+  let selectableSeen = 0;
+  let elsewhereSeen = 0;
+  const bySheet = new Map();
+  for (const reading of readings) {
+    const vp = viewportOf(reading);
+    const service = reading.service;
+    if (service === null || service === undefined) {
+      failures.push(`${at(reading)} carries no declared trade, so no sheet mark on it can be attributed to a sheet`);
+      continue;
+    }
+    examined += 1;
+    const found = Array.isArray(reading.selectableMarks) ? reading.selectableMarks : [];
+    const elsewhere = Array.isArray(reading.marksElsewhere) ? reading.marksElsewhere : [];
+    selectableSeen += found.length;
+    elsewhereSeen += elsewhere.length;
+    const distinct = [...new Set(found.map((f) => String(f.mark).toUpperCase()))].sort();
+    if (distinct.length === 0) {
+      const hint = elsewhere.length === 0
+        ? 'and no mark shaped string appears anywhere on it, in a text node, an attribute, an inline svg or a generated content rule'
+        : `and the ${elsewhere.length} mark shaped string(s) that DO appear are not text a reader can select, copy or search for: ${cap(elsewhere.map((e) => `${String(e.mark).toUpperCase()} on <${e.tag}>, ${e.where}`), 4)}`;
+      failures.push(`${at(reading)} renders no sheet mark as selectable text inside <main>, ${hint}`);
+      continue;
+    }
+    if (distinct.length > 1) {
+      failures.push(`${at(reading)} renders ${distinct.length} different sheet marks inside <main> (${distinct.join(', ')}), so which sheet a reader is on is not stated but guessed at`);
+      continue;
+    }
+    const mark = distinct[0];
+    if (!marks.includes(mark)) {
+      failures.push(`${at(reading)} renders the mark ${mark}, which is not one of the ${marks.length} marks this set is drawn from (${marks.join(', ')})`);
+    }
+    if (!bySheet.has(service.slug)) bySheet.set(service.slug, []);
+    bySheet.get(service.slug).push({ width: vp.innerWidth, mark, label: reading.label });
+  }
+
+  for (const [slug, seen] of bySheet) {
+    const stable = [...new Set(seen.map((s) => s.mark))];
+    if (stable.length > 1) {
+      failures.push(`the ${slug} sheet renders ${seen.map((s) => `${s.mark} at ${s.width}px`).join(' and ')}, so its own mark changes with the width of the window and the sheet a reader is looking at depends on the monitor they read it on`);
+    }
+  }
+
+  const claimed = [];
+  for (const [slug, seen] of bySheet) {
+    const mark = seen.length > 0 ? seen[0].mark : null;
+    if (mark !== null) claimed.push({ slug, mark });
+  }
+  for (const mark of [...new Set(claimed.map((c) => c.mark))]) {
+    const owners = claimed.filter((c) => c.mark === mark);
+    if (owners.length > 1) {
+      failures.push(`${owners.length} sheets render the same mark ${mark} (${owners.map((o) => o.slug).join(', ')}), so the marks number nothing`);
+    }
+  }
+  if (claimed.length > 0 && claimed.length < marks.length) {
+    failures.push(`${claimed.length} of the ${marks.length} sheet(s) claimed a mark, so ${marks.length - claimed.length} sheet(s) are missing from the numbered set entirely`);
+  }
+
+  const denominator = `examined ${examined} of ${readings.length} reading(s) across ${scopeOf(readings)}, reading ${selectableSeen} mark(s) out of real text nodes and ${elsewhereSeen} out of attributes, inline svg or generated content, and attributing ${claimed.length} mark(s) to ${bySheet.size} distinct sheet(s) against the ${marks.length} marks ${marks.join(', ')}`;
+  if (failures.length > 0) {
+    return { ok: false, message: `CONTRACT: every sheet renders exactly one sheet mark from ${marks.join(', ')} as REAL SELECTABLE TEXT inside <main>, the same mark at both viewports, and no two sheets share one. Marks are read case insensitively, because a renderer may upper case them and the number is still in plain sight; they are read from text nodes only, because a mark in an attribute, in an inline svg or painted by a generated content rule is a mark nobody can select, copy or search for. WORLD: ${denominator}. FAILURE: ${failures.length} problem(s): ${cap(failures, 12)}.` };
+  }
+  if (examined === 0 || claimed.length === 0) {
+    return { ok: false, message: `CONTRACT: a sheet mark check reads real rendered sheets. WORLD: ${denominator}. FAILURE: it attributed no mark to any sheet, and a check over nothing is vacuously true.` };
+  }
+  return { ok: true, message: `${denominator}: every sheet carries one mark, holds it at both viewports, and shares it with no other sheet` };
+}
+const judgeSheetMarks = sealed('judgeSheetMarks', judgeSheetMarksRaw);
+
+// --- LAW 6: the withheld frames appear in no served byte --------------------
+//
+// Both frames are post_status=draft today, so a rod stated over the PUBLISHED
+// record would pass without looking at anything: nothing queries a draft, so
+// nothing can render one. That rod is vacuous and this one is not. This one
+// reads the BYTES the server sends for each sheet and looks for the frames by
+// every string a page could carry them by, which is what a template pasting a
+// literal plate would carry whether the record publishes it or not.
+//
+// AND IT FAILS CLOSED. The forbidden names are derived from the provisioner's
+// draft rows at run time, never typed here, and a derivation that refuses
+// takes the whole contract red with it. An undrivable withheld list is an
+// empty one, and a scan for zero forbidden names passes over every page on the
+// internet.
+
+function judgeWithheldBytesRaw(served, withheld) {
+  if (withheld === null || typeof withheld !== 'object' || withheld.ok !== true) {
+    const reason = (withheld !== null && typeof withheld === 'object' && typeof withheld.reason === 'string') ? withheld.reason : 'the derivation returned nothing this rod could read';
+    return { ok: false, message: `CONTRACT: the withheld set is DERIVED from the provisioner's own draft rows at run time and never typed into this file, so law 6 is measured against what the stack really seeds. WORLD: ${reason}. FAILURE: this rod FAILS CLOSED rather than exempting nothing quietly. A withheld list that could not be derived is an empty list, and a scan for zero forbidden names is a scan that cannot fail.` };
+  }
+  if (!Array.isArray(served) || served.length === 0) {
+    return { ok: false, message: `CONTRACT: law 6 is measured over the bytes the server really sends. WORLD: ${Array.isArray(served) ? served.length : 0} served page(s) were handed to this check against ${withheld.tokens.length} forbidden token(s). FAILURE: an unscanned page cannot carry a withheld frame and cannot fail, and an untaken measurement is not a passed one.` };
+  }
+  const failures = [];
+  let bytesScanned = 0;
+  let comparisons = 0;
+  for (const page of served) {
+    const body = String(page.body || '');
+    bytesScanned += body.length;
+    if (body.length === 0) {
+      failures.push(`${page.path} answered ${page.bytes} byte(s) and this scan read 0 character(s) of it, so nothing on that sheet was looked at`);
+      continue;
+    }
+    const hay = body.toLowerCase();
+    for (const token of withheld.tokens) {
+      comparisons += 1;
+      const at0 = hay.indexOf(String(token).toLowerCase());
+      if (at0 >= 0) {
+        failures.push(`${page.path} serves ${body.length} character(s) and references the withheld frame ${JSON.stringify(token)} at offset ${at0}: ${JSON.stringify(body.slice(Math.max(0, at0 - 40), at0 + 60))}`);
+      }
+    }
+  }
+  const denominator = `scanned ${served.length} served sheet(s) totalling ${bytesScanned} character(s) against ${withheld.tokens.length} forbidden token(s) (${withheld.tokens.join(', ')}) derived at run time from ${withheld.drafts.length} draft row(s) of ${withheld.rows.length} project row(s), making ${comparisons} comparison(s)`;
+  if (failures.length > 0) {
+    return { ok: false, message: `CONTRACT: LAW 6. Zero served bytes on any of the six sheets reference a withheld frame, by post slug, by seeded filename or by the stem WordPress serves its derivatives off. Both frames carry identifiable crew members and the client has not approved publishing them on a public record, so a frame withheld from the record while a page still names it is not withheld at all. WORLD: ${denominator}. FAILURE: ${failures.length} problem(s): ${cap(failures, 12)}.` };
+  }
+  return { ok: true, message: `${denominator}: not one sheet references a withheld frame` };
+}
+const judgeWithheldBytes = sealed('judgeWithheldBytes', judgeWithheldBytesRaw);
+
+// --- LAW 7: grading and foundations keep the labelled empty frame -----------
+//
+// Grading holds no photograph on the record at all and foundations holds one
+// that is withheld. Filling either hole with another trade's plate is the
+// cheapest repair available and it is a false statement about a licensed
+// contractor's own jobs. So the slot keeps the LABELLED empty frame, which
+// claims nothing, and the label is checked as well as the file: an unlabelled
+// grey rectangle reads to a client as a broken image rather than as an honest
+// gap.
+
+function judgeEmptyFrameRaw(readings, placeholderSource, owners) {
+  if (readings.length === 0) return { ok: false, message: 'an empty frame check handed 0 reading(s) examined nothing, and an empty measurement is not a pass' };
+  const failures = [];
+  let examined = 0;
+  let imagesRead = 0;
+  let framesFound = 0;
+  let comparisons = 0;
+  for (const reading of readings) {
+    viewportOf(reading);
+    const service = reading.service;
+    if (service === null || service === undefined) {
+      failures.push(`${at(reading)} carries no declared trade, so there is nothing to state an empty frame contract about`);
+      continue;
+    }
+    examined += 1;
+    const images = Array.isArray(reading.images) ? reading.images : [];
+    imagesRead += images.length;
+    const frames = images.filter((i) => String(i.src).includes(placeholderSource));
+    framesFound += frames.length;
+    if (frames.length === 0) {
+      failures.push(`${at(reading)} renders ${images.length} image(s) under <main> and not one of them is the labelled empty frame ${JSON.stringify(placeholderSource)}, so a trade holding no photograph shows a reader nothing at all where the work would stand: ${cap(images.map((i) => i.src), 4) || '(no image at all)'}`);
+    }
+    for (const frame of frames) {
+      if (!(frame.naturalWidth > 0 && frame.width > 0 && frame.height > 0)) {
+        failures.push(`${at(reading)} renders the empty frame ${frame.src} in a ${frame.width}x${frame.height} box that decoded ${frame.naturalWidth}x${frame.naturalHeight} pixel(s), so the honest gap is itself a hole`);
+      }
+      if (!/placeholder|photo needed|client photo/i.test(String(frame.alt))) {
+        failures.push(`${at(reading)} renders the empty frame ${frame.src} with the description ${JSON.stringify(frame.alt)}, which does not say it is a placeholder, so a reader meets an unexplained grey rectangle rather than an honest gap`);
+      }
+    }
+    for (const img of images) {
+      for (const owner of owners) {
+        comparisons += 1;
+        if (!String(img.src).includes(owner.basename)) continue;
+        failures.push(`${at(reading)} renders ${img.src}, a photograph recorded under the trade ${JSON.stringify(owner.trade)}, on a trade that carries no photograph of its own, so the hole is filled with somebody else's work`);
+      }
+    }
+    const links = Array.isArray(reading.jobLinks) ? reading.jobLinks : [];
+    if (links.length !== 0) {
+      failures.push(`${at(reading)} links ${links.length} job(s) (${links.map((l) => l.slug).join(', ')}) on a trade that carries none`);
+    }
+  }
+  const denominator = `examined ${examined} of ${readings.length} reading(s) across ${scopeOf(readings)}, over ${imagesRead} rendered image(s), finding ${framesFound} labelled empty frame(s), and making ${comparisons} comparison(s) against ${owners.length} photograph(s) recorded for a trade`;
+  if (failures.length > 0) {
+    return { ok: false, message: `CONTRACT: LAW 7. The two trades that carry no photograph render the LABELLED empty frame ${JSON.stringify(placeholderSource)}, painted rather than merely laid out and described as a placeholder, and borrow no photograph filed under another trade and no job at all. Grading is never filled from another trade. WORLD: ${denominator}. FAILURE: ${failures.length} problem(s): ${cap(failures, 12)}.` };
+  }
+  if (examined === 0 || framesFound === 0 || comparisons === 0) {
+    return { ok: false, message: `CONTRACT: an empty frame check reads real rendered images against the real record. WORLD: ${denominator}. FAILURE: it concluded on nothing, and a check over nothing is vacuously true.` };
+  }
+  return { ok: true, message: `${denominator}: every one keeps its labelled empty frame and borrows nothing` };
+}
+const judgeEmptyFrame = sealed('judgeEmptyFrame', judgeEmptyFrameRaw);
+
 const SEALED_JUDGEMENTS = [
   ['judgeNameAgreement', judgeNameAgreement],
   ['judgeJobSet', judgeJobSet],
@@ -1726,10 +2565,15 @@ const SEALED_JUDGEMENTS = [
   ['judgeTradeScope', judgeTradeScope],
   ['judgePaint', judgePaint],
   ['judgeGap', judgeGap],
-  ['judgeEdges', judgeEdges],
-  ['judgeSetEdges', judgeSetEdges],
+  ['judgeSectionSpine', judgeSectionSpine],
+  ['judgeSetSectionEdges', judgeSetSectionEdges],
+  ['judgeSectionSkeleton', judgeSectionSkeleton],
   ['judgeMeasure', judgeMeasure],
   ['judgeContrast', judgeContrast],
+  ['judgeOpeningRotation', judgeOpeningRotation],
+  ['judgeSheetMarks', judgeSheetMarks],
+  ['judgeWithheldBytes', judgeWithheldBytes],
+  ['judgeEmptyFrame', judgeEmptyFrame],
 ];
 
 const readingsFor = (readings, path) => readings.filter((r) => r.path === path);
@@ -1850,17 +2694,24 @@ test('service pages look: every heading across the six page set stands clear of 
   assert.ok(verdict.ok, verdict.message);
 });
 
-test('service pages look: on each of the six pages the primary heading and the primary plate stand on one left edge within 4px, at 1440x900 and at 1920x1080', async () => {
+test('service pages look: on each of the six sheets the section heading and the first plate below the opening stand on one left edge within 4px, at 1440x900 and at 1920x1080', async () => {
   const readings = await readServiceSet();
   assertSetShape(readings);
-  const verdict = judgeEdges(readings, EDGE_TOLERANCE_PX, EDGE_CLUSTER_PX);
+  const verdict = judgeSectionSpine(readings, EDGE_TOLERANCE_PX, EDGE_CLUSTER_PX);
   assert.ok(verdict.ok, verdict.message);
 });
 
-test('service pages look: the six pages agree with each other on one heading edge and one plate edge, at 1440x900 and at 1920x1080', async () => {
+test('service pages look: below their openings the six sheets agree with each other on one section heading edge and one plate edge, at 1440x900 and at 1920x1080', async () => {
   const readings = await readServiceSet();
   assertSetShape(readings);
-  const verdict = judgeSetEdges(readings, EDGE_CLUSTER_PX);
+  const verdict = judgeSetSectionEdges(readings, EDGE_CLUSTER_PX);
+  assert.ok(verdict.ok, verdict.message);
+});
+
+test('service pages look: below their openings the six sheets carry the same section skeleton, section N of one standing where section N of every other stands, at 1440x900 and at 1920x1080', async () => {
+  const readings = await readServiceSet();
+  assertSetShape(readings);
+  const verdict = judgeSectionSkeleton(readings, EDGE_CLUSTER_PX);
   assert.ok(verdict.ok, verdict.message);
 });
 
@@ -1875,6 +2726,68 @@ test('service pages look: every run of text the six page set actually paints mee
   const readings = await readServiceSet();
   assertSetShape(readings);
   const verdict = judgeContrast(readings);
+  assert.ok(verdict.ok, verdict.message);
+});
+
+// ===========================================================================
+// THE SIX SHEETS. The two contracts this rung exists for, and the two laws it
+// is not allowed to soften on the way.
+// ===========================================================================
+
+// The client's own trade order, derived from the provisioner rather than
+// chosen here, and refused loudly if it cannot be derived or does not describe
+// the same six trades every other contract in this file is stated over.
+function clientOrderOrFail() {
+  const compose = readComposeText();
+  const derived = clientOrderFrom(compose.text, compose.label);
+  assert.ok(derived.ok, `CONTRACT: the order the six sheets are ADJACENT in is the order the client's own navigation presents them, read out of the provisioner at run time. WORLD: ${derived.reason}. FAILURE: a rod that falls back to the order it happens to have been written with is choosing the adjacency it is about to judge, and the cheapest repair for two identical openings is to reorder the trades, which is a decision about how a licensed contractor presents his own services and never a way to close a red.`);
+  const declared = SERVICES.map((s) => s.slug);
+  assert.deepEqual(derived.order, declared, `CONTRACT: the order derived from the provisioner names the same six trades, in an order, that every other contract in this file is stated over. WORLD: ${compose.label} declares ${derived.order.length} trade(s) (${derived.order.join(', ')}) against the ${declared.length} this file iterates (${declared.join(', ')}). FAILURE: an order naming a trade this rod never reads leaves that sheet's opening compared against nothing, and an order missing one makes two sheets adjacent that the client does not present as adjacent.`);
+  return derived.order;
+}
+
+test('service pages look: no two ADJACENT sheets open the same way, measured on the rendered pages in the client\'s own trade order at 1440x900 and at 1920x1080', async () => {
+  const readings = await readServiceSet();
+  assertSetShape(readings);
+  const order = clientOrderOrFail();
+  const verdict = judgeOpeningRotation(readings, order);
+  assert.ok(verdict.ok, verdict.message);
+});
+
+test('service pages: every one of the six renders a distinct sheet mark from S-01 to S-06 as real selectable text inside main, the same mark at both viewports, no two sheets sharing one', async () => {
+  const readings = await readServiceSet();
+  assertSetShape(readings);
+  const verdict = judgeSheetMarks(readings, SHEET_MARKS);
+  assert.ok(verdict.ok, verdict.message);
+});
+
+test('service pages: LAW 6, not one served byte of any of the six sheets references a frame the provisioner holds as a draft, with the withheld set derived at run time and the check failing closed if it cannot be', async () => {
+  const compose = readComposeText();
+  const withheld = withheldFrom(compose.text, compose.label);
+  const served = [];
+  for (const service of SERVICES) {
+    const res = await fetchOrFail(service.path);
+    served.push({ path: service.path, body: res.body, bytes: res.bytes, status: res.status });
+  }
+  assert.equal(served.length, SERVICE_SET_SIZE, `CONTRACT: all ${SERVICE_SET_SIZE} sheets are fetched and scanned. WORLD: ${served.length} were. FAILURE: a sheet nobody fetched cannot carry a withheld frame and cannot fail.`);
+  const verdict = judgeWithheldBytes(served, withheld);
+  assert.ok(verdict.ok, verdict.message);
+
+  // The two names this file already carries as constants, for the inherited
+  // job set contract, are PINNED AGAINST THE DERIVATION rather than trusted.
+  // If the provisioner withholds a different frame tomorrow, the constant that
+  // did not move is caught here instead of quietly exempting the wrong one.
+  assert.ok(withheld.ok, `CONTRACT: the derivation this contract runs on succeeded. WORLD: ${withheld.reason}. FAILURE: without it there is nothing to pin the typed constants against.`);
+  const derivedSlugs = withheld.drafts.map((d) => d.slug).sort();
+  assert.deepEqual(derivedSlugs, [...WITHHELD_SLUGS].sort(), `CONTRACT: the withheld slugs this file carries as constants for the inherited job set contract are the slugs the provisioner really holds as drafts. WORLD: ${compose.label} holds ${derivedSlugs.length} draft row(s) (${derivedSlugs.join(', ')}) against the ${WITHHELD_SLUGS.length} typed here (${[...WITHHELD_SLUGS].sort().join(', ')}). FAILURE: a typed list that drifted from the provisioner exempts the wrong frame and asserts the right one should be published.`);
+});
+
+test('service pages: LAW 7, grading and foundations render the labelled empty frame, painted and described as a placeholder, and borrow no photograph filed under another trade', async () => {
+  const readings = await readServiceSet();
+  assertSetShape(readings);
+  const subjects = EMPTY_SERVICES.flatMap((s) => readingsFor(readings, s.path));
+  assert.equal(subjects.length, EMPTY_SERVICES.length * VIEWPORTS.length, `CONTRACT: both trades that carry no photograph are read at both viewports. WORLD: ${subjects.length} reading(s) were taken of ${EMPTY_SERVICES.map((s) => s.path).join(' and ')}. FAILURE: a sheet that was never read cannot borrow anything and cannot fail.`);
+  const verdict = judgeEmptyFrame(subjects, PLACEHOLDER_SOURCE, PHOTOGRAPH_OWNERS);
   assert.ok(verdict.ok, verdict.message);
 });
 
@@ -2201,53 +3114,109 @@ test('control rod: the gap check catches a heading flush on a photograph at 0px,
   assert.equal(judgeGap([], MIN_GAP_PX).ok, false, 'a gap check handed zero readings must fail rather than pass quietly');
 });
 
-test('control rod: the within page edge check catches a heading at 416px over a photograph at 112px, passes a shared edge, exempts a heading inside a band and refuses a page with no primary pair', async () => {
-  const drifted = await readFixture(page(`<h1 style="margin:0 0 24px 416px">${FRAMING.name}</h1><img src="${GIF}" style="display:block;margin-left:112px;width:1000px;height:300px">`), NARROW, 'drifted-edge fixture');
-  const rDrifted = judgeEdges([drifted], EDGE_TOLERANCE_PX, EDGE_CLUSTER_PX);
-  assert.equal(rDrifted.ok, false, `the exact shape that ships on four of the six pages today, an h1 at x=416 over a photograph at x=112, must be caught: ${rDrifted.message}`);
-  assert.match(rDrifted.message, /which is two left edges on one page/, 'the failure must say what a reader sees rather than only printing coordinates');
+// A sheet fixture is an OPENING followed by a BODY, and the body is what makes
+// the boundary real: the overture is everything above the first section
+// heading, so the body block below carries the h2 and every "below the
+// opening" limb is measured from there down.
+const sheetBody = (inner) => `<div class="sheet-body" style="padding:0">${inner}</div>`;
+const WORK_BODY = sheetBody(`<h2 style="margin:0 0 16px 0">Work on the record</h2><img src="${GIF}" style="display:block;width:600px;height:200px">`);
+const bodyAt = (x) => sheetBody(`<h2 style="margin:0 0 16px ${x}px">Work on the record</h2><img src="${GIF}" style="display:block;margin-left:${x}px;width:600px;height:200px">`);
+const plainOpening = (name) => `<div class="opening"><h1 style="margin:0 0 24px 0">${name}</h1></div>`;
+
+test('control rod: the section spine check catches a section heading at 416px over a plate at 112px, passes a shared edge, exempts a heading inside a band, ignores a plate that sits in the opening, and refuses a sheet with no section heading', async () => {
+  const drifted = await readFixture(page(`${plainOpening(FRAMING.name)}${sheetBody(`<h2 style="margin:0 0 16px 416px">Work on the record</h2><img src="${GIF}" style="display:block;margin-left:112px;width:1000px;height:300px">`)}`), NARROW, 'drifted-section-edge fixture');
+  const rDrifted = judgeSectionSpine([drifted], EDGE_TOLERANCE_PX, EDGE_CLUSTER_PX);
+  assert.equal(rDrifted.ok, false, `a section heading at x=416 over a plate at x=112 is two left edges below the line where the sheets were supposed to agree, and must be caught: ${rDrifted.message}`);
+  assert.match(rDrifted.message, /which is two left edges on one sheet below the line where they were supposed to agree/, 'the failure must say what a reader sees rather than only printing coordinates');
   assert.match(rDrifted.message, /304px apart/, 'the failure must name the measured drift');
 
-  const agreed = await readFixture(page(`<h1 style="margin:0 0 24px 112px">${FRAMING.name}</h1><img src="${GIF}" style="display:block;margin-left:112px;width:1000px;height:300px"><h2 style="margin-left:112px">Recent work</h2>`), NARROW, 'agreed-edge fixture');
-  const rAgreed = judgeEdges([agreed], EDGE_TOLERANCE_PX, EDGE_CLUSTER_PX);
-  assert.equal(rAgreed.ok, true, `the same page with both edges at 112px must pass, so this contract is about the edge and not about the markup: ${rAgreed.message}`);
-  assert.match(rAgreed.message, /the primary pair limb concluded on 1 of them/, 'the passing message must report how many pages it actually concluded the primary limb on');
+  const agreed = await readFixture(page(`${plainOpening(FRAMING.name)}${bodyAt(112)}`), NARROW, 'agreed-section-edge fixture');
+  const rAgreed = judgeSectionSpine([agreed], EDGE_TOLERANCE_PX, EDGE_CLUSTER_PX);
+  assert.equal(rAgreed.ok, true, `the same sheet with both edges at 112px must pass, so this contract is about the edge and not about the markup: ${rAgreed.message}`);
+  assert.match(rAgreed.message, /the heading and plate limb concluded on 1 of them/, 'the passing message must report how many sheets it actually concluded the pair limb on');
 
-  const banded = await readFixture(page(`<h1 style="margin:0 0 24px 112px">${FRAMING.name}</h1><img src="${GIF}" style="display:block;margin-left:112px;width:1000px;height:300px"><div style="background:#1b1817;padding:24px 0"><h2 style="margin-left:40px">Ready to frame the next job?</h2></div>`), NARROW, 'banded-edge fixture');
-  const rBanded = judgeEdges([banded], EDGE_TOLERANCE_PX, EDGE_CLUSTER_PX);
+  const banded = await readFixture(page(`${plainOpening(FRAMING.name)}${bodyAt(112)}<div style="background:#1b1817;padding:24px 0"><h2 style="margin-left:40px">Ready to frame the next job?</h2></div>`), NARROW, 'banded-section-edge fixture');
+  const rBanded = judgeSectionSpine([banded], EDGE_TOLERANCE_PX, EDGE_CLUSTER_PX);
   assert.equal(rBanded.ok, true, `a heading on its own edge inside a block painting its own background colour is a deliberate band and must pass; this rod forbids the unexplained edge, never the designed one: ${rBanded.message}`);
   assert.match(rBanded.message, /exempting 1 heading\(s\) that sit inside a block painting its own background colour/, 'the exemption must be counted out loud, because a silent exemption is a hole');
 
-  const headless = await readFixture(page(`<p>no primary heading here</p><img src="${GIF}" style="display:block;width:600px;height:300px">`), NARROW, 'no-h1 fixture');
-  const rHeadless = judgeEdges([headless], EDGE_TOLERANCE_PX, EDGE_CLUSTER_PX);
-  assert.equal(rHeadless.ok, false, 'a page with no h1 has no primary heading to hold an edge and must fail rather than pass on an empty comparison');
-  assert.match(rHeadless.message, /renders no h1 carrying text under <main>/, 'the empty failure must say which half of the pair was missing');
+  const twoSpines = await readFixture(page(`${plainOpening(FRAMING.name)}${bodyAt(112)}<div><h2 style="margin-left:416px">Ready to frame the next job?</h2></div>`), NARROW, 'two-spine fixture');
+  const rTwoSpines = judgeSectionSpine([twoSpines], EDGE_TOLERANCE_PX, EDGE_CLUSTER_PX);
+  assert.equal(rTwoSpines.ok, false, `two section headings on two different edges, neither of them inside a band, is a sheet with two spines and must be caught: ${rTwoSpines.message}`);
+  assert.match(rTwoSpines.message, /distinct left edge\(s\)/, 'the multi heading failure must report how many edges it found');
 
-  const plateless = await readFixture(page(`<h1>${FRAMING.name}</h1><p>no photograph at all</p>`), NARROW, 'no-plate fixture');
-  assert.equal(judgeEdges([plateless], EDGE_TOLERANCE_PX, EDGE_CLUSTER_PX).ok, false, 'a page with no photograph has nothing for its heading to agree with and must fail rather than pass');
+  // THE BOUNDARY IS REAL AND THIS PROVES IT. The plate here sits in the
+  // OPENING, above the first section heading, which is exactly where this rung
+  // is about to start putting plates. It must not be offered to the spine
+  // limb, or the new opening would be judged by the contract it replaced.
+  const plateUpstairs = await readFixture(page(`<div class="opening"><h1 style="margin:0 0 24px 0">${FRAMING.name}</h1><img src="${GIF}" style="display:block;margin-left:112px;width:1000px;height:300px"></div>${sheetBody('<h2 style="margin:0">Work on the record</h2><p>no plate below the opening at all</p>')}`), NARROW, 'plate-in-the-opening fixture');
+  const rUpstairs = judgeSectionSpine([plateUpstairs], EDGE_TOLERANCE_PX, EDGE_CLUSTER_PX);
+  assert.equal(rUpstairs.ok, false, `a plate that lives in the opening is not the plate this contract is about, and a sheet with none below the opening must fail rather than borrow the one upstairs: ${rUpstairs.message}`);
+  assert.match(rUpstairs.message, /renders no image with a box below its opening/, 'the failure must say the plate it wanted was the one below the opening');
 
-  assert.equal(judgeEdges([], EDGE_TOLERANCE_PX, EDGE_CLUSTER_PX).ok, false, 'an edge check handed zero readings must fail rather than pass quietly');
+  const headless = await readFixture(page(`${plainOpening(FRAMING.name)}<div><p>no section heading here</p><img src="${GIF}" style="display:block;width:600px;height:300px"></div>`), NARROW, 'no-section-heading fixture');
+  const rHeadless = judgeSectionSpine([headless], EDGE_TOLERANCE_PX, EDGE_CLUSTER_PX);
+  assert.equal(rHeadless.ok, false, 'a sheet with no section heading has no spine below its opening and must fail rather than pass on an empty comparison');
+  assert.match(rHeadless.message, /renders no section heading outside a band under <main>/, 'the empty failure must say which half of the pair was missing');
+
+  assert.equal(judgeSectionSpine([], EDGE_TOLERANCE_PX, EDGE_CLUSTER_PX).ok, false, 'a section spine check handed zero readings must fail rather than pass quietly');
 });
 
-test('control rod: the across the set edge check catches two pages that each agree with themselves and not with each other, passes a set standing on one edge, and refuses a set of one page it could compare against nothing', async () => {
-  const atEdge = (x, label) => readFixture(page(`<h1 style="margin:0 0 24px ${x}px">${FRAMING.name}</h1><img src="${GIF}" style="display:block;margin-left:${x}px;width:900px;height:200px">`), NARROW, label);
+test('control rod: the across the set section edge check catches two sheets that each agree with themselves and not with each other, passes a set standing on one edge, and refuses a set of one sheet it could compare against nothing', async () => {
+  const atEdge = (x, label) => readFixture(page(`${plainOpening(FRAMING.name)}${bodyAt(x)}`), NARROW, label);
 
-  const a = await atEdge(112, 'set-edge page one fixture');
-  const b = await atEdge(112, 'set-edge page two fixture');
-  const rTogether = judgeSetEdges([a, b], EDGE_CLUSTER_PX);
-  assert.equal(rTogether.ok, true, `two pages standing on the same edge must pass: ${rTogether.message}`);
-  assert.match(rTogether.message, /2 reading\(s\) contributing both a heading edge and a plate edge/, 'the passing message must report its own denominator');
+  const a = await atEdge(112, 'set-section-edge sheet one fixture');
+  const b = await atEdge(112, 'set-section-edge sheet two fixture');
+  const rTogether = judgeSetSectionEdges([a, b], EDGE_CLUSTER_PX);
+  assert.equal(rTogether.ok, true, `two sheets standing on the same edge must pass: ${rTogether.message}`);
+  assert.match(rTogether.message, /2 reading\(s\) contributing both a section heading edge and a below-the-opening plate edge/, 'the passing message must report its own denominator');
 
-  const c = await atEdge(416, 'set-edge page three fixture');
-  const rApart = judgeSetEdges([a, c], EDGE_CLUSTER_PX);
-  assert.equal(rApart.ok, false, `THE DEFECT THIS LIMB EXISTS FOR: two pages that each agree with themselves and not with each other, so a reader moving between two trades watches the page jump: ${rApart.message}`);
-  assert.match(rApart.message, /distinct left edge\(s\) across the set/, 'the failure must say the disagreement is between pages rather than inside one');
+  const c = await atEdge(416, 'set-section-edge sheet three fixture');
+  const rApart = judgeSetSectionEdges([a, c], EDGE_CLUSTER_PX);
+  assert.equal(rApart.ok, false, `THE DEFECT THIS LIMB EXISTS FOR: two sheets that each agree with themselves and not with each other, so a reader moving between two trades watches the page jump: ${rApart.message}`);
+  assert.match(rApart.message, /distinct left edge\(s\) across the set/, 'the failure must say the disagreement is between sheets rather than inside one');
 
-  const rAlone = judgeSetEdges([a], EDGE_CLUSTER_PX);
-  assert.equal(rAlone.ok, false, 'a comparison across a set of one page compared nothing, and an untaken comparison is not a passed one');
-  assert.match(rAlone.message, /so the pages were never compared against each other/, 'the empty failure must say the comparison never happened');
+  const rAlone = judgeSetSectionEdges([a], EDGE_CLUSTER_PX);
+  assert.equal(rAlone.ok, false, 'a comparison across a set of one sheet compared nothing, and an untaken comparison is not a passed one');
+  assert.match(rAlone.message, /so the sheets were never compared against each other/, 'the empty failure must say the comparison never happened');
 
-  assert.equal(judgeSetEdges([], EDGE_CLUSTER_PX).ok, false, 'a set edge check handed zero readings must fail rather than pass quietly');
+  assert.equal(judgeSetSectionEdges([], EDGE_CLUSTER_PX).ok, false, 'a set section edge check handed zero readings must fail rather than pass quietly');
+});
+
+test('control rod: the section skeleton check catches a sheet holding one section more than another, a section of the same rank that is a different block, and a section set to a different width, passes two sheets built the same way, and refuses a set of one', async () => {
+  const skeleton = (extra = '', width = '600px') => page(`${plainOpening(FRAMING.name)}${sheetBody(`<h2 style="margin:0 0 16px 0">Work on the record</h2><img src="${GIF}" style="display:block;width:${width};height:200px">`)}<div class="sheet-close" style="width:600px"><p style="margin:0">The crew works across three counties.</p></div>${extra}`);
+
+  const a = await readFixture(skeleton(), NARROW, 'skeleton sheet one fixture');
+  const b = await readFixture(skeleton(), NARROW, 'skeleton sheet two fixture');
+  const rSame = judgeSectionSkeleton([a, b], EDGE_CLUSTER_PX);
+  assert.equal(rSame.ok, true, `two sheets built the same way below their openings must pass: ${rSame.message}`);
+  assert.match(rSame.message, /comparing \d+ section position\(s\) against the first sheet of each group/, 'the passing message must report how many section positions it actually compared');
+
+  const deeper = await readFixture(skeleton('<div class="sheet-extra" style="width:600px"><p style="margin:0">A seventh section nobody else carries.</p></div>'), NARROW, 'skeleton deeper sheet fixture');
+  const rDeeper = judgeSectionSkeleton([a, deeper], EDGE_CLUSTER_PX);
+  assert.equal(rDeeper.ok, false, `a sheet carrying one section more than its neighbour is not the same document, and a client paging between the two reads two different drawings: ${rDeeper.message}`);
+  assert.match(rDeeper.message, /so they are not the same document/, 'the failure must say the sheets disagree about how many sections they hold');
+
+  const different = await readFixture(page(`${plainOpening(FRAMING.name)}${sheetBody(`<h2 style="margin:0 0 16px 0">Work on the record</h2><img src="${GIF}" style="display:block;width:600px;height:200px">`)}<section class="sheet-close" style="width:600px"><p style="margin:0">The crew works across three counties.</p></section>`), NARROW, 'skeleton different-block fixture');
+  const rDifferent = judgeSectionSkeleton([a, different], EDGE_CLUSTER_PX);
+  assert.equal(rDifferent.ok, false, `the same position in two sheets holding a different kind of block is a skeleton that disagrees with itself: ${rDifferent.message}`);
+  assert.match(rDifferent.message, /is a different thing/, 'the failure must say the same position holds two different blocks');
+
+  const narrower = await readFixture(page(`${plainOpening(FRAMING.name)}${sheetBody(`<h2 style="margin:0 0 16px 0">Work on the record</h2><img src="${GIF}" style="display:block;width:600px;height:200px">`)}<div class="sheet-close" style="width:300px"><p style="margin:0">The crew works across three counties.</p></div>`), NARROW, 'skeleton narrower-section fixture');
+  const rNarrower = judgeSectionSkeleton([a, narrower], EDGE_CLUSTER_PX);
+  assert.equal(rNarrower.ok, false, `a section set half as wide on one sheet as on the next is the page jumping, which is the whole quantity this limb exists to hold: ${rNarrower.message}`);
+  assert.match(rNarrower.message, /px wide where section/, 'the failure must print both widths so it can be settled without opening a browser');
+
+  const rAlone = judgeSectionSkeleton([a], EDGE_CLUSTER_PX);
+  assert.equal(rAlone.ok, false, 'a skeleton compared against no other skeleton was never compared at all, and an untaken comparison is not a passed one');
+  assert.match(rAlone.message, /so no skeleton was compared against another/, 'the empty failure must say the comparison never happened');
+
+  const boundaryless = await readFixture(page(`${plainOpening(FRAMING.name)}<div><p>no section heading anywhere on this sheet</p></div>`), NARROW, 'skeleton no-boundary fixture');
+  const rBoundaryless = judgeSectionSkeleton([a, boundaryless], EDGE_CLUSTER_PX);
+  assert.equal(rBoundaryless.ok, false, `a sheet with no section heading has no line between its opening and its body, so where the skeleton starts is a guess and must be refused: ${rBoundaryless.message}`);
+  assert.match(rBoundaryless.message, /render no section heading at all/, 'the failure must say the boundary was never found');
+
+  assert.equal(judgeSectionSkeleton([], EDGE_CLUSTER_PX).ok, false, 'a section skeleton check handed zero readings must fail rather than pass quietly');
 });
 
 test('control rod: the measure check catches prose set full bleed and prose set in a gutter, passes a reading column and a paragraph ending in a widow, and refuses a page setting no copy', async () => {
@@ -2304,6 +3273,256 @@ test('control rod: the contrast check catches text painted on its own colour at 
   assert.equal(judgeContrast([]).ok, false, 'a contrast check handed zero readings must fail rather than pass quietly');
 });
 
+// ===========================================================================
+// CONTROL RODS FOR THE TWO DRIVING CONTRACTS AND THE TWO LAWS.
+// ===========================================================================
+
+// A sheet fixture is an OPENING over a BODY. Every opening below differs from
+// the plain one in exactly ONE component wherever a component can be varied
+// alone, which is what proves the signature READS each component rather than
+// carrying it as decoration.
+const openingSheet = (opening) => page(`${opening}${WORK_BODY}`);
+const OPENING_PLAIN = `<div class="opening"><h1 style="margin:0;width:420px">${FRAMING.name}</h1></div>`;
+const OPENING_JITTER = `<div class="opening"><h1 style="margin:0;width:423px">${FRAMING.name}</h1></div>`;
+const OPENING_BAND = `<div class="opening" style="background:#1b1817"><h1 style="margin:0;width:420px">${FRAMING.name}</h1></div>`;
+const OPENING_WIDE_HEADING = `<div class="opening"><h1 style="margin:0;width:1400px">${FRAMING.name}</h1></div>`;
+const OPENING_COLUMN_PLATE = `<div class="opening"><h1 style="margin:0;width:420px">${FRAMING.name}</h1><img src="${PLACEHOLDER_URL}" style="display:block;width:420px;height:200px" alt="Placeholder: a plate in the opening"></div>`;
+const OPENING_FULL_BLEED = `<div class="opening"><h1 style="margin:0;width:420px">${FRAMING.name}</h1><img src="${PLACEHOLDER_URL}" style="display:block;width:100vw;height:200px" alt="Placeholder: a plate in the opening"></div>`;
+const OPENING_HEADING_ON_PLATE = `<div class="opening" style="position:relative"><img src="${PLACEHOLDER_URL}" style="display:block;width:420px;height:200px" alt="Placeholder: a plate in the opening"><h1 style="position:absolute;top:60px;left:0;margin:0;width:420px">${FRAMING.name}</h1></div>`;
+
+const differingComponents = (a, b) => OPENING_COMPONENTS.filter((c) => a.components[c] !== b.components[c]);
+
+test('control rod: the inlined empty frame really paints in a fixture, which is what makes every fixture plate below a measurement rather than an instrument failure', async () => {
+  assert.equal(PLACEHOLDER_ASSET.ok, true, `CONTRACT: the labelled empty frame's own bytes are read off disk and inlined into every fixture that needs a plate. WORLD: reading ${PLACEHOLDER_SOURCE} out of the theme's assets ${PLACEHOLDER_ASSET.ok ? 'succeeded' : `failed with ${PLACEHOLDER_ASSET.error}`}. FAILURE: a fixture pointing at a real asset over http from a data: url page is CROSS ORIGIN, and a cross origin svg reports a natural width of zero while decode() rejects. A control rod built that way fails on the instrument and reads exactly like the defect it was written to catch.`);
+  const reading = await readFixture(openingSheet(OPENING_COLUMN_PLATE), NARROW, 'inlined-plate fixture');
+  const painted = (reading.overture.images || []).filter((i) => i.naturalWidth > 0 && i.width > 0 && i.height > 0);
+  assert.equal(painted.length, 1, `CONTRACT: the inlined frame decodes in the fixture. WORLD: the opening rendered ${reading.overture.images.length} image(s) of which ${painted.length} decoded a non zero natural size, and the browser refused to decode ${reading.settle.undecoded.length} source(s) on the page: ${reading.settle.undecoded.join('; ') || 'none'}. FAILURE: if the fixture plate never paints, every opening below signs "no-photograph" and four of the five components collapse, which would print as a healthy set of controls over a rod that measured nothing.`);
+});
+
+test('control rod: the opening signature reads each of its five components, tells two openings apart on any one of them alone, and refuses to invent a difference no reader could see', async () => {
+  const sigOf = async (opening, label) => {
+    const reading = await readFixture(openingSheet(opening), NARROW, label);
+    const sig = openingSignatureOf(reading);
+    assert.equal(sig.ok, true, `the ${label} must sign an opening at all, or nothing below it is a control: ${sig.ok ? '' : sig.why}`);
+    return sig;
+  };
+  const plain = await sigOf(OPENING_PLAIN, 'plain opening fixture');
+  const jitter = await sigOf(OPENING_JITTER, 'three-pixels-wider opening fixture');
+  const banded = await sigOf(OPENING_BAND, 'banded opening fixture');
+  const wide = await sigOf(OPENING_WIDE_HEADING, 'wide-heading opening fixture');
+  const column = await sigOf(OPENING_COLUMN_PLATE, 'column-plate opening fixture');
+  const bleed = await sigOf(OPENING_FULL_BLEED, 'full-bleed opening fixture');
+  const onPlate = await sigOf(OPENING_HEADING_ON_PLATE, 'heading-on-the-plate opening fixture');
+
+  assert.deepEqual(differingComponents(plain, banded), ['own band'], `CONTRACT: an opening painting a ground of its own signs differently from one that does not, ON THAT COMPONENT AND NO OTHER. WORLD: ${plain.signature} against ${banded.signature}. FAILURE: a component the signature does not read is a component the implementation may vary while every sheet still opens the same way to a reader.`);
+  assert.deepEqual(differingComponents(plain, wide), ['heading column'], `CONTRACT: a heading set across the window signs differently from one set in a column. WORLD: ${plain.signature} against ${wide.signature}. FAILURE: as above.`);
+  assert.deepEqual(differingComponents(column, bleed), ['bleed'], `CONTRACT: a plate running the full width of the window signs differently from the same plate set in a column, with nothing else changed. WORLD: ${column.signature} against ${bleed.signature}. FAILURE: as above.`);
+  assert.deepEqual(differingComponents(column, onPlate), ['heading placement'], `CONTRACT: a heading painted ON the plate signs differently from the same heading standing above the same plate. WORLD: ${column.signature} against ${onPlate.signature}. FAILURE: as above.`);
+  // The photograph component cannot be varied alone and that is honest rather
+  // than a gap: an opening carrying no photograph has no bleed to bucket and
+  // no plate for a heading to stand anywhere relative to, so three components
+  // collapse together by construction. What is checked is that the presence of
+  // a photograph is one of the things that moved.
+  assert.ok(differingComponents(plain, column).includes('photograph'), `CONTRACT: an opening carrying a photograph signs differently from one that does not. WORLD: ${plain.signature} against ${column.signature}, differing on ${differingComponents(plain, column).join(', ') || 'nothing at all'}. FAILURE: the loudest difference between two openings is whether there is a picture at the top, and a signature that missed it would call a photographed opening and a bare one the same page.`);
+
+  assert.deepEqual(differingComponents(plain, jitter), [], `CONTRACT: two openings a reader could not tell apart sign the SAME. WORLD: a heading three pixels wider signs ${jitter.signature} against ${plain.signature}. FAILURE: a rod treating three pixels as a difference would pass a set of six sheets that all still look identical, which is the exact failure this rung exists to close, and it would do it while printing green.`);
+});
+
+test('control rod: the opening rotation check catches two ADJACENT sheets opening identically, catches all six opening identically and reports all six openings in order, allows a repeat that is not adjacent, refuses a sheet whose opening cannot be located, and refuses an order with no pair in it', async () => {
+  const readOpening = (opening, label) => readFixture(openingSheet(opening), NARROW, label);
+  const a = await readOpening(OPENING_PLAIN, 'rotation sheet A fixture');
+  const b = await readOpening(OPENING_BAND, 'rotation sheet B fixture');
+  const c = await readOpening(OPENING_WIDE_HEADING, 'rotation sheet C fixture');
+  // Readings are plain data and the judgement is pure, so a sheet is restaged
+  // by relabelling a reading rather than by driving the browser six more
+  // times. The signature is a function of what was rendered, and nothing here
+  // touches it.
+  const as = (reading, i) => ({ ...reading, service: SERVICES[i], label: `the ${SERVICES[i].slug} sheet fixture` });
+  const orderOf = (n) => SERVICES.slice(0, n).map((s) => s.slug);
+
+  const varied = judgeOpeningRotation([as(a, 0), as(b, 1), as(c, 2)], orderOf(3));
+  assert.equal(varied.ok, true, `three sheets opening three different ways must pass, or this contract forbids a set of drawings from being a set: ${varied.message}`);
+  assert.match(varied.message, /compared 2 adjacent pair\(s\)/, 'the passing message must report how many adjacent pairs it actually compared');
+  assert.match(varied.message, /THE OPENINGS OBSERVED/, 'every verdict must carry the openings it read, in order, or a reader of the failure cannot see the rotation at all');
+
+  const adjacent = judgeOpeningRotation([as(a, 0), as(b, 1), as(b, 2)], orderOf(3));
+  assert.equal(adjacent.ok, false, `two sheets standing next to each other in the client's own order and opening identically must be caught: ${adjacent.message}`);
+  assert.match(adjacent.message, /stand next to each other in the client's own order and open IDENTICALLY/, 'the failure must say the two sheets are adjacent and identical rather than only that a signature repeated');
+  assert.match(adjacent.message, /cannot tell that the page changed/, 'the failure must say what the reader is left with');
+
+  // NOT A DEFECT, AND THE ROD MUST SAY SO. Six sheets drawn from three
+  // openings is a rotation; the contract is about ADJACENCY and never about
+  // global distinctness, and a rod that condemned this would force six
+  // separate designs on a six page set that has one voice.
+  const spaced = judgeOpeningRotation([as(a, 0), as(b, 1), as(a, 2)], orderOf(3));
+  assert.equal(spaced.ok, true, `a repeat that is not adjacent is a rotation and must pass: ${spaced.message}`);
+
+  const allSix = judgeOpeningRotation([as(a, 0), as(a, 1), as(a, 2), as(a, 3), as(a, 4), as(a, 5)], orderOf(6));
+  assert.equal(allSix.ok, false, `THIS IS TODAY: all six sheets opening with the identical block, which is one sheet shown six times: ${allSix.message}`);
+  assert.match(allSix.message, /THE OPENINGS OBSERVED/, 'the failure must carry the openings it read');
+  for (const service of SERVICES) {
+    assert.ok(allSix.message.includes(service.slug), `CONTRACT: the failure reports all six openings, in order, so the rotation can be read off the failure itself. WORLD: it names ${SERVICES.filter((s) => allSix.message.includes(s.slug)).length} of ${SERVICES.length} sheet(s). FAILURE: ${service.slug} is missing, and a rotation report with a hole in it is a report of a different set.`);
+  }
+  assert.match(allSix.message, /1 distinct opening\(s\) across 6 signed sheet\(s\)/, 'the failure must report the denominator of distinct openings against sheets signed, or "they are all the same" is a claim with no count behind it');
+
+  const boundaryless = await readFixture(page(`${OPENING_PLAIN}<div><p>no section heading anywhere on this sheet</p></div>`), NARROW, 'rotation no-boundary fixture');
+  const rBoundaryless = judgeOpeningRotation([as(a, 0), { ...boundaryless, service: SERVICES[1], label: 'the boundaryless sheet fixture' }], orderOf(2));
+  assert.equal(rBoundaryless.ok, false, `a sheet with no section heading has no line between its opening and its body, so its opening cannot be located and must be refused rather than signed: ${rBoundaryless.message}`);
+  assert.match(rBoundaryless.message, /the line between its opening and its body cannot be located/, 'the failure must say why the opening could not be signed');
+  assert.match(rBoundaryless.message, /NO SIGNATURE/, 'the ordered report must show the sheet that signed nothing, rather than quietly leaving it out of the row');
+
+  const rOne = judgeOpeningRotation([as(a, 0)], orderOf(1));
+  assert.equal(rOne.ok, false, 'an order of one trade forms no adjacent pair, and a rod that cannot form a pair cannot fail');
+  assert.equal(judgeOpeningRotation([], orderOf(3)).ok, false, 'an opening rotation check handed zero readings must fail rather than pass quietly');
+});
+
+const markFixture = (inner) => page(`<h1 style="margin:0">${FRAMING.name}</h1>${inner}`);
+
+test('control rod: the sheet mark check reads a mark out of real text whatever case it is typed in and whatever text-transform paints it, refuses a mark that lives only in an alt attribute, only inside an inline svg or only in a generated content rule, catches two sheets sharing one and a sheet whose mark changes with the window', async () => {
+  const s1 = await readFixture(markFixture('<p style="margin:0">S-01</p>'), NARROW, 'mark S-01 fixture', { service: SERVICES[0] });
+  const s2 = await readFixture(markFixture('<p style="margin:0;text-transform:uppercase">s-02</p>'), NARROW, 'mark s-02 fixture', { service: SERVICES[1] });
+  const s3 = await readFixture(markFixture('<p style="margin:0">S-03</p>'), NARROW, 'mark S-03 fixture', { service: SERVICES[2] });
+  const three = ['S-01', 'S-02', 'S-03'];
+
+  const rGood = judgeSheetMarks([s1, s2, s3], three);
+  assert.equal(rGood.ok, true, `three sheets each carrying their own mark as real text must pass, and the middle one is typed in lower case and painted upper case by a text-transform, which is exactly what a renderer may do: ${rGood.message}`);
+  assert.match(rGood.message, /attributing 3 mark\(s\) to 3 distinct sheet\(s\)/, 'the passing message must report its own denominator');
+
+  const altOnly = await readFixture(markFixture(`<img src="${GIF}" alt="S-04" style="display:block;width:120px;height:60px">`), NARROW, 'mark-in-alt fixture', { service: SERVICES[3] });
+  const rAlt = judgeSheetMarks([altOnly], ['S-04']);
+  assert.equal(rAlt.ok, false, `a mark that lives in an alt attribute is a mark no reader can select, copy or search for: ${rAlt.message}`);
+  assert.match(rAlt.message, /in the alt attribute, which is not text on the page/, 'the failure must say WHERE the mark went, because "missing" and "there and unreachable" are two different repairs');
+
+  const svgOnly = await readFixture(markFixture('<svg width="140" height="24"><text x="0" y="18" fill="#f4efe6">S-05</text></svg>'), NARROW, 'mark-in-svg fixture', { service: SERVICES[4] });
+  const rSvg = judgeSheetMarks([svgOnly], ['S-05']);
+  assert.equal(rSvg.ok, false, `MEASURED ON THIS PROJECT: innerText INCLUDES inline svg text, so a rod reading innerText would call this drawn mark real text. It is not: ${rSvg.message}`);
+  assert.match(rSvg.message, /inside an inline <svg>/, 'the failure must name the svg, or the next author will read the innerText and disagree with the rod');
+
+  const pseudoOnly = await readFixture(markFixture('<style>.mk::before{content:"S-06";}</style><p class="mk" style="margin:0">The record</p>'), NARROW, 'mark-in-generated-content fixture', { service: SERVICES[5] });
+  const rPseudo = judgeSheetMarks([pseudoOnly], ['S-06']);
+  assert.equal(rPseudo.ok, false, `a mark painted by a generated content rule is drawn on the page and absent from it: ${rPseudo.message}`);
+  assert.match(rPseudo.message, /drawn by a ::before rule/, 'the failure must name the rule that painted it');
+
+  const none = await readFixture(markFixture('<p style="margin:0">no mark of any kind on this sheet</p>'), NARROW, 'no-mark fixture', { service: SERVICES[0] });
+  const rNone = judgeSheetMarks([none], ['S-01']);
+  assert.equal(rNone.ok, false, `THIS IS TODAY ON ALL SIX SHEETS: no mark anywhere: ${rNone.message}`);
+  assert.match(rNone.message, /no mark shaped string appears anywhere on it/, 'the empty failure must say the mark is absent rather than unreachable');
+
+  const two = await readFixture(markFixture('<p style="margin:0">S-01</p><p style="margin:0">S-02</p>'), NARROW, 'two-marks fixture', { service: SERVICES[0] });
+  const rTwo = judgeSheetMarks([two], ['S-01', 'S-02']);
+  assert.equal(rTwo.ok, false, `a sheet carrying two marks does not state which sheet a reader is on, it offers a choice: ${rTwo.message}`);
+  assert.match(rTwo.message, /so which sheet a reader is on is not stated but guessed at/, 'the failure must say what the reader is left with');
+
+  const shared = judgeSheetMarks([s1, { ...s1, service: SERVICES[1], label: 'the second sheet sharing a mark' }], ['S-01', 'S-02']);
+  assert.equal(shared.ok, false, `two sheets rendering the same mark number nothing at all: ${shared.message}`);
+  assert.match(shared.message, /so the marks number nothing/, 'the failure must say what is lost rather than only that a value repeated');
+
+  const unstable = judgeSheetMarks([s1, { ...s2, service: SERVICES[0], label: 'the same sheet read wide', viewport: { ...s2.viewport, innerWidth: WIDE.width, innerHeight: WIDE.height } }], ['S-01', 'S-02']);
+  assert.equal(unstable.ok, false, `a sheet whose mark changes with the width of the window tells a reader on a wide monitor they are somewhere else: ${unstable.message}`);
+  assert.match(unstable.message, /so its own mark changes with the width of the window/, 'the failure must say the mark is unstable rather than only that two marks were seen');
+
+  assert.equal(judgeSheetMarks([], SHEET_MARKS).ok, false, 'a sheet mark check handed zero readings must fail rather than pass quietly');
+});
+
+test('control rod: the withheld set and the client trade order are DERIVED from the provisioner, both refuse an artifact they cannot read, and the withheld derivation refuses a provisioner that holds nothing back', () => {
+  const compose = readComposeText();
+  assert.equal(compose.ok, true, `CONTRACT: the provisioner is readable from this file. WORLD: ${compose.label}. FAILURE: with no provisioner there is nothing to derive either the withheld set or the trade order from, and both contracts below would be checked against a list this rod chose.`);
+
+  const real = withheldFrom(compose.text, compose.label);
+  assert.equal(real.ok, true, `CONTRACT: the real provisioner yields a withheld set. WORLD: ${real.reason}. FAILURE: a derivation that cannot read the file it was pointed at leaves law 6 measured against nothing.`);
+  assert.ok(real.drafts.length >= 1, `CONTRACT: the provisioner holds at least one frame back. WORLD: ${real.reason}. FAILURE: a withheld set of zero makes the law 6 scan a scan for nothing.`);
+  assert.ok(real.tokens.length >= real.drafts.length, `CONTRACT: every withheld frame contributes at least one string a served page could carry it by. WORLD: ${real.drafts.length} draft row(s) yielded ${real.tokens.length} token(s): ${real.tokens.join(', ')}. FAILURE: a frame with no token is a frame the scan cannot find.`);
+
+  assert.equal(withheldFrom('', 'an empty provisioner').ok, false, 'a derivation handed no provisioner at all must refuse rather than return an empty forbidden list');
+  assert.equal(withheldFrom('services:\n  wordpress:\n    image: wordpress:6\n', 'a provisioner with no project rows').ok, false, 'a provisioner carrying no project rows must be refused rather than read as a site that withholds nothing');
+  // THE VACUITY CONTROL. A provisioner in which every frame is published is
+  // exactly the world in which a careless law 6 rod prints green while looking
+  // at nothing, so the derivation refuses it rather than handing back an empty
+  // list of forbidden names.
+  const allPublished = withheldFrom('groves_project post_status=publish a-1440w.jpg a-slug "A" framing "Town" "alt"; groves_project post_status=publish b-1440w.jpg b-slug "B" siding "Town" "alt";', 'a provisioner that withholds nothing');
+  assert.equal(allPublished.ok, false, 'a provisioner in which every frame is published must be refused, because a scan for zero forbidden names passes over every page on the internet');
+  assert.match(allPublished.reason, /0 declare post_status=draft/, 'the refusal must say the derivation found no withheld frame rather than reporting a healthy empty set');
+
+  const order = clientOrderFrom(compose.text, compose.label);
+  assert.equal(order.ok, true, `CONTRACT: the client's own trade order is readable out of the provisioner. WORLD: ${order.reason}. FAILURE: a rod that cannot derive the order falls back to the order it was written with, and then it is choosing the adjacency it is about to judge.`);
+  assert.deepEqual(order.order, SERVICES.map((s) => s.slug), `CONTRACT: the derived order names the same six trades this file iterates. WORLD: ${order.reason}. FAILURE: an order that disagrees with the set makes some sheet adjacent to a sheet the client does not present it beside.`);
+
+  assert.equal(clientOrderFrom('', 'an empty provisioner').ok, false, 'an order derivation handed no provisioner must refuse rather than invent an order');
+  assert.equal(clientOrderFrom('nothing in here declares a trade loop at all', 'a provisioner with no loop').ok, false, 'an order derivation that cannot find the loop must refuse rather than return an empty order');
+  const twoOnly = clientOrderFrom('p=2; for s in framing siding; do p=$((p+1)); done;', 'a two-trade provisioner');
+  assert.equal(twoOnly.ok, true, 'the derivation reads what the provisioner declares rather than what this rod expects');
+  assert.deepEqual(twoOnly.order, ['framing', 'siding'], 'a provisioner declaring two trades yields two, which proves the derivation is reading the artifact and not echoing the constant beside it');
+});
+
+test('control rod: the law 6 byte scan catches a withheld frame named in a served page in either case, passes a page that names none, fails closed when the withheld set could not be derived, and refuses a set of zero pages', () => {
+  const compose = readComposeText();
+  const withheld = withheldFrom(compose.text, compose.label);
+  assert.equal(withheld.ok, true, `the real derivation must succeed or nothing below is a control: ${withheld.reason}`);
+  const token = withheld.tokens[0];
+
+  const clean = judgeWithheldBytes([{ path: '/framing/', body: '<html><main><h1>Framing</h1><p>a sheet naming no withheld frame at all</p></main></html>', bytes: 88 }], withheld);
+  assert.equal(clean.ok, true, `a served page naming no withheld frame must pass: ${clean.message}`);
+  assert.match(clean.message, /derived at run time from \d+ draft row\(s\) of \d+ project row\(s\)/, 'the passing message must report the denominator it derived, or "zero hits" is a claim with no scan behind it');
+
+  const dirty = judgeWithheldBytes([{ path: '/framing/', body: `<figure><img src="/wp-content/uploads/2026/01/${token}"></figure>`, bytes: 60 }], withheld);
+  assert.equal(dirty.ok, false, `a served page carrying a withheld frame by name must be caught, whether the record publishes it or not: ${dirty.message}`);
+  assert.match(dirty.message, /references the withheld frame/, 'the failure must name the frame it found and where');
+
+  const shouty = judgeWithheldBytes([{ path: '/framing/', body: `<a href="/PROJECTS/${String(token).toUpperCase()}/">a link somebody upper cased</a>`, bytes: 60 }], withheld);
+  assert.equal(shouty.ok, false, 'a withheld frame named in a different case is the same frame, and a case sensitive scan would let it through');
+
+  const failedDerivation = judgeWithheldBytes([{ path: '/framing/', body: 'anything at all', bytes: 15 }], { ok: false, reason: 'the provisioner could not be read', rows: [], drafts: [], tokens: [] });
+  assert.equal(failedDerivation.ok, false, 'THE FAIL CLOSED CONTROL: a derivation that refused must take the whole contract red with it, because an underivable withheld list is an empty one and a scan for zero forbidden names cannot fail');
+  assert.match(failedDerivation.message, /FAILS CLOSED/, 'the refusal must say out loud that it failed closed rather than reporting a clean scan');
+
+  const noPages = judgeWithheldBytes([], withheld);
+  assert.equal(noPages.ok, false, 'a byte scan handed zero served pages scanned nothing, and an unscanned page cannot carry a withheld frame and cannot fail');
+
+  const emptyBody = judgeWithheldBytes([{ path: '/framing/', body: '', bytes: 0 }], withheld);
+  assert.equal(emptyBody.ok, false, 'a page whose body this scan read as zero characters was not scanned, and that must fail rather than count as clean');
+});
+
+const PLACEHOLDER_PLATE = `<img src="${PLACEHOLDER_URL}" style="display:block;width:400px;height:225px" alt="Placeholder: photo of a job on site for this trade, client photo needed">`;
+
+test('control rod: the law 7 empty frame check passes a trade that keeps its labelled empty frame, catches one that dropped it, one whose frame decoded nothing, one whose frame says nothing, one that borrowed another trade photograph and one that linked a job', async () => {
+  const good = await readFixture(page(`<h1 style="margin:0">${GRADING.name}</h1>${PLACEHOLDER_PLATE}<p style="margin:0">${EMPTY_STATE_MARK}</p>`), NARROW, 'law7 honest-gap fixture', { service: GRADING });
+  const rGood = judgeEmptyFrame([good], PLACEHOLDER_SOURCE, PHOTOGRAPH_OWNERS);
+  assert.equal(rGood.ok, true, `a trade holding no photograph and keeping the labelled empty frame must pass: ${rGood.message}`);
+  assert.match(rGood.message, /finding 1 labelled empty frame\(s\)/, 'the passing message must report its own denominator');
+
+  const dropped = await readFixture(page(`<h1 style="margin:0">${GRADING.name}</h1><p style="margin:0">${EMPTY_STATE_MARK}</p>`), NARROW, 'law7 no-frame fixture', { service: GRADING });
+  const rDropped = judgeEmptyFrame([dropped], PLACEHOLDER_SOURCE, PHOTOGRAPH_OWNERS);
+  assert.equal(rDropped.ok, false, `a trade that dropped its empty frame shows a reader nothing where the work would stand: ${rDropped.message}`);
+  assert.match(rDropped.message, /not one of them is the labelled empty frame/, 'the failure must say the frame is absent');
+
+  const hollow = await readFixture(page(`<h1 style="margin:0">${GRADING.name}</h1><img src="${BROKEN}#${PLACEHOLDER_SOURCE}" style="display:block;width:400px;height:225px" alt="Placeholder: photo needed"><p style="margin:0">${EMPTY_STATE_MARK}</p>`), NARROW, 'law7 hollow-frame fixture', { service: GRADING });
+  const rHollow = judgeEmptyFrame([hollow], PLACEHOLDER_SOURCE, PHOTOGRAPH_OWNERS);
+  assert.equal(rHollow.ok, false, `an empty frame that itself decodes nothing is a hole where an honest gap was meant to be: ${rHollow.message}`);
+  assert.match(rHollow.message, /so the honest gap is itself a hole/, 'the failure must say the frame painted nothing rather than reporting a layout problem');
+
+  const mute = await readFixture(page(`<h1 style="margin:0">${GRADING.name}</h1><img src="${PLACEHOLDER_URL}" style="display:block;width:400px;height:225px" alt="A grey rectangle"><p style="margin:0">${EMPTY_STATE_MARK}</p>`), NARROW, 'law7 unlabelled-frame fixture', { service: GRADING });
+  const rMute = judgeEmptyFrame([mute], PLACEHOLDER_SOURCE, PHOTOGRAPH_OWNERS);
+  assert.equal(rMute.ok, false, `an unexplained grey rectangle reads to a client as a broken image rather than as an honest gap: ${rMute.message}`);
+  assert.match(rMute.message, /which does not say it is a placeholder/, 'the failure must say the frame is unlabelled rather than absent');
+
+  // The borrowed plate is a decoding gif carrying the other trade's basename
+  // as a fragment, so it is a REAL painted image the judgement recognises by
+  // name. A fixture pointing at the real jpeg over http would be cross origin
+  // from a data: url page and would decode nothing, which is an instrument
+  // failure wearing the costume of a finding.
+  const borrowed = await readFixture(page(`<h1 style="margin:0">${GRADING.name}</h1>${PLACEHOLDER_PLATE}<img src="${GIF}#${SIDING.photographs[0]}-720w.jpg" style="display:block;width:400px;height:225px" alt="A siding job"><p style="margin:0">${EMPTY_STATE_MARK}</p>`), NARROW, 'law7 borrowed-plate fixture', { service: GRADING });
+  const rBorrowed = judgeEmptyFrame([borrowed], PLACEHOLDER_SOURCE, PHOTOGRAPH_OWNERS);
+  assert.equal(rBorrowed.ok, false, `filling an empty trade with another trade photograph is the cheapest repair available and it is a false statement about a licensed contractor own jobs: ${rBorrowed.message}`);
+  assert.match(rBorrowed.message, /so the hole is filled with somebody else's work/, 'the failure must say what the borrowed plate claims');
+
+  const linked = await readFixture(page(`<h1 style="margin:0">${GRADING.name}</h1>${PLACEHOLDER_PLATE}<p style="margin:0"><a href="${BASE_URL}${jobPath(SIDING.jobs[0])}">A job on the record</a></p>`), NARROW, 'law7 linked-job fixture', { service: GRADING });
+  const rLinked = judgeEmptyFrame([linked], PLACEHOLDER_SOURCE, PHOTOGRAPH_OWNERS);
+  assert.equal(rLinked.ok, false, `a trade that carries no work must link no job at all: ${rLinked.message}`);
+  assert.match(rLinked.message, /on a trade that carries none/, 'the failure must name the job it found');
+
+  assert.equal(judgeEmptyFrame([], PLACEHOLDER_SOURCE, PHOTOGRAPH_OWNERS).ok, false, 'an empty frame check handed zero readings must fail rather than pass quietly');
+});
+
 test('control rod: the service set is exactly six distinct pages carrying six published jobs between them, two trades carry none, and no withheld job is claimed by any of them', () => {
   const paths = SERVICES.map((s) => s.path);
   const distinct = [...new Set(paths)];
@@ -2334,7 +3553,7 @@ test('control rod: every judgement in this file is published through the seal th
   assert.throws(() => poisoned(), /diagnostic hygiene FAILED/, 'a verdict whose message proves it compared against a non number must be refused rather than printed, whichever way it points');
   const shapeless = sealed('a shapeless judgement', () => 'not a verdict at all');
   assert.throws(() => shapeless(), /is not a verdict/, 'a judgement returning something with no ok and no message must be refused rather than read as a pass');
-  assert.equal(SEALED_JUDGEMENTS.length, 14, `CONTRACT: all fourteen judgements in this file are published through the seal. WORLD: ${SEALED_JUDGEMENTS.length} are listed. FAILURE: a guard applied to thirteen of fourteen judgements is not a guard.`);
+  assert.equal(SEALED_JUDGEMENTS.length, 19, `CONTRACT: all nineteen judgements in this file are published through the seal. WORLD: ${SEALED_JUDGEMENTS.length} are listed. FAILURE: a guard applied to eighteen of nineteen judgements is not a guard.`);
   for (const [name, judge] of SEALED_JUDGEMENTS) {
     assert.equal(typeof judge, 'function', `CONTRACT: ${name} is a sealed judgement this control rod can exercise. WORLD: it is a ${typeof judge}. FAILURE: an unsealed judgement can print a diagnostic that proves it decided nothing.`);
   }
