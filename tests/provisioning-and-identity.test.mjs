@@ -1297,6 +1297,90 @@ function evaluateStudsUnchanged(markup, where, supplied) {
   return { ok: true, message: lockupSatisfied(LOCKUP_STUDS_CONTRACT, `${world}, every one of which matches on x, y, width and height with no stud left over in either direction`) };
 }
 
+// --- limb five, WIDENED: one file types the geometry, wherever it lives ----
+//
+// WHAT CHANGED HERE AND WHY, written down rather than quietly done, because
+// re-pointing a rod that is passing is the exact shape of gaming one.
+//
+// Until this rung the theme drew the mark in ONE place, so "the drawing" and
+// "the file that declares the pattern slug" were the same file and limb five
+// could read the studs straight off it. The hero now takes the GLYPH of that
+// same mark - the nine studs at viewBox 0 0 48 48, beside the masthead type -
+// which makes the drawing appear in TWO renders. THEME LAW 4 and the whole
+// reason patterns/mark.php exists say those two renders must resolve their
+// geometry from one source; nine rects typed twice is the defect this section
+// was built to prevent.
+//
+// The call site therefore had to move, and only the call site. The contract is
+// unchanged and so is the comparison: the same nine studs, on x, y, width and
+// height, as a SET. What moved is WHICH TEXT the set is read from - not
+// "whatever file declares the mark slug", which mandates that the geometry stay
+// literal inside that file and would red on a perfectly correct implementation
+// that pulled the studs into a shared partial, but "the one file under the
+// theme that types stud geometry at all", wherever the implementer puts it.
+//
+// evaluateStudsUnchanged above is UNTOUCHED, byte for byte, and its control rod
+// still drives it over the bare glyph, a dropped stud, a moved stud, reordered
+// tags and re-indented tags. The control rod below drives BOTH: it shows the
+// old call site reding on a tree whose drawing is unchanged, which is why it
+// moved, and it shows the new one catching the duplication that actually
+// matters. Neither rod names a filename, a partial, an include or a function:
+// a rod that named the mechanism would fail for a reason the contract never
+// stated, and the implementer is free to choose it.
+//
+// THE HONEST LIMIT, stated rather than hidden and the same one limb three
+// carries: this catches a copy, which is the defect a future edit is most
+// likely to make. It cannot catch a hand redrawn glyph that renders the same
+// shape from different markup. No text read can. The half that CAN see that is
+// live: tests-live/front-page-look.test.mjs compares the stud set the masthead
+// RENDERS against the stud set the hero RENDERS, in a real browser.
+
+const STUD_SOURCE_CONTRACT = `the mark's stud geometry is typed in EXACTLY ONE file under ${THEME_DIR_REL}, and that one source is the supplied drawing unchanged: all ${SUPPLIED_LOCKUP.rects.length} studs present on x, y, width and height, compared as a set, so re-ordering the tags is not a difference and a moved, dropped or invented stud is. The masthead lockup and the hero glyph are two renders of one drawing; the day the geometry is typed in a second place a mark swap leaves the two renders disagreeing and nothing in the theme can tell. WHERE that one file sits, and by what mechanism each render reaches it, is the implementer's call and this rod deliberately does not name either`;
+
+function studKeysIn(text) {
+  return rectTagsIn(text).map(rectGeometryOf).map(rectKeyOf);
+}
+
+function evaluateStudGeometrySingleSourced(files, supplied) {
+  const rels = Object.keys(files || {}).sort();
+  const wanted = supplied.rectKeys.slice().sort();
+  if (rels.length === 0) {
+    return { ok: false, message: lockupRuling(STUD_SOURCE_CONTRACT, `scanned 0 file(s) under ${THEME_DIR_REL}`, 'a scan that examined nothing cannot have located the geometry anywhere, and examining nothing is not a pass') };
+  }
+  if (wanted.length === 0) {
+    return { ok: false, message: lockupRuling(STUD_SOURCE_CONTRACT, `scanned ${rels.length} file(s) under ${THEME_DIR_REL} against a supplied drawing that parsed to 0 stud(s)`, 'with nothing to look for, every file in the theme carries the drawing equally well and the count this rod produced would mean nothing in either direction') };
+  }
+  // Selection is "every text file in the theme", and the guard is the stud set.
+  // A file is a CARRIER when it types at least one of the supplied geometries,
+  // which is a question about the drawing rather than about the file's name,
+  // its extension or where it sits.
+  const perFile = rels.map((rel) => ({ rel, keys: studKeysIn(files[rel]) }));
+  const carriers = perFile.filter((f) => f.keys.some((k) => wanted.includes(k)));
+  const world = `scanned ${rels.length} text file(s) under ${THEME_DIR_REL} for the ${wanted.length} stud geometr(ies) of the supplied drawing; ${carriers.length} of ${rels.length} type at least one of them (${carriers.length === 0 ? 'none' : carriers.map((c) => `${c.rel} types ${c.keys.length} <rect> element(s)`).join(', ')}) and ${rels.length - carriers.length} type none`;
+  if (carriers.length === 0) {
+    return { ok: false, message: lockupRuling(STUD_SOURCE_CONTRACT, world, `no file in the theme types the drawing at all, so the mark this site ships is not the supplied one and there is no single source to point either render at`) };
+  }
+  if (carriers.length > 1) {
+    return { ok: false, message: lockupRuling(STUD_SOURCE_CONTRACT, world, `the geometry is typed in ${carriers.length} files (${carriers.map((c) => c.rel).join(', ')}) where exactly 1 is owed - with the studs in more than one file, swapping the client's mark stops being a one file change and the masthead and the hero can end up drawing two different marks with every rod in this repository green`) };
+  }
+  const source = carriers[0];
+  const found = source.keys.slice().sort();
+  const missing = wanted.filter((k) => !found.includes(k));
+  const extra = found.filter((k) => !wanted.includes(k));
+  const compared = `${world}; the one source is ${source.rel}, typing ${found.length} <rect> element(s) against the ${wanted.length} stud(s) of the supplied lockup`;
+  if (missing.length > 0 || extra.length > 0 || found.length !== wanted.length) {
+    return {
+      ok: false,
+      message: lockupRuling(
+        STUD_SOURCE_CONTRACT,
+        compared,
+        `${wanted.length - missing.length} of ${wanted.length} supplied stud(s) are present; ${missing.length} missing: ${missing.length === 0 ? 'none' : missing.join(' | ')}; ${extra.length} not in the supplied drawing: ${extra.length === 0 ? 'none' : extra.join(' | ')} - single sourcing a drawing that is not the client's own satisfies the letter of THEME LAW 4 and discards the ruling of 2026-08-06 in the same breath`,
+      ),
+    };
+  }
+  return { ok: true, message: lockupSatisfied(STUD_SOURCE_CONTRACT, `${compared}, every one of which matches on x, y, width and height with no stud left over in either direction`) };
+}
+
 // --- limb six: no literal colour survives in the lockup markup -------------
 
 const LOCKUP_PRESET_FACE = /font-family\s*:\s*var\(\s*--wp--preset--font-family--[a-z0-9-]+\s*\)/i;
@@ -1348,12 +1432,10 @@ test('mark: the single sourced drawing is the clients own LOCKUP and not the bar
   assert.ok(verdict.ok, `${verdict.message} (${themeScanDenominator(scan)}; ${located.message})`);
 });
 
-test('mark: the lockup CONTAINS the mark glyph rather than replacing it - every stud rect of the supplied drawing is present and unchanged on x, y, width and height, compared as a set', () => {
+test('mark: the lockup CONTAINS the mark glyph rather than replacing it - the stud geometry is typed in exactly ONE file under the theme and every stud of the supplied drawing is present and unchanged on x, y, width and height, compared as a set', () => {
   const scan = readThemeFiles(THEME_DIR);
-  const located = findMarkSource(scan.files, MARK_SLUG);
-  assert.ok(located.ok, withCaveat(`${themeScanDenominator(scan)}; ${located.message}`));
-  const verdict = evaluateStudsUnchanged(located.text, `${THEME_DIR_REL}/${located.rel}`, SUPPLIED_LOCKUP);
-  assert.ok(verdict.ok, `${verdict.message} (${themeScanDenominator(scan)}; ${located.message})`);
+  const verdict = evaluateStudGeometrySingleSourced(scan.files, SUPPLIED_LOCKUP);
+  assert.ok(verdict.ok, `${verdict.message} (${themeScanDenominator(scan)})`);
 });
 
 test('mark: no literal colour survives in the lockup markup - the drawing paints in currentColor, both faces resolve through preset font-family custom properties and the subline colour through a settings.custom token', () => {
@@ -1516,6 +1598,101 @@ test('control rod: the lockup rods CATCH the bare 48x48 glyph that shipped befor
   const noRuns = evaluateLockupTokenised(lockupFixtureSvg({ runs: '' }), 'fixture with no type runs');
   assert.equal(noRuns.ok, false, 'a drawing with no type runs gives the tokenisation rod no faces and no subline to examine, and examining nothing must not read as a pass');
   assert.match(noRuns.message, /0 <text> run\(s\)/, 'the nothing-to-check failure must report its own denominator');
+});
+
+// The control rod for the widened limb five, and it has to prove three things
+// rather than one: that the re-cut catches the duplication it exists for, that
+// it PASSES a tree where the geometry moved out of the pattern file into a
+// shared source, and that the call site it replaced would have red on exactly
+// that tree - which is the whole reason it moved. A rod re-pointed without that
+// third proof is indistinguishable from a rod loosened to make a change fit.
+
+// The nine studs are re-emitted from the parse of the supplied file, never
+// retyped, so no fixture here can drift away from the drawing the rod measures
+// against.
+const STUD_MARKUP = SUPPLIED_LOCKUP.rectTags.join('');
+// The lockup as it ships today: the geometry literal, inside the pattern file.
+const MARK_FILE_WITH_LITERAL_STUDS = fixturePatternFile(lockupFixtureSvg());
+// The same drawing with the geometry pulled into a shared source. What stands
+// in for the mechanism is a php call, because a php call is what any of them
+// look like from a text read; the rod is not told which one it is.
+const MARK_FILE_DRAWING_FROM_A_SHARED_SOURCE = fixturePatternFile(
+  `<svg viewBox="${SUPPLIED_LOCKUP.viewBox}" ${LOCKUP_FIXTURE_ATTRS}><g><?php echo groves_mark_studs(); ?></g>${LOCKUP_FIXTURE_RUNS}</svg>`,
+);
+const SHARED_STUD_SOURCE = `<?php\nif ( ! defined( 'ABSPATH' ) ) { exit; }\nreturn '${STUD_MARKUP}';\n`;
+// A second file that types the drawing again, which is the defect: a glyph
+// pattern that redrew the studs beside the lockup that already had them.
+const GLYPH_PATTERN_TYPING_THE_STUDS = fixturePatternFile(`<svg viewBox="0 0 48 48" aria-hidden="true" style="display:block;fill:currentColor"><g>${STUD_MARKUP}</g></svg>`, 'groves/mark-glyph');
+
+test('control rod: the stud-source rod catches the geometry typed a second time, passes the same drawing moved out of the pattern file into a shared source, catches a stud dropped from that one source, refuses a theme that types it nowhere - and the call site it replaced reds on the shared-source tree, which is why it moved', () => {
+  // ---- 1. today's shape passes -------------------------------------------
+  const literal = fixtureTheme({ 'patterns/mark.php': MARK_FILE_WITH_LITERAL_STUDS });
+  const rLiteral = evaluateStudGeometrySingleSourced(literal, SUPPLIED_LOCKUP);
+  assert.equal(rLiteral.ok, true, `the shape on the tree today - the nine studs typed once, inside the pattern file - must pass, got: ${rLiteral.message}`);
+  assert.match(rLiteral.message, new RegExp(`1 of ${Object.keys(literal).length} type at least one of them`), 'the passing message must report both sides of its own denominator: how many files were scanned and how many carry the drawing');
+  assert.match(rLiteral.message, /the one source is patterns\/mark\.php, typing 9 <rect> element\(s\) against the 9 stud\(s\)/, 'the passing message must name the file it resolved as the source and report the counts it compared');
+  // The theme also ships an unrelated svg with a rect in it. A rod that counted
+  // <rect> elements rather than comparing GEOMETRIES would call it a carrier.
+  assert.ok(Object.keys(literal).includes('assets/placeholder-hero.svg'), 'the fixture must actually carry the unrelated drawing, or the claim that it is not mistaken for the mark measures nothing');
+
+  // ---- 2. THE DEFECT: the geometry typed a second time --------------------
+  const twice = fixtureTheme({ 'patterns/mark.php': MARK_FILE_WITH_LITERAL_STUDS, 'patterns/mark-glyph.php': GLYPH_PATTERN_TYPING_THE_STUDS });
+  const rTwice = evaluateStudGeometrySingleSourced(twice, SUPPLIED_LOCKUP);
+  assert.equal(rTwice.ok, false, 'a glyph pattern that retyped the nine rects beside the lockup that already carries them is the one shape this contract forbids, and must be caught');
+  assert.match(rTwice.message, /the geometry is typed in 2 files \(patterns\/mark-glyph\.php, patterns\/mark\.php\)/, 'the failure must report how many files carry it and name them');
+  assert.match(rTwice.message, /swapping the client's mark stops being a one file change/, 'the failure must say what the duplication costs, because a count alone does not tell a reader why it matters');
+  // And the three limbs that already existed read that tree as perfectly clean,
+  // which is why this rod had to exist at all.
+  const twiceLocated = findMarkSource(twice, MARK_SLUG);
+  assert.equal(twiceLocated.ok, true, 'sanity: the duplicated tree still registers exactly one mark pattern, or the two claims below measure nothing');
+  assert.equal(evaluateLockupDrawn(twiceLocated.text, 'fixture duplicated tree', SUPPLIED_LOCKUP).ok, true, 'THE GAP: the drawn rod reads the pattern file alone and passes a tree with the geometry in two files');
+  assert.equal(evaluateSingleSourcedArtwork(twice, twiceLocated.rel).ok, true, 'THE GAP: the artwork rod compares the whole svg inner markup, and a glyph in a different box with no type runs is not a copy of it, so it passes that tree too');
+
+  // ---- 3. the shared source passes, and the old call site would not -------
+  const shared = fixtureTheme({ 'patterns/mark.php': MARK_FILE_DRAWING_FROM_A_SHARED_SOURCE, 'patterns/parts/mark-studs.php': SHARED_STUD_SOURCE });
+  const rShared = evaluateStudGeometrySingleSourced(shared, SUPPLIED_LOCKUP);
+  assert.equal(rShared.ok, true, `the drawing is unchanged and typed exactly once; that the one place is a shared source rather than the pattern file is the implementer's call, and this rod must not have an opinion about it: ${rShared.message}`);
+  assert.match(rShared.message, /the one source is patterns\/parts\/mark-studs\.php/, 'the passing message must name wherever the source actually is, because that is the file a mark swap will be made in');
+
+  const sharedLocated = findMarkSource(shared, MARK_SLUG);
+  assert.equal(sharedLocated.ok, true, 'sanity: the shared-source tree still registers the mark pattern, or the claim below measures nothing');
+  const oldCallSite = evaluateStudsUnchanged(sharedLocated.text, `${THEME_DIR_REL}/${sharedLocated.rel}`, SUPPLIED_LOCKUP);
+  assert.equal(
+    oldCallSite.ok,
+    false,
+    'THE REASON THE CALL SITE MOVED, driven rather than asserted: the helper pointed at the pattern file reds on a tree whose drawing is unchanged and correctly single sourced, because it can only see geometry that is literal in that one file. The helper is not wrong and is untouched; it was being asked a question about a file when the contract is about the theme',
+  );
+  assert.match(oldCallSite.message, /0 of 9 supplied stud\(s\) are present/, 'and it reds by finding no studs at all in the pattern file, which is a fact about where the text lives rather than about the drawing');
+  // The limbs that read the pattern file are untouched by the move, and that is
+  // checked rather than assumed: the lockup is still drawn there, still
+  // tokenised, and still the only file carrying its own svg markup.
+  assert.equal(evaluateLockupDrawn(sharedLocated.text, 'fixture shared source', SUPPLIED_LOCKUP).ok, true, 'the shared-source tree still draws the supplied viewBox and both type runs in the pattern file');
+  assert.equal(evaluateLockupTokenised(sharedLocated.text, 'fixture shared source').ok, true, 'the shared-source tree still resolves both faces and the subline colour through the theme');
+  assert.equal(evaluateSingleSourcedArtwork(shared, sharedLocated.rel).ok, true, 'the shared-source tree still carries the lockup markup in exactly one file');
+
+  // ---- 4. a redrawn source, and a theme that types it nowhere -------------
+  const dropped = fixtureTheme({ 'patterns/mark.php': fixturePatternFile(lockupFixtureSvg({ rectTags: SUPPLIED_LOCKUP.rectTags.slice(1) })) });
+  const rDropped = evaluateStudGeometrySingleSourced(dropped, SUPPLIED_LOCKUP);
+  assert.equal(rDropped.ok, false, 'single sourcing a drawing that is not the client\'s own satisfies THEME LAW 4 and discards the operator ruling in the same breath, and must be caught');
+  assert.match(rDropped.message, /8 of 9 supplied stud\(s\) are present; 1 missing: x=3,y=6,w=4.5,h=35/, 'the failure must report its own denominator and name the stud it lost, by geometry');
+
+  const nowhere = fixtureTheme({ 'patterns/mark.php': fixturePatternFile(lockupFixtureSvg({ rectTags: [] })) });
+  const rNowhere = evaluateStudGeometrySingleSourced(nowhere, SUPPLIED_LOCKUP);
+  assert.equal(rNowhere.ok, false, 'a theme that types the drawing in no file at all has no source for either render, and a scan that found it nowhere must not read as a pass');
+  assert.match(rNowhere.message, /no file in the theme types the drawing at all/, 'the nothing-found failure must say what it concluded and why');
+
+  const empty = evaluateStudGeometrySingleSourced({}, SUPPLIED_LOCKUP);
+  assert.equal(empty.ok, false, 'a scan over zero files measured nothing, which must not read as a pass');
+  assert.match(empty.message, /scanned 0 file\(s\)/, 'the empty-scan failure must report its own denominator');
+
+  const nothingWanted = evaluateStudGeometrySingleSourced(literal, { ...SUPPLIED_LOCKUP, rectKeys: [] });
+  assert.equal(nothingWanted.ok, false, 'a supplied drawing that parsed to no studs gives this rod nothing to look for, and a comparison against an empty set would pass every theme on earth');
+  assert.match(nothingWanted.message, /parsed to 0 stud\(s\)/, 'the nothing-to-look-for failure must report that too');
+
+  // Order-insensitivity is a contract here as well: the same nine studs written
+  // in a different order are the same drawing.
+  const reordered = fixtureTheme({ 'patterns/mark.php': fixturePatternFile(lockupFixtureSvg({ rectTags: SUPPLIED_LOCKUP.rectTags.slice().reverse() })) });
+  assert.equal(evaluateStudGeometrySingleSourced(reordered, SUPPLIED_LOCKUP).ok, true, 'the comparison is over a set, not a sequence, so re-ordering the tags must not be a difference');
 });
 
 test('honesty: the live rod pins the SAME lockup this rod derives from the supplied file, so the static half and the served half cannot drift apart into two different drawings', () => {
