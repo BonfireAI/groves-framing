@@ -65,6 +65,19 @@ add_action( 'init', 'groves_details_register_project_post_type' );
 require_once __DIR__ . '/project-fields.php';
 
 // ---------------------------------------------------------------------------
+// The SEO and AEO spine: the document title, the meta description, the
+// canonical, the Open Graph and Twitter properties and the robots directive.
+// It sits in the plugin and not the theme because what this site says about
+// itself to a crawler is not presentation, and a theme swap must not take the
+// canonical with it. Required here rather than hooked for the same reason
+// project-fields.php is: the file stands core's own rel_canonical down at load
+// time, before wp_head is ever assembled, and every hook it adds has to be in
+// the queue before init fires.
+// ---------------------------------------------------------------------------
+
+require_once __DIR__ . '/seo.php';
+
+// ---------------------------------------------------------------------------
 // Settings: licence number, both phone numbers, service counties. Each
 // registration carries its own sanitize_callback; nothing here trusts raw
 // input past this boundary.

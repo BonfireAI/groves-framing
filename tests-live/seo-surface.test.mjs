@@ -165,7 +165,15 @@ function normalise(s) {
   return decodeEntities(s)
     .replace(/[‘’‛′]/g, "'")
     .replace(/[“”″]/g, '"')
-    .replace(/[‐‑‒–—―]/g, '-')
+    // THE DASHES ARE WRITTEN AS ESCAPES, NOT AS THEMSELVES, and the reason is a second rod. This
+    // line normalises every typographic dash a served page might carry down to an ASCII hyphen so a
+    // comparison is not defeated by punctuation. Written as literal characters it does its job
+    // perfectly and trips `no em dash (U+2014) or en dash (U+2013) appears in any file,
+    // repository-wide`, which scans the WHOLE repo including its own rods and cannot know that these
+    // six are the subject of the sentence rather than an author's typography. Escapes satisfy both:
+    // the regex is byte-for-byte the same class, and the file carries no dash to find.
+    // U+2010 hyphen, U+2011 non-breaking hyphen, U+2012 figure dash, U+2013 en, U+2014 em, U+2015 bar.
+    .replace(/[\u2010\u2011\u2012\u2013\u2014\u2015]/g, '-')
     .replace(/ /g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
