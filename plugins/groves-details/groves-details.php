@@ -78,9 +78,28 @@ require_once __DIR__ . '/project-fields.php';
 require_once __DIR__ . '/seo.php';
 
 // ---------------------------------------------------------------------------
-// Settings: licence number, both phone numbers, service counties. Each
-// registration carries its own sanitize_callback; nothing here trusts raw
-// input past this boundary.
+// The JSON-LD graph: the business, its contractor licence as the credential it
+// is, one service per trade term and one image per published project frame,
+// all derived from this installation. It sits beside seo.php and in the plugin
+// for the same reason seo.php does - THEME LAW 2 puts what this site says
+// about itself to a machine in the plugin, never in the theme - and it is
+// required here rather than hooked so the wp_head registration it makes joins
+// the queue before init fires.
+// ---------------------------------------------------------------------------
+
+require_once __DIR__ . '/schema.php';
+
+// ---------------------------------------------------------------------------
+// Settings: licence number, both phone numbers, service counties, and the
+// three provisional values the schema graph ships only while they hold
+// something - the locality, the region and the classification the licence is
+// held under. Each registration carries its own sanitize_callback; nothing
+// here trusts raw input past this boundary.
+//
+// THE PROVISIONAL THREE ARE SETTINGS AND NOT CONSTANTS ON PURPOSE. Anta ruled
+// that the data of this build may be provisional; a provisional value belongs
+// in an option the client can change, never typed into code, and an option
+// nobody can reach from this screen is not one the client can change.
 // ---------------------------------------------------------------------------
 
 function groves_details_sanitize_counties( $value ) {
@@ -126,6 +145,33 @@ function groves_details_register_settings() {
 			'default'           => array(),
 		)
 	);
+	register_setting(
+		'groves_details',
+		'groves_details_locality',
+		array(
+			'type'              => 'string',
+			'sanitize_callback' => 'sanitize_text_field',
+			'default'           => '',
+		)
+	);
+	register_setting(
+		'groves_details',
+		'groves_details_region',
+		array(
+			'type'              => 'string',
+			'sanitize_callback' => 'sanitize_text_field',
+			'default'           => '',
+		)
+	);
+	register_setting(
+		'groves_details',
+		'groves_details_licence_class',
+		array(
+			'type'              => 'string',
+			'sanitize_callback' => 'sanitize_text_field',
+			'default'           => '',
+		)
+	);
 }
 // Registered on 'init', not 'admin_init': register_setting() installs the
 // default_option_{option} filter that supplies each setting's default value,
@@ -164,6 +210,9 @@ function groves_details_render_settings_page() {
 	$phone_primary   = get_option( 'groves_details_phone_primary', '' );
 	$phone_secondary = get_option( 'groves_details_phone_secondary', '' );
 	$counties        = get_option( 'groves_details_counties', array() );
+	$locality        = get_option( 'groves_details_locality', '' );
+	$region          = get_option( 'groves_details_region', '' );
+	$licence_class   = get_option( 'groves_details_licence_class', '' );
 	if ( ! is_array( $counties ) ) {
 		$counties = array();
 	}
@@ -191,7 +240,20 @@ function groves_details_render_settings_page() {
 					<th><label for="groves_details_counties"><?php echo esc_html( __( 'Service counties (comma separated)', 'groves-details' ) ); ?></label></th>
 					<td><input type="text" id="groves_details_counties" name="groves_details_counties" value="<?php echo esc_attr( $counties_value ); ?>" class="regular-text" /></td>
 				</tr>
+				<tr>
+					<th><label for="groves_details_locality"><?php echo esc_html( __( 'Town', 'groves-details' ) ); ?></label></th>
+					<td><input type="text" id="groves_details_locality" name="groves_details_locality" value="<?php echo esc_attr( $locality ); ?>" class="regular-text" /></td>
+				</tr>
+				<tr>
+					<th><label for="groves_details_region"><?php echo esc_html( __( 'State', 'groves-details' ) ); ?></label></th>
+					<td><input type="text" id="groves_details_region" name="groves_details_region" value="<?php echo esc_attr( $region ); ?>" class="regular-text" /></td>
+				</tr>
+				<tr>
+					<th><label for="groves_details_licence_class"><?php echo esc_html( __( 'Licence classification', 'groves-details' ) ); ?></label></th>
+					<td><input type="text" id="groves_details_licence_class" name="groves_details_licence_class" value="<?php echo esc_attr( $licence_class ); ?>" class="regular-text" /></td>
+				</tr>
 			</table>
+			<p class="description"><?php echo esc_html( __( 'A field left empty here is left out of this site\'s machine readable record altogether, rather than published carrying nothing.', 'groves-details' ) ); ?></p>
 			<?php submit_button( __( 'Save settings', 'groves-details' ) ); ?>
 		</form>
 	</div>
@@ -220,6 +282,15 @@ function groves_details_handle_save() {
 	}
 	if ( isset( $_POST['groves_details_counties'] ) ) {
 		update_option( 'groves_details_counties', groves_details_sanitize_counties( wp_unslash( $_POST['groves_details_counties'] ) ) );
+	}
+	if ( isset( $_POST['groves_details_locality'] ) ) {
+		update_option( 'groves_details_locality', sanitize_text_field( wp_unslash( $_POST['groves_details_locality'] ) ) );
+	}
+	if ( isset( $_POST['groves_details_region'] ) ) {
+		update_option( 'groves_details_region', sanitize_text_field( wp_unslash( $_POST['groves_details_region'] ) ) );
+	}
+	if ( isset( $_POST['groves_details_licence_class'] ) ) {
+		update_option( 'groves_details_licence_class', sanitize_text_field( wp_unslash( $_POST['groves_details_licence_class'] ) ) );
 	}
 
 	wp_safe_redirect( admin_url( 'options-general.php?page=groves-details' ) );

@@ -582,35 +582,244 @@ test('seo derivation: the plugin ships an SEO source of its own, the plugin entr
   );
 });
 
+// ===========================================================================
+// THE TYPED-HOST SCAN, AND THE ONE CARVE-OUT IN IT.
+//
+// ---------------------------------------------------------------------------
+// THE CONTRACT THIS RE-CUT REPLACES, QUOTED VERBATIM, so the narrowing can be
+// read against exactly what it changed rather than against a memory of it. The
+// scan below stood as three classes with no exception of any kind:
+//
+//     const CLASSES = [
+//       { what: 'a scheme-bearing url', re: /https?:\/\/[^\s'"<>)]*/g },
+//       { what: 'the development host', re: /\blocalhost\b(?::\d+)?/gi },
+//       { what: 'a bare domain literal', re: /\b[a-z0-9][a-z0-9-]*\.(?:com|net|org|io|co|us|dev|local|site|shop)\b/gi },
+//     ];
+//
+//     const hits = [];
+//     let bytes = 0;
+//     for (const f of PHP_FILES) {
+//       bytes += f.text.length;
+//       const lines = f.text.split('\n');
+//       for (const c of CLASSES) {
+//         lines.forEach((line, i) => {
+//           const found = line.match(c.re) || [];
+//           for (const h of found) hits.push(`${f.rel}:${i + 1} carries ${c.what}, ${JSON.stringify(h)}`);
+//         });
+//       }
+//     }
+//
+// WHAT SUPERSEDED IT. The schema rung landed plugins/groves-details/schema.php,
+// which emits a JSON-LD graph, and JSON-LD requires the document to declare
+// "@context": "https://schema.org". That declaration is the only scheme-bearing
+// url in that file, and the scan above reported it as a typed host.
+//
+// WHY THAT IS A FALSE POSITIVE AND NOT A VIOLATION. The contract names its own
+// harm: "a typed domain is what breaks on the day this site leaves localhost".
+// The vocabulary namespace IRI is not this site's host and not any site's host.
+// It is the identifier of the schema.org vocabulary, fixed by the JSON-LD and
+// schema.org specifications, byte identical on every site on earth that emits
+// structured data, and it does not move on the cutover day at all. It cannot be
+// derived from home_url(), it is not an option row, and assembling it out of
+// pieces to slip past the scan would be dodging the instrument rather than
+// satisfying it, which is the one repair this repository refuses by name.
+//
+// THIS IS A NARROWING OF A FALSE POSITIVE AND NOT A SOFTENING OF THE LAW, and
+// the distinction is not a matter of intent, it is testable, so it is TESTED
+// rather than asserted. The control rod below runs the SAME scanner the
+// contract runs and proves it still catches a typed http host, a typed https
+// host, a bare host literal, this installation's own current url read out of
+// the provisioner, a url on a DIFFERENT host that merely carries the exempted
+// token as a substring, and the exempted token standing as a FRAGMENT of a
+// longer bound expression rather than as the whole of it. If any of those
+// regressed, this change would be a softening and that rod says so. The rod
+// also proves the narrowing did not overshoot: the three shapes in which a
+// legal declaration really terminates - at a separator, at the close of what
+// holds it, and at the end of its own line - all still pass.
+//
+// THE CARVE-OUT IS THE NARROWEST SHAPE THAT WORKS, AND IT IS POSITIONAL.
+// It exempts an occurrence only when the occurrence lies INSIDE the value of a
+// JSON-LD @context declaration whose value is BYTE IDENTICAL to the vocabulary
+// IRI. Three choices are being made there, and all three are deliberate:
+//
+//   1. SCOPED TO THE DECLARATION, not to the file. The justification for this
+//      exemption is precisely "JSON-LD requires the document to declare an
+//      @context", so the exemption is made coextensive with its justification.
+//      The same IRI typed as a link href, assigned to a variable, or parked in
+//      a comment-free string anywhere else is NOT exempt and is still reported:
+//      the specification compels the declaration, it does not compel anything
+//      else. The brittleness this buys is a fail-CLOSED brittleness - an
+//      implementation that bound @context to a constant instead of a literal
+//      would go RED and need a conductor's ruling, which is the direction a
+//      carve-out is allowed to be wrong in.
+//   2. CONTAINMENT, not equality of the matched text. Three classes scan every
+//      line, and two of them match inside the IRI (the scheme-bearing url, and
+//      "schema.org" as a bare domain). Judging by character span exempts both
+//      of those and nothing that merely looks like them: a url such as one
+//      hosted at schema.org.<some-other-host> is not inside a context value
+//      that equals the IRI, so it is still a violation, and so is every other
+//      literal standing on the same line beside a perfectly legal declaration.
+//   3. ANCHORED AT BOTH ENDS OF THE BOUND EXPRESSION, so that "the value" means
+//      the WHOLE value and not a fragment of it. The exemption's warrant is that
+//      the string reaching the document is byte identical to the vocabulary IRI;
+//      a literal that merely BEGINS the bound expression carries no such warrant.
+//      The leading end was already anchored - only whitespace may stand between
+//      the => or : and the opening quote, so `'@context' => $prefix . '...'` never
+//      matched. The trailing end was NOT, and that was a real gap in this
+//      carve-out rather than a hypothetical one: `'@context' => IRI . $suffix,`
+//      would have read its first fragment, found it equal to the IRI and handed
+//      out a full exemption span, while the value the document actually carries
+//      is IRI concatenated with something this rod never saw. So the match now
+//      requires the closing quote to be followed by a token that ENDS a value -
+//      a member separator, the close of the array/object/call holding it, a
+//      statement terminator, or the end of the line - and by nothing else. A
+//      continuation of any kind (a concatenation dot, a plus, a further literal)
+//      means the rod read a fragment rather than a value, and a fragment exempts
+//      nothing. This too is fail-CLOSED in the one permitted direction: a legal
+//      declaration written in a shape this rod cannot read to its end goes RED
+//      and needs a conductor's ruling, it is never waved through.
+//
+// AND THE CARVE-OUT IS COUNTED. Every failure message states how many
+// occurrences were matched in total, how many were exempted, and WHERE each
+// exemption fired. A carve-out nobody counts is a hole nobody sees, and an
+// exemption that can grow without printing its own size is an exemption that
+// grows silently.
+// ===========================================================================
+
+const HOST_LITERAL_CLASSES = [
+  { what: 'a scheme-bearing url', re: /https?:\/\/[^\s'"<>)]*/g },
+  { what: 'the development host', re: /\blocalhost\b(?::\d+)?/gi },
+  { what: 'a bare domain literal', re: /\b[a-z0-9][a-z0-9-]*\.(?:com|net|org|io|co|us|dev|local|site|shop)\b/gi },
+];
+
+// The JSON-LD vocabulary namespace IRI, spelled once. It is a SPECIFICATION
+// constant and not a client value: tests-live/schema-surface.test.mjs carries
+// the same token for the same reason, and no derivation law is served by
+// hiding it, because there is nothing on this box it could be derived FROM.
+const JSONLD_VOCABULARY_IRI = 'https://schema.org';
+
+// The tokens that can END a bound value: a member separator, the close of the
+// array, object or call that holds it, a statement terminator, or the end of the
+// line - which is how a member sitting alone on its own line inside a multi-line
+// array terminates, and that is the shape the schema source really carries.
+// Spelled once, used inside the binding pattern as a zero-width lookahead so the
+// match still ends at the closing quote and the span arithmetic below is
+// unaffected by it.
+const JSONLD_CONTEXT_VALUE_END = "(?=\\s*(?:[,;)}\\]]|$))";
+
+// A JSON-LD context declaration, in the two spellings a php file can carry it:
+// an array binding ('@context' => '...') and a json object member
+// ("@context": "..."). The key must be exactly @context, and the value must be a
+// quoted literal that is the WHOLE bound expression: nothing but whitespace
+// before the opening quote, and nothing but a value terminator after the closing
+// one. Both ends matter for the same reason - a value this rod cannot read is a
+// value it cannot compare against the IRI, and an unreadable value exempts
+// nothing. A literal that only begins the expression (IRI . $suffix) or only
+// ends it ($prefix . IRI) is a FRAGMENT, the string the document really carries
+// is not the one this rod compared, and the comparison therefore buys no
+// exemption at all.
+const JSONLD_CONTEXT_BINDING_RE = new RegExp(`(['"])@context\\1\\s*(?:=>|:)\\s*(['"])([^'"]*)\\2${JSONLD_CONTEXT_VALUE_END}`, 'g');
+
+// The character spans, within one line, of every @context value that is byte
+// identical to the vocabulary IRI. A binding to anything else yields NO span,
+// and so does a binding this rod cannot read to the END of its value - a value
+// continued by concatenation is a value this rod never saw whole - so both
+// exempt nothing and every literal inside them stays reportable.
+function vocabularyContextSpans(line) {
+  const spans = [];
+  const re = new RegExp(JSONLD_CONTEXT_BINDING_RE.source, JSONLD_CONTEXT_BINDING_RE.flags);
+  let m = re.exec(line);
+  while (m !== null) {
+    if (m[3] === JSONLD_VOCABULARY_IRI) {
+      // m[0] ends with the closing quote, so the value sits immediately before
+      // it. Computed rather than searched: indexOf would find the wrong copy on
+      // a line carrying the token twice.
+      const start = m.index + m[0].length - 1 - m[3].length;
+      spans.push({ start, end: start + m[3].length });
+    }
+    if (m[0].length === 0) re.lastIndex += 1;
+    m = re.exec(line);
+  }
+  return spans;
+}
+
+// THE SCANNER the contract and its control rod both run through, so the rod
+// exercises the same code the contract does rather than a paraphrase of it.
+// It reports a partition: every occurrence it matched is either a violation or
+// an exemption, and it says how many of each and where.
+function scanForTypedHostLiterals(files) {
+  const hits = [];
+  const exempted = [];
+  let bytes = 0;
+  let occurrences = 0;
+  for (const f of files) {
+    const text = typeof f.text === 'string' ? f.text : '';
+    bytes += text.length;
+    text.split('\n').forEach((line, i) => {
+      const spans = vocabularyContextSpans(line);
+      for (const c of HOST_LITERAL_CLASSES) {
+        const re = new RegExp(c.re.source, c.re.flags);
+        let m = re.exec(line);
+        while (m !== null) {
+          occurrences += 1;
+          const start = m.index;
+          const end = m.index + m[0].length;
+          const where = `${f.rel}:${i + 1}`;
+          if (spans.some((s) => start >= s.start && end <= s.end)) {
+            exempted.push(`${where} carries ${c.what}, ${JSON.stringify(m[0])}, INSIDE a JSON-LD @context declaration whose WHOLE bound value is the vocabulary namespace IRI`);
+          } else {
+            hits.push(`${where} carries ${c.what}, ${JSON.stringify(m[0])}`);
+          }
+          if (m[0].length === 0) re.lastIndex += 1;
+          m = re.exec(line);
+        }
+      }
+    });
+  }
+  return { hits, exempted, bytes, occurrences, files: files.length };
+}
+
+// This installation's own current url, read out of the provisioner rather than
+// typed here, so the control rod below proves the scan catches THE host this
+// box really serves on and keeps proving it after that host changes.
+function installedUrlFrom(composeText, label) {
+  const text = typeof composeText === 'string' ? composeText : '';
+  const m = /wp core install[^;]*--url=(\S+)/.exec(text);
+  if (m === null) {
+    return { ok: false, url: null, reason: `${label} (${text.length} bytes) declares no wp core install --url=..., so this rod cannot say what url this installation is served at` };
+  }
+  return { ok: true, url: m[1], reason: `${label} installs this site at ${JSON.stringify(m[1])}` };
+}
+
+const INSTALLED = installedUrlFrom(COMPOSE_TEXT, COMPOSE_LABEL);
+
 test('seo derivation: no scheme-bearing url and no bare host literal appears anywhere in the plugin source, and the SEO source builds its canonical from home_url or the permalink instead, because a typed domain is what breaks on the day this site leaves localhost', () => {
   assert.ok(PHP_FILES.length > 0, msg('the plugin ships php to scan.', `${path.relative(REPO_ROOT, PLUGIN_DIR)} lists ${PHP_FILES.length} php file(s).`, 'a scan over an empty directory reports every forbidden pattern absent whether or not it is, so the reading would be the instrument\'s and not the plugin\'s.'));
 
-  const CLASSES = [
-    { what: 'a scheme-bearing url', re: /https?:\/\/[^\s'"<>)]*/g },
-    { what: 'the development host', re: /\blocalhost\b(?::\d+)?/gi },
-    { what: 'a bare domain literal', re: /\b[a-z0-9][a-z0-9-]*\.(?:com|net|org|io|co|us|dev|local|site|shop)\b/gi },
-  ];
+  const scan = scanForTypedHostLiterals(PHP_FILES);
+  const denominator = `scanned ${scan.files} plugin php file(s) totalling ${scan.bytes} byte(s) against ${HOST_LITERAL_CLASSES.length} forbidden literal class(es), matched ${scan.occurrences} occurrence(s) in total, and exempted ${scan.exempted.length} of them under the one carve-out this scan carries, the JSON-LD vocabulary namespace IRI standing as the whole bound value of its own @context declaration (${scan.exempted.length === 0 ? 'the carve-out fired nowhere at all' : cap(scan.exempted, 8)}), leaving ${scan.hits.length} violation(s)`;
 
-  const hits = [];
-  let bytes = 0;
-  for (const f of PHP_FILES) {
-    bytes += f.text.length;
-    const lines = f.text.split('\n');
-    for (const c of CLASSES) {
-      lines.forEach((line, i) => {
-        const found = line.match(c.re) || [];
-        for (const h of found) hits.push(`${f.rel}:${i + 1} carries ${c.what}, ${JSON.stringify(h)}`);
-      });
-    }
-  }
+  // The partition is stated rather than assumed: every occurrence the classes
+  // matched is either reported or exempted, never quietly dropped between the
+  // two. An instrument that lost occurrences would show a shrinking violation
+  // count that meant nothing.
+  assert.equal(
+    scan.hits.length + scan.exempted.length,
+    scan.occurrences,
+    msg(
+      'every occurrence this scan matches is accounted for on exactly one side of the carve-out, so the exempted count and the violation count together ARE the denominator rather than two samples of it.',
+      `${denominator}.`,
+      'an occurrence that is neither reported nor exempted has been dropped on the floor, and a scan that drops occurrences reports a violation count nobody can trust in either direction.',
+    ),
+  );
 
   assert.equal(
-    hits.length,
+    scan.hits.length,
     0,
     msg(
-      'every url this plugin emits - the canonical, og:url, every schema url - is BUILT from home_url() or a permalink at run time, so the site is correct at localhost today, correct at the client domain the day the casino farm is cleared off it, and correct for the next client without an edit. A typed domain is the single thing that cannot survive that cutover.',
-      `scanned ${PHP_FILES.length} plugin php file(s) totalling ${bytes} byte(s) against ${CLASSES.length} forbidden literal class(es) and found ${hits.length} occurrence(s).`,
-      `${hits.length} typed host literal(s): ${cap(hits, 8)}. Each one is a value that reads correct on this box and serves a search engine a url pointing at a machine nobody else can reach.`,
+      'every url this plugin emits - the canonical, og:url, every schema url - is BUILT from home_url() or a permalink at run time, so the site is correct at localhost today, correct at the client domain the day the casino farm is cleared off it, and correct for the next client without an edit. A typed domain is the single thing that cannot survive that cutover. The ONE exception is the JSON-LD vocabulary namespace IRI standing as the WHOLE value of its own @context declaration: it is fixed by the specification, identical for every site that emits structured data, and unchanged by the cutover this contract exists to survive. A literal that is only a fragment of a longer bound expression is not that value and is not exempt.',
+      `${denominator}.`,
+      `${scan.hits.length} typed host literal(s): ${cap(scan.hits, 8)}. Each one is a value that reads correct on this box and serves a search engine a url pointing at a machine nobody else can reach.`,
     ),
   );
 
@@ -631,6 +840,164 @@ test('seo derivation: no scheme-bearing url and no bare host literal appears any
       'the SEO source builds its urls from the installation itself.',
       `${SEO_FILE.rel} (${SEO_FILE.text.length} bytes) calls 0 of the ${derivers.length} url derivations WordPress offers (${derivers.join(', ')}).`,
       'a plugin that emits urls and calls none of these is building them some other way, and the only other ways are a literal - which the scan above forbids - or a value out of a database column nobody controls.',
+    ),
+  );
+});
+
+test('control rod: the JSON-LD vocabulary carve-out in the typed-host scan is a NARROWING and not a softening - the repaired scanner still catches a typed http host, a typed https host, a bare host literal, this installation\'s own current url, a url on a DIFFERENT host that merely carries the exempted token as a substring, and the exempted token standing as a FRAGMENT of a concatenated @context value rather than as the whole of it, while a file whose only scheme-bearing url is the vocabulary IRI standing as the WHOLE value of its own @context declaration passes with every occurrence accounted for', () => {
+  // The one fixture that is not invented is derived, never typed: the url this
+  // box really serves on comes out of the provisioner, so this rod keeps
+  // proving the scan catches THE current host after somebody changes it.
+  assert.ok(
+    INSTALLED.ok,
+    msg(
+      "this rod proves the narrowed scan still catches the site's OWN current host, and that host is read out of the provisioner rather than typed here.",
+      INSTALLED.reason,
+      'with no readable installation url that direction could not be exercised at all, and a carve-out proved in five directions out of six is a carve-out nobody has measured in the sixth.',
+    ),
+  );
+
+  const scanOne = (rel, text) => scanForTypedHostLiterals([{ rel, text }]);
+
+  // --- direction 1: EVERY REAL TYPED HOST IS STILL CAUGHT ------------------
+  // This is the whole proof. If one of these passes, the re-cut is a softening.
+  const mustStillCatch = [
+    ['a typed http site host', 'fixture-typed-http.php', "$canonical = 'http://ridgeline-mechanical.com/framing/';", /ridgeline-mechanical/],
+    ['a typed https site host', 'fixture-typed-https.php', "$canonical = 'https://saguaro-roofworks.com/projects/';", /saguaro-roofworks/],
+    ['a bare host literal carrying no scheme at all', 'fixture-bare-host.php', "$host = 'saguaro-roofworks.com';", /saguaro-roofworks/],
+    ["this installation's own current url, derived from the provisioner", 'fixture-current-host.php', `$canonical = '${INSTALLED.url}/framing/';`, null],
+    ['a url on a DIFFERENT host that merely carries the exempted token as a substring', 'fixture-substring-host.php', "$vocab = 'https://schema.org.example-cdn.com/vocab.jsonld';", /example-cdn/],
+    ['the same substring attack dressed as the context declaration itself', 'fixture-substring-context.php', "return array( '@context' => 'https://schema.org.example-cdn.com/vocab.jsonld' );", /example-cdn/],
+    ['a host that ends with the exempted token rather than being it', 'fixture-suffix-host.php', "$vocab = 'https://notschema.org/';", /notschema/],
+    ['a real third-party host standing on the SAME line as a perfectly legal declaration', 'fixture-legal-and-illegal.php', "return array( '@context' => 'https://schema.org', 'tag' => 'https://ridgeline-mechanical.com/tag.js' );", /ridgeline-mechanical/],
+    ['the vocabulary IRI itself where the specification does NOT compel it, outside any @context declaration', 'fixture-iri-unbound.php', "$link = 'https://schema.org';", /schema/],
+    ['the vocabulary IRI as the FIRST FRAGMENT of a concatenated value, where the string the document really carries is the IRI plus whatever the variable holds and is therefore NOT byte identical to the IRI this rod compared', 'fixture-context-concat-suffix.php', "return array( '@context' => 'https://schema.org' . $suffix, '@graph' => $nodes );", /schema\.org/],
+    ['the same continuation written as a second literal rather than a variable, which no reader would call a byte-identical declaration either', 'fixture-context-concat-literal.php', "return array( '@context' => 'https://schema.org' . '/ns/v99' );", /schema\.org/],
+    ['the vocabulary IRI as the LAST fragment of a concatenated value, the direction the leading anchor has always covered and which is now stated rather than assumed', 'fixture-context-concat-prefix.php', "return array( '@context' => $prefix . 'https://schema.org' );", /schema\.org/],
+    ['a json context member whose enclosing php string is concatenated onward, so the rod cannot read the bound expression to its end and refuses the exemption rather than guessing at it', 'fixture-context-json-concat.php', '$doc = \'{"@context": "https://schema.org"\' . $tail . \'}\';', /schema\.org/],
+  ];
+
+  for (const [why, rel, text, expected] of mustStillCatch) {
+    const s = scanOne(rel, text);
+    assert.ok(
+      s.hits.length > 0,
+      msg(
+        `the carve-out exempts the JSON-LD vocabulary namespace IRI standing inside its own @context declaration and NOTHING else, so ${why} is still a violation.`,
+        `the scanner matched ${s.occurrences} occurrence(s) over ${s.bytes} byte(s) of ${rel}, exempted ${s.exempted.length} and reported ${s.hits.length}: ${s.hits.length === 0 ? 'it reported nothing at all' : cap(s.hits, 4)}.`,
+        'a scan that lets this through is a SOFTENING of the law and not a narrowing of a false positive, and the typed host it now waves past is the one thing that cannot survive the day this site leaves localhost.',
+      ),
+    );
+    if (expected !== null) {
+      assert.match(
+        s.hits.join(' | '),
+        expected,
+        `the report must NAME the host it caught in ${rel}, so a reader can act on it without re-deriving the scan themselves. It reported: ${s.hits.join(' | ')}`,
+      );
+    }
+  }
+
+  // --- direction 2: THE FALSE POSITIVE IS GONE, and its removal is counted -
+  const mustPass = [
+    ['a php array binding, which is the shape the schema source really carries', 'fixture-context-php.php', "return array( '@context' => 'https://schema.org', '@graph' => $nodes );"],
+    ['a json object member, which is the shape the same declaration takes when it is written out', 'fixture-context-json.php', '$doc = \'{"@context": "https://schema.org", "@graph": []}\';'],
+    // The three shapes below exist because the trailing anchor added to this
+    // carve-out could narrow it too far as easily as too little. A value ends at
+    // a separator, at the close of the thing holding it, or at the end of its own
+    // line, and all three must stay exempt or the anchor is not a narrowing of a
+    // gap but a break of the declaration the specification compels.
+    ['a member standing alone on its own line, the last one in a multi-line array, which ends at the end of the line and not at a separator', 'fixture-context-own-line.php', "\t\t'@context' => 'https://schema.org'"],
+    ['a declaration closed by the array call itself on the same line', 'fixture-context-close-paren.php', "$doc = array( '@context' => 'https://schema.org' );"],
+    ['a json member closed by the object that holds it', 'fixture-context-json-close.php', '$doc = \'{"@context": "https://schema.org"}\';'],
+  ];
+
+  for (const [why, rel, text] of mustPass) {
+    const s = scanOne(rel, text);
+    assert.equal(
+      s.hits.length,
+      0,
+      msg(
+        `${why}: JSON-LD requires the document to declare its vocabulary, the IRI is identical for every site on earth that emits structured data, and it does not move on the day this site leaves localhost, which is the harm the contract names.`,
+        `the scanner matched ${s.occurrences} occurrence(s) over ${s.bytes} byte(s) of ${rel}, exempted ${s.exempted.length} and reported ${s.hits.length}: ${cap(s.hits, 4)}.`,
+        'this is the false positive the re-cut exists to remove, and reporting it would leave the schema rung unable to emit a JSON-LD graph at all without dodging the instrument by assembling the IRI out of pieces.',
+      ),
+    );
+    assert.ok(
+      s.occurrences > 0,
+      msg(
+        'and it passes because every occurrence was JUDGED and exempted, not because nothing matched.',
+        `the scanner matched ${s.occurrences} occurrence(s) over ${s.bytes} byte(s) of ${rel}.`,
+        'a fixture nothing matches proves the fixture, not the instrument, and would print the same green if the carve-out were a blanket allowance of every url on earth.',
+      ),
+    );
+    assert.equal(
+      s.exempted.length,
+      s.occurrences,
+      msg(
+        'every occurrence on that line lies inside the declaration, so all of them are exempted and each one says so by name and position.',
+        `${s.occurrences} occurrence(s) matched, ${s.exempted.length} exempted: ${cap(s.exempted, 4)}.`,
+        'an occurrence neither reported nor exempted is one this scanner dropped, and a dropped occurrence is a hole that prints as a clean reading.',
+      ),
+    );
+    assert.match(s.exempted.join(' | '), /@context/, 'every exemption must state WHERE it fired and under what declaration, because a carve-out nobody counts is a hole nobody sees');
+  }
+
+  // --- direction 3: the exemption is SCOPED, so a legal declaration on one
+  // line never buys silence for a typed host beside it ----------------------
+  const mixed = scanOne('fixture-legal-and-illegal.php', "return array( '@context' => 'https://schema.org', 'tag' => 'https://ridgeline-mechanical.com/tag.js' );");
+  assert.ok(
+    mixed.exempted.length > 0 && mixed.hits.length > 0,
+    msg(
+      'one line can carry both: the declaration the specification compels, exempted, and a typed third-party host beside it, reported. The carve-out is judged by character span, so it covers the declaration and not the line.',
+      `the scanner matched ${mixed.occurrences} occurrence(s), exempted ${mixed.exempted.length} (${cap(mixed.exempted, 2)}) and reported ${mixed.hits.length} (${cap(mixed.hits, 2)}).`,
+      'a carve-out that blanked the whole line would hide exactly the literal that breaks on the cutover, and it would hide it behind a declaration that is entirely legal.',
+    ),
+  );
+
+  // --- direction 4: the exemption is anchored at BOTH ENDS of the bound value,
+  // so a literal that is only a FRAGMENT of the expression exempts nothing.
+  // Proved as a MINIMAL PAIR: two lines identical but for the continuation, so
+  // the reading below can only be attributed to the anchor. ------------------
+  const wholeValue = scanOne('fixture-context-whole-value.php', "return array( '@context' => 'https://schema.org', '@graph' => $nodes );");
+  const fragmentValue = scanOne('fixture-context-fragment-value.php', "return array( '@context' => 'https://schema.org' . $suffix, '@graph' => $nodes );");
+  const pair = `the whole-value line matched ${wholeValue.occurrences} occurrence(s) and exempted ${wholeValue.exempted.length} (${wholeValue.exempted.length === 0 ? 'none at all' : cap(wholeValue.exempted, 2)}), reporting ${wholeValue.hits.length}; the fragment line, which differs from it by nothing but " . $suffix", matched ${fragmentValue.occurrences} occurrence(s) and exempted ${fragmentValue.exempted.length} (${fragmentValue.exempted.length === 0 ? 'none, which is the reading this rod demands' : cap(fragmentValue.exempted, 4)}), reporting ${fragmentValue.hits.length} (${cap(fragmentValue.hits, 4)})`;
+
+  assert.ok(
+    wholeValue.exempted.length > 0 && wholeValue.hits.length === 0,
+    msg(
+      'the control side of the pair is the declaration the specification compels, bound to a literal that IS the whole value, so it is exempt and the pair below measures the continuation rather than the shape.',
+      `${pair}.`,
+      'with the control side already red this pair proves nothing about the anchor, and the reading beneath it would belong to some other difference between the two lines.',
+    ),
+  );
+  assert.equal(
+    fragmentValue.exempted.length,
+    0,
+    msg(
+      'the warrant for this carve-out is that the string reaching the document is BYTE IDENTICAL to the vocabulary IRI. A literal that merely opens a longer expression carries no such warrant: what the document would really carry is the IRI plus whatever the rest of the expression evaluates to, and that is a value this rod never read. So the exemption requires the closing quote to be followed by a token that ends a value and by nothing else.',
+      `${pair}.`,
+      'an exemption that fires on a fragment is BROADER than the invariant its own comments claim - it would hand a full span to a declaration whose runtime value is not the IRI - and a carve-out broader than its documentation is the exact shape every softening takes.',
+    ),
+  );
+  assert.equal(
+    fragmentValue.hits.length,
+    fragmentValue.occurrences,
+    msg(
+      'and with no span granted, every occurrence on that line is REPORTED rather than dropped, so the narrowing shows up in the violation count and not only in the exemption count.',
+      `${pair}.`,
+      'an occurrence that is neither exempted nor reported has been lost between the two sides of the partition, and a scan that loses occurrences prints a violation count that means nothing in either direction.',
+    ),
+  );
+
+  // --- direction 5: a scan over nothing exempts nothing and reports nothing,
+  // which must not be mistaken for a clean reading of a real plugin ---------
+  const empty = scanForTypedHostLiterals([]);
+  assert.equal(
+    empty.occurrences,
+    0,
+    msg(
+      'the scanner over an empty file set matches nothing, which is why the contract above asserts the plugin ships php to scan BEFORE it reads this instrument at all.',
+      `it matched ${empty.occurrences} occurrence(s) over ${empty.bytes} byte(s) of ${empty.files} file(s), exempting ${empty.exempted.length} and reporting ${empty.hits.length}.`,
+      'a scan over nothing reports every forbidden pattern absent whether or not it is, and that reading belongs to the instrument rather than to the plugin.',
     ),
   );
 });
