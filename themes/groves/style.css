@@ -88,38 +88,59 @@ button:focus-visible {
    the phones, then the menu. The whole bar is sticky, so it has to be opaque:
    a translucent masthead sliding over photography is a band of text whose
    contrast against its own ground cannot be resolved by anybody, reader or
-   instrument.
+   instrument. The ground is unconditional for the same reason: there is no
+   state in which this bar is transparent, at the top of the page or anywhere
+   else, so there is no scroll position at which its text is sitting on a
+   ground no instrument can name.
 
-   TWO ELEMENTS, AND WHICH ONE CARRIES WHAT IS THE WHOLE OF THIS SECTION.
+   ONE LOCKED UNIT, ONE HEIGHT, AND THAT IS THE POINT OF THIS SECTION. The bar
+   used to have two heights: a class on the document element dropped the
+   utility strip once the reader had scrolled past the bar's own height, and
+   the bar stood at a shorter declared floor for the rest of the page. That is
+   deleted, and what removed it was a loop rather than a preference.
+
+   Dropping a row SHORTENS THE DOCUMENT. The browser keeps the reader's place
+   by moving the scroll position up by the height that left, and the moved
+   position is back under the threshold, so the row returns, so the document
+   lengthens, so the position moves down again. A reader who stops anywhere
+   near the boundary is standing inside that cycle and watches the masthead
+   flicker for as long as they stay there. It is not a threshold that was
+   tuned wrong; a shortening bar whose own height is the trigger has no
+   threshold that settles. So every row is present at every scroll position:
+   the licence line, the counties, the lockup, both telephone numbers and the
+   menu are all in front of the reader wherever they are on the page, and
+   nothing inside the bar can move or resize relative to the bar itself.
+
+   TWO ELEMENTS, AND WHICH ONE CARRIES WHAT IS THE REST OF THIS SECTION.
    WordPress renders a template part inside a wrapper of its own, so the bar
    arrives as .site-header inside .site-header-outer. The wrapper carries the
-   STICK and nothing else; .site-header carries every declared height, the
+   STICK and nothing else; .site-header carries the declared height, the
    ground and the hairline.
 
-   That split is not a preference. Sticky positioning is bounded by the
+   That split is not a preference either. Sticky positioning is bounded by the
    element's own containing block, so a sticky bar whose parent is exactly its
    own height has no distance to travel and scrolls away like anything else:
-   the stick has to sit on the wrapper. The heights have to sit on the bar,
+   the stick has to sit on the wrapper. The height has to sit on the bar,
    because the bar is the only <header> in the document now that the wrapper
-   is a div, and the live condense contract reads min-height off the outermost
-   <header> it can find. Painting is on the bar as well, so the worst a lost
-   wrapper class can cost is the stick, never a masthead with no ground under
-   its text.
+   is a div, and the live header contract reads the box and the min-height off
+   the outermost <header> it can find. Painting is on the bar as well, so the
+   worst a lost wrapper class can cost is the stick, never a masthead with no
+   ground under its text.
 
-   BOTH NUMBERS WERE CHOSEN FROM THE BAR'S OWN CONTENT, and they are written
-   down here because a declared floor that never binds is a declaration that
-   governs nothing. The rest bar carries 0.5rem of padding top and bottom (8px
-   + 8px), two 0.5rem row gaps (8px + 8px), the utility strip at the x-small
+   THE NUMBER WAS CHOSEN FROM THE BAR'S OWN CONTENT, and it is written down
+   here because a declared floor that never binds is a declaration that
+   governs nothing. The bar carries 0.5rem of padding top and bottom (8px +
+   8px), two 0.5rem row gaps (8px + 8px), the utility strip at the x-small
    tier on body leading (12 x 1.6 = 19.2px), the lockup row at the height
    style.css gives the mark (2rem = 32px) and the menu at the small tier
    (14 x 1.6 = 22.4px): 105.6px in total, plus its own padding and the 1px
-   hairline, which the declared height NOW INCLUDES because the height moved
-   onto the padded element from the bare wrapper above it. So 106.6px against
-   the 7rem = 112px theme.json declares: the floor BINDS with 5.4px of slack
-   rather than sitting under the content and doing nothing. Condensed the strip
-   and one gap leave, which is 79.4px, and theme.json declares 5.5rem = 88px,
-   which binds too. The two states therefore differ by a declared 24px as well
-   as by a rendered one.
+   hairline, which the declared height INCLUDES because the height sits on the
+   padded element rather than on the bare wrapper above it. So 106.6px against
+   the 7rem = 112px theme.json declares as --wp--custom--header--height: the
+   floor BINDS with 5.4px of slack rather than sitting under the content and
+   doing nothing. There is no second budget to reconcile it with any more: one
+   state, one arithmetic, and a bar whose measured height is the same number
+   whenever anybody looks at it.
 
    That arithmetic is why box-sizing is stated on the rule rather than left to
    WordPress: the block library does set a group to border-box, but the whole
@@ -129,7 +150,18 @@ button:focus-visible {
 
    The bar is a centred column rather than a plain block, because a min-height
    that binds leaves slack, and slack that all falls under the last row reads
-   as the menu having come loose from the bar. */
+   as the menu having come loose from the bar.
+
+   WHY THE TOP EDGE IS AT THE VIEWPORT'S TOP EDGE IS A THEME.JSON FACT, not a
+   rule in this file, and it is recorded here because this is where a reader
+   will come looking for it. The wrapper is the first child of .wp-site-blocks,
+   and useRootPaddingAwareAlignments moves the root TOP and BOTTOM padding onto
+   .wp-site-blocks itself. A non-zero root padding-top therefore stood the bar
+   that far down the viewport at rest and the stick snapped it flush the
+   instant the reader scrolled: a jump of exactly the root padding, which is
+   the same defect as the condense in a smaller size. styles.spacing.padding.top
+   is 0 for that reason. The sides and the bottom are untouched; nothing sits
+   above the masthead for a top padding to space it from. */
 
 .site-header-outer {
 	position: sticky;
@@ -142,27 +174,9 @@ button:focus-visible {
 	display: flex;
 	flex-direction: column;
 	justify-content: center;
-	min-height: var(--wp--custom--header--rest);
+	min-height: var(--wp--custom--header--height);
 	background-color: var(--wp--custom--header--ground);
 	border-block-end: var(--wp--custom--stroke--hair) solid var(--wp--preset--color--border);
-}
-
-/* The condensed state, toggled on the document element by
-   assets/header-condense.js. The class carries no height of its own: the
-   utility strip leaves, and the bar loses exactly the row it was carrying,
-   which is what gives the reader the screen space back.
-
-   The change is deliberately NOT animated. A height that eases over a third
-   of a second is a height that is neither of its two values while it eases,
-   and a bar whose measured height depends on when you looked at it is a bar
-   nothing can hold to a budget. The strip is there or it is not. */
-
-:root.is-condensed .site-header {
-	min-height: var(--wp--custom--header--condensed);
-}
-
-:root.is-condensed .utility-strip {
-	display: none;
 }
 
 /* The regulated facts, quietest tier, quietest ink: the licence number a

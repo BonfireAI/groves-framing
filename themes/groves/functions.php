@@ -30,18 +30,11 @@ function groves_enqueue_assets() {
 		array(),
 		wp_get_theme()->get( 'Version' )
 	);
-	// Presentation state only: the header's condensed class. Deferred and in
-	// the footer, so nothing on the page waits for it, and the bar renders in
-	// its full state with or without it.
-	wp_enqueue_script(
-		'groves-header-condense',
-		get_theme_file_uri( 'assets/header-condense.js' ),
-		array(),
-		wp_get_theme()->get( 'Version' ),
-		array(
-			'strategy'  => 'defer',
-			'in_footer' => true,
-		)
-	);
+	// The stylesheet is the whole of the theme's front end. The header used to
+	// enqueue assets/header-condense.js here to carry a condensed class on the
+	// document element; both the script and the class are deleted. The bar is
+	// one locked unit with one declared height, so there is no presentation
+	// state left for script to hold, and the masthead is now identical with
+	// JavaScript disabled and without it.
 }
 add_action( 'wp_enqueue_scripts', 'groves_enqueue_assets' );

@@ -319,8 +319,7 @@
 				"radius": "0"
 			},
 			"header": {
-				"rest": "7rem",
-				"condensed": "5.5rem",
+				"height": "7rem",
 				"ground": "var(--wp--preset--color--bg)"
 			},
 			"stamp": {
@@ -339,7 +338,7 @@
 		"spacing": {
 			"blockGap": "var(--wp--preset--spacing--50)",
 			"padding": {
-				"top": "var(--wp--preset--spacing--20)",
+				"top": "0",
 				"right": "var(--wp--preset--spacing--40)",
 				"bottom": "var(--wp--preset--spacing--40)",
 				"left": "var(--wp--preset--spacing--40)"

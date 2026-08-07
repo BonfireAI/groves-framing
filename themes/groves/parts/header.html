@@ -5,11 +5,16 @@
      every run of text on it painted on a ground nothing can resolve, and text
      whose ground cannot be resolved cannot be graded for contrast at all.
 
-     THE UTILITY STRIP IS WHAT THE CONDENSE TAKES AWAY. Scrolling does not
-     shorten a bar by squeezing it; it drops the row that was there for the
-     reader who had just arrived, and leaves the two that are there for the
-     reader who is working. The class is carried on the document element by
-     assets/header-condense.js and the heights are declared in style.css.
+     THE THREE ROWS ARE ONE LOCKED UNIT. All three are present at every scroll
+     position: nothing in this bar leaves, shrinks or slides under anything
+     else, wherever the reader is on the page. That is a deletion, not a
+     default. The utility strip used to be dropped by an is-condensed class
+     once the reader passed the bar's own height, and dropping a row shortens
+     the document, which moves the scroll position back under the threshold,
+     which restores the row. A reader who stopped near the boundary sat inside
+     that cycle and watched the masthead flicker. assets/header-condense.js,
+     the class and the second declared height are all gone; style.css carries
+     the one height and the reasoning in full.
 
      THE MARK IS NOT DRAWN HERE. It comes from the groves/mark pattern, which
      is the only file in the theme that carries the drawing, so replacing it is
@@ -42,19 +47,27 @@
      template-part reference, and the three pieces sit where they do for
      reasons that are written out in style.css: the wrapper carries the stick,
      because a sticky element the exact height of its parent has nowhere to
-     travel, and this group carries the declared rest and condensed heights,
-     because the live condense contract reads min-height off the OUTERMOST
+     travel, and this group carries the one declared height, because the live
+     header contract reads the box and the min-height off the OUTERMOST
      <header> in the document and that is now this one.
 
      WHAT COULD NOT BE STOOD UP IN THE CAGE THIS WAS WRITTEN IN, stated rather
      than implied: no browser ran against it. The reasoning is that a div and a
      header generate the same block box, so the box tree is unchanged and only
-     the tag name and the element the heights are declared on moved. The one
+     the tag name and the element the height is declared on moved. The one
      thing worth a look on the first render with a browser in front of it is
      the stick, which depends on WordPress applying the reference's className
      to the wrapper it emits. If it ever does not, the bar keeps its ground,
-     its hairline and both declared heights and simply stops following the
-     reader down the page. -->
+     its hairline and its declared height and simply stops following the
+     reader down the page.
+
+     THE BAR SITS FLUSH WITH THE TOP OF THE VIEWPORT, and the reason is not in
+     this file: this part's wrapper is the first child of .wp-site-blocks, and
+     useRootPaddingAwareAlignments puts the root top padding on that element,
+     so a non-zero styles.spacing.padding.top stood the masthead that far down
+     the screen at rest and the stick snapped it flush the moment the reader
+     scrolled. theme.json declares that top padding as 0 for exactly this
+     reason. Nothing is above the masthead for it to have been spacing from. -->
 <!-- wp:group {"tagName":"header","className":"site-header","style":{"spacing":{"blockGap":"var:preset|spacing|10","padding":{"top":"var:preset|spacing|10","bottom":"var:preset|spacing|10"}}},"layout":{"type":"constrained","contentSize":"89rem"}} -->
 <header class="wp-block-group site-header">
 
